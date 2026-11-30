@@ -1,5 +1,9 @@
 # Versionamento do Projeto
 
+## v0.1.548
+- Gestao Release: contador de tickets por escopo (DEMANDA, DEMANDA FAST, etc.) em cada linha de pacote
+- Gestao Release: badge de status da release clicavel para alterar diretamente (dropdown inline)
+
 ## v0.1.547
 - Gestao Release: filtro por squad nos tickets do pacote selecionado
 - Gestao Release > Nova Release: campo "Status da Release" (Unreleased/Released/Archived) e campo "Change" para vinculo do ticket

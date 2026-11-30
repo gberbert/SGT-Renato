@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2, Package, Pencil, Save, X, Layers } from 'lucide-react';
-import { subscribeToReleases, deleteRelease } from '../services/releaseService';
+import { subscribeToReleases, deleteRelease, updateRelease } from '../services/releaseService';
 import { NewReleaseModal, AddJanelaModal, RELEASE_STATUS_OPTIONS } from './GestaoReleaseModals';
 import ReleaseCalendar from './GestaoReleaseCalendar';
 import { db } from '../firebase';
@@ -172,12 +172,45 @@ function TipoBadge({ tipo }) {
   );
 }
 
-function ReleaseStatusBadge({ status }) {
+function ReleaseStatusBadge({ releaseId, status, onClick }) {
   const opt = RELEASE_STATUS_OPTIONS.find(o => o.value === status) || RELEASE_STATUS_OPTIONS[0];
   return (
-    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 10, whiteSpace: 'nowrap', background: opt.bg, color: opt.color, border: `1px solid ${opt.border}` }}>
-      {opt.value || 'Unreleased'}
+    <span
+      title="Clique para alterar status"
+      onClick={e => { e.stopPropagation(); onClick && onClick(e); }}
+      style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 10, whiteSpace: 'nowrap', background: opt.bg, color: opt.color, border: `1px solid ${opt.border}`, cursor: 'pointer', userSelect: 'none' }}>
+      {opt.value || 'Unreleased'} ▾
     </span>
+  );
+}
+
+function ReleaseStatusDropdown({ releaseId, currentStatus, anchorEl, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!anchorEl) return;
+    const h = e => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [anchorEl, onClose]);
+  if (!anchorEl) return null;
+  const rect = anchorEl.getBoundingClientRect();
+  return (
+    <div ref={ref} onClick={e => e.stopPropagation()} style={{ position: 'fixed', top: rect.bottom + 4, left: rect.left, zIndex: 500, background: 'var(--color-panel-solid)', border: '1px solid var(--gray-5)', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,.4)', padding: '4px 0', minWidth: 130 }}>
+      {RELEASE_STATUS_OPTIONS.map(opt => {
+        const active = currentStatus === opt.value;
+        return (
+          <button key={opt.value} type="button"
+            onClick={async () => { await updateRelease(releaseId, { statusRelease: opt.value }); onClose(); }}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', border: 'none', background: active ? opt.bg : 'none', cursor: 'pointer', textAlign: 'left' }}
+            onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'var(--gray-3)'; }}
+            onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'none'; }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: opt.color, flexShrink: 0 }} />
+            <span style={{ fontSize: 12, fontWeight: active ? 800 : 600, color: active ? opt.color : 'var(--gray-12)' }}>{opt.value}</span>
+            {active && <span style={{ marginLeft: 'auto', fontSize: 10, color: opt.color }}>✓</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -187,6 +220,7 @@ export default function GestaoReleaseTab({ tickets = [] }) {
   const [addJanelaFor, setAddJanelaFor] = useState(null); // release object
   const [selectedRelease, setSelectedRelease] = useState(null); // id
   const [squadFilter, setSquadFilter] = useState(new Set()); // filter tickets by squad
+  const [statusDropAnchor, setStatusDropAnchor] = useState(null); // { el, releaseId, currentStatus }
 
   useEffect(() => {
     return subscribeToReleases(list => {
@@ -266,7 +300,11 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gray-12)', marginRight: 4 }}>
                   {rel.nome}
                 </span>
-                <ReleaseStatusBadge status={rel.statusRelease || 'Unreleased'} />
+                <ReleaseStatusBadge
+                  releaseId={rel.id}
+                  status={rel.statusRelease || 'Unreleased'}
+                  onClick={e => setStatusDropAnchor(d => d?.releaseId === rel.id ? null : { el: e.currentTarget, releaseId: rel.id, currentStatus: rel.statusRelease || 'Unreleased' })}
+                />
                 <AmbienteBadge ambiente={rel.ambiente} />
                 <TipoBadge tipo={rel.tipo} />
                 {rel.dataAlvo && (
@@ -279,6 +317,26 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                     🔗 {rel.changeTicket}
                   </span>
                 )}
+                {/* Escopo counters for this package */}
+                {(() => {
+                  const pkgTickets = tickets.filter(t => t.pacote && t.pacote === rel.nome);
+                  if (pkgTickets.length === 0) return null;
+                  const counts = {};
+                  pkgTickets.forEach(t => {
+                    const esc = String(t.escopo || '').trim().toUpperCase();
+                    if (esc) counts[esc] = (counts[esc] || 0) + 1;
+                  });
+                  const ESCOPO_COLORS = { 'DEMANDA': '#3b82f6', 'DEMANDA FAST': '#f59e0b', 'CATALOGO': '#a855f7' };
+                  return Object.entries(counts).map(([esc, cnt]) => {
+                    const col = ESCOPO_COLORS[esc] || '#6b7280';
+                    const label = esc === 'DEMANDA FAST' ? 'DEM. FAST' : esc === 'DEMANDA' ? 'DEMANDA' : esc;
+                    return (
+                      <span key={esc} style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 8, whiteSpace: 'nowrap', background: `${col}18`, color: col, border: `1px solid ${col}44` }}>
+                        {cnt} {label}
+                      </span>
+                    );
+                  });
+                })()}
                 {/* Janelas chips — inline with other badges */}
                 {(rel.janelas || [])
                   .slice()
@@ -427,6 +485,16 @@ export default function GestaoReleaseTab({ tickets = [] }) {
 
       {/* ── Sistemas Alterados ── */}
       <SistemasAlteradosSection />
+
+      {/* ── Status dropdown ── */}
+      {statusDropAnchor && (
+        <ReleaseStatusDropdown
+          releaseId={statusDropAnchor.releaseId}
+          currentStatus={statusDropAnchor.currentStatus}
+          anchorEl={statusDropAnchor.el}
+          onClose={() => setStatusDropAnchor(null)}
+        />
+      )}
 
       {/* ── Modals ── */}
       {showNewRelease && <NewReleaseModal onClose={() => setShowNewRelease(false)} />}
