@@ -528,10 +528,12 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
           </div>
           <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
             {!editing
-              ? <button type="button" onClick={() => setEditing(true)}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 12px", borderRadius: 6, border: "1px solid var(--indigo-6)", background: "var(--indigo-3)", color: "var(--indigo-11)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-                  <Pencil size={13} /> Editar
-                </button>
+              ? status === "Criado" && (
+                  <button type="button" onClick={() => setEditing(true)}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 12px", borderRadius: 6, border: "1px solid var(--indigo-6)", background: "var(--indigo-3)", color: "var(--indigo-11)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                    <Pencil size={13} /> Editar
+                  </button>
+                )
               : <>
                   <button type="button" onClick={() => setEditing(false)} style={{ padding: "5px 14px", borderRadius: 6, border: "1px solid var(--gray-6)", background: "var(--gray-3)", color: "var(--gray-11)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Cancelar</button>
                   <button type="button" onClick={handleSave} disabled={saving} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 16px", borderRadius: 6, border: "none", background: "var(--indigo-9)", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer", opacity: saving ? 0.7 : 1 }}>

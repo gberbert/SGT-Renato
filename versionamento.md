@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.544
+- Financeiro > Termos: botão Editar disponível apenas quando o status do termo é "Criado"
+
 ## v0.1.543
 - Financeiro > Termos > Gerenciar Termos: habilitada edição de horas (EST. TOTAL) nos blocos DEMANDAS e DEMANDAS FAST no modo edição do termo; valores ajustados manualmente ficam destacados em âmbar com indicador ✎ e botão de reset
 - Financeiro > Abas DEMANDAS e DEMANDAS FAST: demandas com horas ajustadas manualmente no termo ficam marcadas com ✎ âmbar na coluna EST. TOTAL / PL. HRS FAST
