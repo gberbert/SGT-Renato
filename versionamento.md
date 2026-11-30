@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.549
+- Release Notes: modal acessivel pelo icone 🚀 ao lado da versao no rodape do menu lateral; lista todas as versoes com mudancas classificadas em Nova Funcionalidade, Melhoria e Correcao; pesquisa por versao ou funcionalidade
+
 ## v0.1.548
 - Gestao Release: contador de tickets por escopo (DEMANDA, DEMANDA FAST, etc.) em cada linha de pacote
 - Gestao Release: badge de status da release clicavel para alterar diretamente (dropdown inline)

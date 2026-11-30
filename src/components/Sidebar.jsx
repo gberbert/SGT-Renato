@@ -28,6 +28,7 @@ import { auth } from '../firebase';
 import { requestFCMToken } from '../services/notificationService';
 import { subscribeToUsers } from '../services/settingsService';
 import UserDetailsModal from './UserDetailsModal';
+import ReleaseNotesModal from './ReleaseNotesModal';
 import { getPermissionProfile } from '../services/permissionService';
 import { PermissionFunctionKeys } from '../services/permissionKeys';
 
@@ -44,6 +45,7 @@ const Sidebar = ({ isOpen, toggleSidebar, userRole, user, theme, toggleTheme }) 
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [fullUser, setFullUser] = useState(null);
   const [isDemandasOpen, setIsDemandasOpen] = useState(false);
+  const [showReleaseNotes, setShowReleaseNotes] = useState(false);
 
   useEffect(() => {
     let unsubUsers;
@@ -350,8 +352,16 @@ const Sidebar = ({ isOpen, toggleSidebar, userRole, user, theme, toggleTheme }) 
               <span className="name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '120px' }}>
                 {fullUser?.displayName || user?.email || 'Usuário SGT'}
               </span>
-              <span className="role" style={{ textTransform: 'capitalize' }}>
+              <span className="role" style={{ textTransform: 'capitalize', display: 'flex', alignItems: 'center', gap: 5 }}>
                 {userRole} • v{__APP_VERSION__}
+                <button
+                  type="button"
+                  title="Release Notes"
+                  onClick={e => { e.stopPropagation(); setShowReleaseNotes(true); }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '1px 3px', display: 'inline-flex', alignItems: 'center', color: 'var(--indigo-10)', borderRadius: 4, lineHeight: 1 }}
+                >
+                  🚀
+                </button>
               </span>
             </div>
           )}
@@ -410,6 +420,10 @@ const Sidebar = ({ isOpen, toggleSidebar, userRole, user, theme, toggleTheme }) 
           notificationPermission={notificationPermission}
           handleNotificationRequest={handleNotificationRequest}
         />
+      )}
+
+      {showReleaseNotes && (
+        <ReleaseNotesModal onClose={() => setShowReleaseNotes(false)} />
       )}
 
     </aside>
