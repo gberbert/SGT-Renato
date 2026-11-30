@@ -356,20 +356,13 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
   };
 
   // Override-aware versions used for DEM and FAST blocks
-  const getEffectiveFullH = t => {
-    if (demHrsOverrides[t.id] != null) return Number(demHrsOverrides[t.id]);
-    return getTicketFullH(t);
-  };
+  // demHrsOverrides stores a direct FAT (H) override per ticket
+  const getEffectiveFullH = t => getTicketFullH(t); // EST.TOTAL unchanged
 
   const getEffectiveTicketH = t => {
-    const fullH = getEffectiveFullH(t);
-    if (String(t.escopo || "").toUpperCase().trim() === "DEMANDA") {
-      const slotIdx = t._slotIdx ?? -1;
-      if (slotIdx >= 0 && slotIdx < MILESTONE_FACTORS.length) {
-        return Math.round(fullH * MILESTONE_FACTORS[slotIdx] * 10) / 10;
-      }
-    }
-    return fullH;
+    // If FAT(H) was manually set on this termo, use it directly
+    if (demHrsOverrides[t.id] != null) return Number(demHrsOverrides[t.id]);
+    return getTicketH(t);
   };
 
   // RC overrides per alocacao (key = alocacao.id)
@@ -758,9 +751,10 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
                     <tbody>
                       {tickets.map(t => {
                         const originalFullH = getTicketFullH(t);
-                        const fullH = isEditable ? getEffectiveFullH(t) : originalFullH;
-                        const fatH = isEditable ? getEffectiveTicketH(t) : getTicketH(t);
-                        const isHrsOverridden = isEditable && demHrsOverrides[t.id] != null && Number(demHrsOverrides[t.id]) !== originalFullH;
+                        const fullH = originalFullH; // EST.TOTAL always shows original
+                        const originalFatH = getTicketH(t);
+                        const fatH = isEditable ? getEffectiveTicketH(t) : originalFatH;
+                        const isHrsOverridden = isEditable && demHrsOverrides[t.id] != null;
                         const isDem = String(t.escopo || "").toUpperCase().trim() === "DEMANDA";
                         const slotIdx = isDem ? (t._slotIdx ?? -1) : -1;
                         const milePct = slotIdx >= 0 ? (MILESTONE_FACTORS[slotIdx] * 100).toFixed(0) + "%" : null;
@@ -787,33 +781,33 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
                             <td style={{ ...TD, overflow: "hidden", textOverflow: "ellipsis" }}>
                               {squad !== "—" ? <span style={{ fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: 999, background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.3)", color: "#6ee7b7", whiteSpace: "nowrap" }}>{squad}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
                             </td>
-                            <td style={{ ...TDR, color: isHrsOverridden ? "#f59e0b" : "var(--gray-10)", background: isHrsOverridden ? "rgba(245,158,11,0.08)" : undefined, position: "relative" }}>
-                              {editing && isEditable ? (
-                                <div style={{ display: "flex", alignItems: "center", gap: 3, justifyContent: "flex-end" }}>
-                                  <input type="number" min={0} step={0.5}
-                                    value={demHrsOverrides[t.id] ?? originalFullH}
-                                    onChange={e => setDemHrsOverrides(p => ({ ...p, [t.id]: e.target.value !== "" ? Number(e.target.value) : null }))}
-                                    style={{ width: 68, padding: "2px 5px", textAlign: "right", fontSize: 12, fontWeight: 700, borderRadius: 5, border: isHrsOverridden ? "1px solid rgba(245,158,11,0.7)" : "1px solid var(--gray-6)", background: isHrsOverridden ? "rgba(245,158,11,0.08)" : "var(--gray-1)", color: isHrsOverridden ? "#f59e0b" : "var(--gray-12)", outline: "none" }}
-                                  />
-                                  {isHrsOverridden && (
-                                    <button type="button" title={`Resetar para ${originalFullH}h`}
-                                      onClick={() => setDemHrsOverrides(p => { const n = { ...p }; delete n[t.id]; return n; })}
-                                      style={{ padding: "1px 4px", borderRadius: 4, border: "1px solid rgba(245,158,11,0.5)", background: "rgba(245,158,11,0.1)", color: "#f59e0b", fontSize: 9, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>↺</button>
-                                  )}
-                                </div>
-                              ) : (
-                                <span style={{ color: isHrsOverridden ? "#f59e0b" : undefined }}>
-                                  {fullH}h
-                                  {isHrsOverridden && <span style={{ marginLeft: 3, fontSize: 9, fontWeight: 900, color: "#f59e0b" }}>✎</span>}
-                                </span>
-                              )}
-                            </td>
+                            <td style={{ ...TDR, color: "var(--gray-10)" }}>{fullH}h</td>
                             <td style={{ ...TDR }}>
                               {milePct
                                 ? <span style={{ fontSize: 10, fontWeight: 900, color: mileCol, padding: "2px 7px", borderRadius: 5, background: `${mileCol}18`, border: `1px solid ${mileCol}44`, whiteSpace: "nowrap" }}>{milePct}</span>
                                 : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
                             </td>
-                            <td style={{ ...TDR, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{fatH}h</td>
+                            <td style={{ ...TDR, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: isHrsOverridden ? "#f59e0b" : undefined, background: isHrsOverridden ? "rgba(245,158,11,0.08)" : undefined, position: "relative" }}>
+                              {editing && isEditable ? (
+                                <div style={{ display: "flex", alignItems: "center", gap: 3, justifyContent: "flex-end" }}>
+                                  <input type="number" min={0} step={0.5}
+                                    value={demHrsOverrides[t.id] ?? originalFatH}
+                                    onChange={e => setDemHrsOverrides(p => ({ ...p, [t.id]: e.target.value !== "" ? Number(e.target.value) : null }))}
+                                    style={{ width: 68, padding: "2px 5px", textAlign: "right", fontSize: 12, fontWeight: 700, borderRadius: 5, border: isHrsOverridden ? "1px solid rgba(245,158,11,0.7)" : "1px solid var(--gray-6)", background: isHrsOverridden ? "rgba(245,158,11,0.08)" : "var(--gray-1)", color: isHrsOverridden ? "#f59e0b" : "var(--gray-12)", outline: "none" }}
+                                  />
+                                  {isHrsOverridden && (
+                                    <button type="button" title={`Resetar para ${originalFatH}h`}
+                                      onClick={() => setDemHrsOverrides(p => { const n = { ...p }; delete n[t.id]; return n; })}
+                                      style={{ padding: "1px 4px", borderRadius: 4, border: "1px solid rgba(245,158,11,0.5)", background: "rgba(245,158,11,0.1)", color: "#f59e0b", fontSize: 9, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>↺</button>
+                                  )}
+                                </div>
+                              ) : (
+                                <span>
+                                  {fatH}h
+                                  {isHrsOverridden && <span style={{ marginLeft: 3, fontSize: 9, fontWeight: 900, color: "#f59e0b" }}>✎</span>}
+                                </span>
+                              )}
+                            </td>
                             <td style={{ ...TDR, color }}>{fmtCurrency(fatH * valorBase)}</td>
                           </tr>
                         );

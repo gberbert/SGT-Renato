@@ -1,5 +1,9 @@
 # Versionamento do Projeto
 
+## v0.1.545
+- Financeiro > Termos: campo editável corrigido para FAT (H) em vez de EST. TOTAL; EST. TOTAL permanece somente leitura
+- Financeiro > Abas DEMANDAS: marcação ✎ âmbar movida para coluna FAT (H) em vez de EST. TOTAL
+
 ## v0.1.544
 - Financeiro > Termos: botão Editar disponível apenas quando o status do termo é "Criado"
 
