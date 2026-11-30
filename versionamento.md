@@ -1,5 +1,9 @@
 # Versionamento do Projeto
 
+## v0.1.551
+- Gestao Release: botoes Releases e Controle CAB para sub-visualizacoes
+- Controle CAB: tabela agrupada por release com colunas dinamicas de Sistemas Alterados, mostrando X para sistemas impactados por cada ticket
+
 ## v0.1.550
 - Gestao Release: contadores de escopo alinhados a direita nos cards
 - Gestao Release: filtro por Status da Release ao lado do titulo (default: Unreleased); botao "Todos" para ver todas
