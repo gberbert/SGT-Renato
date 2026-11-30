@@ -221,6 +221,8 @@ export default function GestaoReleaseTab({ tickets = [] }) {
   const [selectedRelease, setSelectedRelease] = useState(null); // id
   const [squadFilter, setSquadFilter] = useState(new Set()); // filter tickets by squad
   const [statusDropAnchor, setStatusDropAnchor] = useState(null); // { el, releaseId, currentStatus }
+  // Filter releases list by statusRelease — default: only Unreleased
+  const [statusReleaseFilter, setStatusReleaseFilter] = useState(new Set(['Unreleased']));
 
   useEffect(() => {
     return subscribeToReleases(list => {
@@ -237,6 +239,11 @@ export default function GestaoReleaseTab({ tickets = [] }) {
     if (!window.confirm('Excluir esta release?')) return;
     try { await deleteRelease(id); } catch (e) { console.error(e); }
   };
+
+  // Apply statusRelease filter to the list; "all" (empty set) shows all
+  const filteredReleases = statusReleaseFilter.size > 0
+    ? releases.filter(r => statusReleaseFilter.has(r.statusRelease || 'Unreleased'))
+    : releases;
 
   const selected = releases.find(r => r.id === selectedRelease) || null;
   const calendarReleases = selected ? [selected] : releases;
@@ -266,6 +273,21 @@ export default function GestaoReleaseTab({ tickets = [] }) {
             </span>
           )}
         </div>
+        <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+          {RELEASE_STATUS_OPTIONS.map(opt => {
+            const active = statusReleaseFilter.has(opt.value);
+            return (
+              <button key={opt.value} type="button"
+                onClick={() => setStatusReleaseFilter(p => { const n = new Set(p); active ? n.delete(opt.value) : n.add(opt.value); return n; })}
+                style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 8, cursor: 'pointer', border: active ? `1px solid ${opt.border}` : '1px solid var(--gray-5)', background: active ? opt.bg : 'transparent', color: active ? opt.color : 'var(--gray-9)', whiteSpace: 'nowrap', transition: 'all 0.12s' }}>
+                {opt.value}
+              </button>
+            );
+          })}
+          {statusReleaseFilter.size > 0 && (
+            <button type="button" onClick={() => setStatusReleaseFilter(new Set())} style={{ fontSize: 10, padding: '2px 6px', borderRadius: 5, border: '1px solid var(--gray-6)', background: 'transparent', color: 'var(--gray-9)', cursor: 'pointer' }}>Todos</button>
+          )}
+        </div>
         <button
           onClick={() => setShowNewRelease(true)}
           style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', borderRadius: 8, border: 'none', background: 'var(--indigo-9)', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
@@ -275,13 +297,13 @@ export default function GestaoReleaseTab({ tickets = [] }) {
       </div>
 
       {/* ── Releases list ── */}
-      {releases.length === 0 ? (
+      {filteredReleases.length === 0 ? (
         <div style={{ padding: '32px 0', textAlign: 'center', color: 'var(--gray-9)', fontSize: 13 }}>
-          Nenhuma release cadastrada. Clique em <strong>Nova Release</strong> para começar.
+          {releases.length === 0 ? <>Nenhuma release cadastrada. Clique em <strong>Nova Release</strong> para começar.</> : 'Nenhuma release para o filtro selecionado.'}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {releases.map(rel => {
+          {filteredReleases.map(rel => {
             const isSelected = rel.id === selectedRelease;
             const janelaCount = (rel.janelas || []).length;
             return (
@@ -317,26 +339,6 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                     🔗 {rel.changeTicket}
                   </span>
                 )}
-                {/* Escopo counters for this package */}
-                {(() => {
-                  const pkgTickets = tickets.filter(t => t.pacote && t.pacote === rel.nome);
-                  if (pkgTickets.length === 0) return null;
-                  const counts = {};
-                  pkgTickets.forEach(t => {
-                    const esc = String(t.escopo || '').trim().toUpperCase();
-                    if (esc) counts[esc] = (counts[esc] || 0) + 1;
-                  });
-                  const ESCOPO_COLORS = { 'DEMANDA': '#3b82f6', 'DEMANDA FAST': '#f59e0b', 'CATALOGO': '#a855f7' };
-                  return Object.entries(counts).map(([esc, cnt]) => {
-                    const col = ESCOPO_COLORS[esc] || '#6b7280';
-                    const label = esc === 'DEMANDA FAST' ? 'DEM. FAST' : esc === 'DEMANDA' ? 'DEMANDA' : esc;
-                    return (
-                      <span key={esc} style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 8, whiteSpace: 'nowrap', background: `${col}18`, color: col, border: `1px solid ${col}44` }}>
-                        {cnt} {label}
-                      </span>
-                    );
-                  });
-                })()}
                 {/* Janelas chips — inline with other badges */}
                 {(rel.janelas || [])
                   .slice()
@@ -366,6 +368,26 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                   })}
                 {/* Spacer pushes action buttons to the right */}
                 <span style={{ flex: 1 }} />
+                {/* Escopo counters — right-aligned before action buttons */}
+                {(() => {
+                  const pkgTickets = tickets.filter(t => t.pacote && t.pacote === rel.nome);
+                  if (pkgTickets.length === 0) return null;
+                  const counts = {};
+                  pkgTickets.forEach(t => {
+                    const esc = String(t.escopo || '').trim().toUpperCase();
+                    if (esc) counts[esc] = (counts[esc] || 0) + 1;
+                  });
+                  const ESCOPO_COLORS = { 'DEMANDA': '#3b82f6', 'DEMANDA FAST': '#f59e0b', 'CATALOGO': '#a855f7' };
+                  return Object.entries(counts).map(([esc, cnt]) => {
+                    const col = ESCOPO_COLORS[esc] || '#6b7280';
+                    const label = esc === 'DEMANDA FAST' ? 'DEM. FAST' : esc === 'DEMANDA' ? 'DEMANDA' : esc;
+                    return (
+                      <span key={esc} style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 8, whiteSpace: 'nowrap', background: `${col}18`, color: col, border: `1px solid ${col}44`, flexShrink: 0 }}>
+                        {cnt} {label}
+                      </span>
+                    );
+                  });
+                })()}
                 <button
                   type="button"
                   title="Adicionar janela/CAB"

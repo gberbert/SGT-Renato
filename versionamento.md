@@ -1,5 +1,9 @@
 # Versionamento do Projeto
 
+## v0.1.550
+- Gestao Release: contadores de escopo alinhados a direita nos cards
+- Gestao Release: filtro por Status da Release ao lado do titulo (default: Unreleased); botao "Todos" para ver todas
+
 ## v0.1.549
 - Release Notes: modal acessivel pelo icone 🚀 ao lado da versao no rodape do menu lateral; lista todas as versoes com mudancas classificadas em Nova Funcionalidade, Melhoria e Correcao; pesquisa por versao ou funcionalidade
 
