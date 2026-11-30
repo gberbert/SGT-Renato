@@ -1,5 +1,10 @@
 # Versionamento do Projeto
 
+## v0.1.547
+- Gestao Release: filtro por squad nos tickets do pacote selecionado
+- Gestao Release > Nova Release: campo "Status da Release" (Unreleased/Released/Archived) e campo "Change" para vinculo do ticket
+- Gestao Release: exibicao do status da release e change ticket nos cards da lista
+
 ## v0.1.546
 - Planejamento > Planejamento de Ciclos: filtro de status inicializado automaticamente excluindo status terminais (Cancelada, Cancelado, Canceled, Concluída, Congelada, Fechada, Fechado, Horas Aprovadas, Horas Reprovadas, Reprovado, Resolvido)
 

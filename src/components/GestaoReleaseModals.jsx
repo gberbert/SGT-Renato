@@ -14,8 +14,15 @@ const LBL = {
   letterSpacing: '0.05em', marginBottom: 4, display: 'block',
 };
 
+const RELEASE_STATUS_OPTIONS = [
+  { value: 'Unreleased', color: '#fbbf24', bg: 'rgba(251,191,36,0.1)', border: 'rgba(251,191,36,0.4)' },
+  { value: 'Released',   color: '#4ade80', bg: 'rgba(74,222,128,0.1)', border: 'rgba(74,222,128,0.4)' },
+  { value: 'Archived',  color: '#6b7280', bg: 'rgba(107,114,128,0.1)', border: 'rgba(107,114,128,0.4)' },
+];
+export { RELEASE_STATUS_OPTIONS };
+
 export function NewReleaseModal({ onClose }) {
-  const [form, setForm] = useState({ nome: '', ambiente: '', tipo: '', dataAlvo: '' });
+  const [form, setForm] = useState({ nome: '', ambiente: '', tipo: '', dataAlvo: '', statusRelease: 'Unreleased', changeTicket: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
@@ -29,6 +36,8 @@ export function NewReleaseModal({ onClose }) {
         ambiente: form.ambiente || null,
         tipo: form.tipo || null,
         dataAlvo: form.dataAlvo || null,
+        statusRelease: form.statusRelease || 'Unreleased',
+        changeTicket: form.changeTicket.trim() || null,
       });
       onClose();
     } catch (e) {
@@ -78,6 +87,25 @@ export function NewReleaseModal({ onClose }) {
           <div>
             <label style={LBL}>DATA ALVO</label>
             <input type="date" style={INP} value={form.dataAlvo} onChange={e => set('dataAlvo', e.target.value)} />
+          </div>
+          <div>
+            <label style={LBL}>STATUS DA RELEASE</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {RELEASE_STATUS_OPTIONS.map(opt => {
+                const active = form.statusRelease === opt.value;
+                return (
+                  <button key={opt.value} type="button" onClick={() => set('statusRelease', opt.value)}
+                    style={{ flex: 1, padding: '7px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 700, border: active ? `2px solid ${opt.border}` : '1px solid var(--gray-5)', background: active ? opt.bg : 'var(--gray-3)', color: active ? opt.color : 'var(--gray-10)' }}>
+                    {opt.value}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <label style={LBL}>CHANGE (ticket vinculado)</label>
+            <input style={INP} placeholder="Ex: CHG-12345 ou CHANGE-001" value={form.changeTicket}
+              onChange={e => set('changeTicket', e.target.value)} />
           </div>
           {error && (
             <p style={{ margin: 0, fontSize: 12, color: '#f87171', background: 'rgba(239,68,68,0.1)', borderRadius: 6, padding: '8px 12px' }}>{error}</p>

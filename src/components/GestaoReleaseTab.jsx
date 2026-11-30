@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2, Package, Pencil, Save, X, Layers } from 'lucide-react';
 import { subscribeToReleases, deleteRelease } from '../services/releaseService';
-import { NewReleaseModal, AddJanelaModal } from './GestaoReleaseModals';
+import { NewReleaseModal, AddJanelaModal, RELEASE_STATUS_OPTIONS } from './GestaoReleaseModals';
 import ReleaseCalendar from './GestaoReleaseCalendar';
 import { db } from '../firebase';
 import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, doc, getDocs, serverTimestamp } from 'firebase/firestore';
@@ -172,11 +172,21 @@ function TipoBadge({ tipo }) {
   );
 }
 
+function ReleaseStatusBadge({ status }) {
+  const opt = RELEASE_STATUS_OPTIONS.find(o => o.value === status) || RELEASE_STATUS_OPTIONS[0];
+  return (
+    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 10, whiteSpace: 'nowrap', background: opt.bg, color: opt.color, border: `1px solid ${opt.border}` }}>
+      {opt.value || 'Unreleased'}
+    </span>
+  );
+}
+
 export default function GestaoReleaseTab({ tickets = [] }) {
   const [releases, setReleases] = useState([]);
   const [showNewRelease, setShowNewRelease] = useState(false);
   const [addJanelaFor, setAddJanelaFor] = useState(null); // release object
   const [selectedRelease, setSelectedRelease] = useState(null); // id
+  const [squadFilter, setSquadFilter] = useState(new Set()); // filter tickets by squad
 
   useEffect(() => {
     return subscribeToReleases(list => {
@@ -195,12 +205,16 @@ export default function GestaoReleaseTab({ tickets = [] }) {
   };
 
   const selected = releases.find(r => r.id === selectedRelease) || null;
-  // For calendar: show all releases (or only selected one)
   const calendarReleases = selected ? [selected] : releases;
-  // Tickets vinculados ao pacote selecionado
-  const releaseTickets = selected
+  // Tickets vinculados ao pacote selecionado, filtrados por squad se necessário
+  const allReleaseTickets = selected
     ? tickets.filter(t => t.pacote && t.pacote === selected.nome)
     : [];
+  const releaseTickets = squadFilter.size > 0
+    ? allReleaseTickets.filter(t => squadFilter.has(t._resolvedSquad || t.squadPrincipal || ''))
+    : allReleaseTickets;
+  // Available squads from the package tickets
+  const squadsInRelease = [...new Set(allReleaseTickets.map(t => t._resolvedSquad || t.squadPrincipal).filter(Boolean))].sort();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -252,11 +266,17 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gray-12)', marginRight: 4 }}>
                   {rel.nome}
                 </span>
+                <ReleaseStatusBadge status={rel.statusRelease || 'Unreleased'} />
                 <AmbienteBadge ambiente={rel.ambiente} />
                 <TipoBadge tipo={rel.tipo} />
                 {rel.dataAlvo && (
                   <span style={{ fontSize: 11, color: 'var(--gray-9)', whiteSpace: 'nowrap' }}>
                     🎯 {fmtBr(rel.dataAlvo)}
+                  </span>
+                )}
+                {rel.changeTicket && (
+                  <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 8, whiteSpace: 'nowrap', background: 'rgba(99,102,241,0.1)', color: 'var(--indigo-11)', border: '1px solid rgba(99,102,241,0.3)' }}>
+                    🔗 {rel.changeTicket}
                   </span>
                 )}
                 {/* Janelas chips — inline with other badges */}
@@ -336,11 +356,25 @@ export default function GestaoReleaseTab({ tickets = [] }) {
             {/* Tickets do pacote selecionado */}
             {selected && (
               <div style={{ flex: 1, minWidth: 280 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gray-9)', letterSpacing: '0.06em', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gray-9)', letterSpacing: '0.06em', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   TICKETS DO PACOTE
                   <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 8, background: 'rgba(99,102,241,0.15)', color: 'var(--indigo-11)', border: '1px solid rgba(99,102,241,0.3)' }}>
-                    {releaseTickets.length}
+                    {releaseTickets.length}{squadFilter.size > 0 ? ` / ${allReleaseTickets.length}` : ''}
                   </span>
+                  {/* Squad filter chips */}
+                  {squadsInRelease.length > 1 && squadsInRelease.map(sq => {
+                    const active = squadFilter.has(sq);
+                    return (
+                      <button key={sq} type="button"
+                        onClick={() => setSquadFilter(p => { const n = new Set(p); active ? n.delete(sq) : n.add(sq); return n; })}
+                        style={{ fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 5, cursor: 'pointer', border: active ? '1px solid rgba(16,185,129,0.6)' : '1px solid var(--gray-5)', background: active ? 'rgba(16,185,129,0.15)' : 'var(--gray-3)', color: active ? '#6ee7b7' : 'var(--gray-9)', whiteSpace: 'nowrap' }}>
+                        {sq}
+                      </button>
+                    );
+                  })}
+                  {squadFilter.size > 0 && (
+                    <button type="button" onClick={() => setSquadFilter(new Set())} style={{ fontSize: 9, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--red-6)', background: 'var(--red-3)', color: 'var(--red-10)', cursor: 'pointer' }}>✕</button>
+                  )}
                 </div>
                 {releaseTickets.length === 0 ? (
                   <div style={{ padding: '20px 14px', textAlign: 'center', fontSize: 12, color: 'var(--gray-9)', background: 'var(--gray-2)', border: '1px solid var(--gray-5)', borderRadius: 10 }}>
