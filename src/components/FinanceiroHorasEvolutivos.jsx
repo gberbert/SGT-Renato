@@ -454,6 +454,19 @@ export default function FinanceiroHorasEvolutivos({ escopoFilter, hideCols = [],
     return subscribeToSystems(d => setSistemas(d || []));
   }, [showContratoFilter, (colOrder || []).join(",")]);
 
+  // Build a map of ticketId -> override hours from all termos that have demHrsOverrides
+  const demHrsOverridesMap = useMemo(() => {
+    const map = {};
+    termos.forEach(trm => {
+      if (trm.demHrsOverrides && typeof trm.demHrsOverrides === 'object') {
+        Object.entries(trm.demHrsOverrides).forEach(([ticketId, hrs]) => {
+          if (map[ticketId] == null) map[ticketId] = Number(hrs);
+        });
+      }
+    });
+    return map;
+  }, [termos]);
+
   const resolutionOptions = useMemo(() => {
     const s = new Set();
     tickets.forEach(t => { if (t.resolution) s.add(t.resolution); });
@@ -1076,13 +1089,19 @@ export default function FinanceiroHorasEvolutivos({ escopoFilter, hideCols = [],
                           </td>
                         );
                       }
-                      case "estimativaTotal": return (
-                        <td key={id} style={{ ...D, textAlign: "right" }}>
-                          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--gray-11)", fontVariantNumeric: "tabular-nums" }}>
-                            {t.estimativaTotal != null ? t.estimativaTotal : (t.estimativaMacroJira != null ? t.estimativaMacroJira : "—")}
-                          </span>
-                        </td>
-                      );
+                      case "estimativaTotal": {
+                        const hasHrsOverride = demHrsOverridesMap[t.id] != null;
+                        return (
+                          <td key={id} style={{ ...D, textAlign: "right", background: hasHrsOverride ? "rgba(245,158,11,0.08)" : undefined, position: "relative" }}>
+                            {hasHrsOverride && (
+                              <span title="Horas ajustadas manualmente no termo" style={{ position: "absolute", top: 2, right: 3, fontSize: 8, fontWeight: 900, color: "#f59e0b", lineHeight: 1 }}>✎</span>
+                            )}
+                            <span style={{ fontSize: 12, fontWeight: 600, color: hasHrsOverride ? "#f59e0b" : "var(--gray-11)", fontVariantNumeric: "tabular-nums" }}>
+                              {hasHrsOverride ? demHrsOverridesMap[t.id] : (t.estimativaTotal != null ? t.estimativaTotal : (t.estimativaMacroJira != null ? t.estimativaMacroJira : "—"))}
+                            </span>
+                          </td>
+                        );
+                      }
                       case "fatFaturadas": {
                         const fat = getFaturadas(t);
                         const isAny = STATUS_30PCT.has(t.status) || STATUS_60PCT.has(t.status) || STATUS_10PCT.has(t.status);
@@ -1110,13 +1129,19 @@ export default function FinanceiroHorasEvolutivos({ escopoFilter, hideCols = [],
                           </td>
                         );
                       }
-                      case "plHrsFast": return (
-                        <td key={id} style={{ ...D, textAlign: "right" }}>
-                          <span style={{ fontSize: 12, fontWeight: 600, color: isFast ? "#fbbf24" : "var(--gray-9)", fontVariantNumeric: "tabular-nums" }}>
-                            {t.planejamentoHorasDemandaFast != null ? t.planejamentoHorasDemandaFast : "—"}
-                          </span>
-                        </td>
-                      );
+                      case "plHrsFast": {
+                        const hasHrsOverrideFast = demHrsOverridesMap[t.id] != null;
+                        return (
+                          <td key={id} style={{ ...D, textAlign: "right", background: hasHrsOverrideFast ? "rgba(245,158,11,0.08)" : undefined, position: "relative" }}>
+                            {hasHrsOverrideFast && (
+                              <span title="Horas ajustadas manualmente no termo" style={{ position: "absolute", top: 2, right: 3, fontSize: 8, fontWeight: 900, color: "#f59e0b", lineHeight: 1 }}>✎</span>
+                            )}
+                            <span style={{ fontSize: 12, fontWeight: 600, color: hasHrsOverrideFast ? "#f59e0b" : (isFast ? "#fbbf24" : "var(--gray-9)"), fontVariantNumeric: "tabular-nums" }}>
+                              {hasHrsOverrideFast ? demHrsOverridesMap[t.id] : (t.planejamentoHorasDemandaFast != null ? t.planejamentoHorasDemandaFast : "—")}
+                            </span>
+                          </td>
+                        );
+                      }
                       case "tempoEsforco": return (
                         <td key={id} style={{ ...D, textAlign: "right" }}>
                           <span style={{ fontSize: 12, fontWeight: 600, color: t.tempoEsforcoHoras != null ? "#34d399" : "var(--gray-7)", fontVariantNumeric: "tabular-nums" }}>

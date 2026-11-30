@@ -355,8 +355,27 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
     return fullH;
   };
 
+  // Override-aware versions used for DEM and FAST blocks
+  const getEffectiveFullH = t => {
+    if (demHrsOverrides[t.id] != null) return Number(demHrsOverrides[t.id]);
+    return getTicketFullH(t);
+  };
+
+  const getEffectiveTicketH = t => {
+    const fullH = getEffectiveFullH(t);
+    if (String(t.escopo || "").toUpperCase().trim() === "DEMANDA") {
+      const slotIdx = t._slotIdx ?? -1;
+      if (slotIdx >= 0 && slotIdx < MILESTONE_FACTORS.length) {
+        return Math.round(fullH * MILESTONE_FACTORS[slotIdx] * 10) / 10;
+      }
+    }
+    return fullH;
+  };
+
   // RC overrides per alocacao (key = alocacao.id)
   const [rcOverrides, setRcOverrides] = useState(termo.rcOverrides || {});
+  // Hours overrides per ticket (key = ticket.id) for DEMANDA and DEMANDA FAST blocks
+  const [demHrsOverrides, setDemHrsOverrides] = useState(termo.demHrsOverrides || {});
 
   const [itensAdicionais, setItensAdicionais] = useState(termo.itensAdicionais || []);
 
@@ -372,10 +391,10 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
   const arcTotal   = arcDisplay.reduce((s, x) => s + numVal(String(x.valorBase || 0)), 0);
   const alocHrsTotal = r1t(alocacoes.reduce((s, a) => s + calcHoras(a.userId), 0));
   const alocTotal  = alocacoes.reduce((s, a) => { const u = allUsers.find(x => x.id === a.userId); const baseRc = parseFloat(String(u?.rc || "0").replace(",", ".")) || 0; const rc = rcOverrides[a.id] != null ? Number(rcOverrides[a.id]) : baseRc; return s + calcHoras(a.userId) * rc; }, 0);
-  const demHrsTotal = r1t(ticketsDemanda.reduce((s, t) => s + getTicketH(t), 0));
-  const demTotal   = ticketsDemanda.reduce((s, t) => s + getTicketH(t) * valorBase, 0);
-  const fastHrsTotal = r1t(ticketsFast.reduce((s, t) => s + getTicketH(t), 0));
-  const fastTotal  = ticketsFast.reduce((s, t) => s + getTicketH(t) * valorBase, 0);
+  const demHrsTotal = r1t(ticketsDemanda.reduce((s, t) => s + getEffectiveTicketH(t), 0));
+  const demTotal   = ticketsDemanda.reduce((s, t) => s + getEffectiveTicketH(t) * valorBase, 0);
+  const fastHrsTotal = r1t(ticketsFast.reduce((s, t) => s + getEffectiveTicketH(t), 0));
+  const fastTotal  = ticketsFast.reduce((s, t) => s + getEffectiveTicketH(t) * valorBase, 0);
   const catHrsTotal = r1t(ticketsCatalogo.reduce((s, t) => s + getTicketH(t), 0));
   const catTotal   = ticketsCatalogo.reduce((s, t) => s + getTicketH(t) * valorBase, 0);
   const itensAdicionaisTotal = itensAdicionais.reduce((s, x) => s + numVal(String(x.valor || 0)), 0);
@@ -433,6 +452,7 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
         contratoId, contratoNome, mesReferencia, codigoProjeto, status,
         valorHoraBase: valorHoraOverride != null ? Number(valorHoraOverride) : null,
         rcOverrides: Object.keys(rcOverrides).length > 0 ? rcOverrides : null,
+        demHrsOverrides: Object.keys(demHrsOverrides).length > 0 ? demHrsOverrides : null,
         itensAdicionais: itensAdicionais.map(x => ({ id: x.id || uid(), descricao: x.descricao || "", observacao: x.observacao || "", valor: numVal(String(x.valor || 0)) })),
         ...(arcOverride ? { arcOverride: arcOverride.map(r => ({ nome: r.nome, valorBase: numVal(String(r.valorBase)) })) } : {}),
       });
@@ -699,7 +719,9 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
               { key: "dem", label: "3 · Horas Demandas — Baseline Demand", tickets: ticketsDemanda, total: demTotal, hrsTotal: demHrsTotal, color: "#3b82f6" },
               { key: "fast", label: "4 · Horas Demandas Fast — Baseline Demand", tickets: ticketsFast, total: fastTotal, hrsTotal: fastHrsTotal, color: "#f59e0b" },
               { key: "cat", label: "5 · Horas Catálogo — Apontamento Horas", tickets: ticketsCatalogo, total: catTotal, hrsTotal: catHrsTotal, color: "#a855f7" },
-            ].map(({ key, label, tickets, total, hrsTotal, color }) => (
+            ].map(({ key, label, tickets, total, hrsTotal, color }) => {
+              const isEditable = key === "dem" || key === "fast";
+              return (
               <div key={key} style={{ marginBottom: 10 }}>
                 <button type="button" onClick={() => toggle(key)} style={{ width: "100%", border: "none", background: "none", cursor: "pointer", padding: 0, display: "block" }}>
                   <div style={{ ...BH, background: `${color}10` }}>
@@ -733,8 +755,10 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
                     </tr></thead>
                     <tbody>
                       {tickets.map(t => {
-                        const fatH = getTicketH(t);
-                        const fullH = getTicketFullH(t);
+                        const originalFullH = getTicketFullH(t);
+                        const fullH = isEditable ? getEffectiveFullH(t) : originalFullH;
+                        const fatH = isEditable ? getEffectiveTicketH(t) : getTicketH(t);
+                        const isHrsOverridden = isEditable && demHrsOverrides[t.id] != null && Number(demHrsOverrides[t.id]) !== originalFullH;
                         const isDem = String(t.escopo || "").toUpperCase().trim() === "DEMANDA";
                         const slotIdx = isDem ? (t._slotIdx ?? -1) : -1;
                         const milePct = slotIdx >= 0 ? (MILESTONE_FACTORS[slotIdx] * 100).toFixed(0) + "%" : null;
@@ -761,7 +785,27 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
                             <td style={{ ...TD, overflow: "hidden", textOverflow: "ellipsis" }}>
                               {squad !== "—" ? <span style={{ fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: 999, background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.3)", color: "#6ee7b7", whiteSpace: "nowrap" }}>{squad}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
                             </td>
-                            <td style={{ ...TDR, color: "var(--gray-10)" }}>{fullH}h</td>
+                            <td style={{ ...TDR, color: isHrsOverridden ? "#f59e0b" : "var(--gray-10)", background: isHrsOverridden ? "rgba(245,158,11,0.08)" : undefined, position: "relative" }}>
+                              {editing && isEditable ? (
+                                <div style={{ display: "flex", alignItems: "center", gap: 3, justifyContent: "flex-end" }}>
+                                  <input type="number" min={0} step={0.5}
+                                    value={demHrsOverrides[t.id] ?? originalFullH}
+                                    onChange={e => setDemHrsOverrides(p => ({ ...p, [t.id]: e.target.value !== "" ? Number(e.target.value) : null }))}
+                                    style={{ width: 68, padding: "2px 5px", textAlign: "right", fontSize: 12, fontWeight: 700, borderRadius: 5, border: isHrsOverridden ? "1px solid rgba(245,158,11,0.7)" : "1px solid var(--gray-6)", background: isHrsOverridden ? "rgba(245,158,11,0.08)" : "var(--gray-1)", color: isHrsOverridden ? "#f59e0b" : "var(--gray-12)", outline: "none" }}
+                                  />
+                                  {isHrsOverridden && (
+                                    <button type="button" title={`Resetar para ${originalFullH}h`}
+                                      onClick={() => setDemHrsOverrides(p => { const n = { ...p }; delete n[t.id]; return n; })}
+                                      style={{ padding: "1px 4px", borderRadius: 4, border: "1px solid rgba(245,158,11,0.5)", background: "rgba(245,158,11,0.1)", color: "#f59e0b", fontSize: 9, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>↺</button>
+                                  )}
+                                </div>
+                              ) : (
+                                <span style={{ color: isHrsOverridden ? "#f59e0b" : undefined }}>
+                                  {fullH}h
+                                  {isHrsOverridden && <span style={{ marginLeft: 3, fontSize: 9, fontWeight: 900, color: "#f59e0b" }}>✎</span>}
+                                </span>
+                              )}
+                            </td>
                             <td style={{ ...TDR }}>
                               {milePct
                                 ? <span style={{ fontSize: 10, fontWeight: 900, color: mileCol, padding: "2px 7px", borderRadius: 5, background: `${mileCol}18`, border: `1px solid ${mileCol}44`, whiteSpace: "nowrap" }}>{milePct}</span>
@@ -777,7 +821,8 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
                   </table>
                 </div>}
               </div>
-            ))}
+            );
+            })}
 
             {/* Block 6: Itens Adicionais — visível ao editar ou se houver itens */}
             {(editing || itensAdicionais.length > 0) && (

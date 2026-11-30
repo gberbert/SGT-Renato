@@ -1,5 +1,39 @@
 # Versionamento do Projeto
 
+## v0.1.543
+- Financeiro > Termos > Gerenciar Termos: habilitada edição de horas (EST. TOTAL) nos blocos DEMANDAS e DEMANDAS FAST no modo edição do termo; valores ajustados manualmente ficam destacados em âmbar com indicador ✎ e botão de reset
+- Financeiro > Abas DEMANDAS e DEMANDAS FAST: demandas com horas ajustadas manualmente no termo ficam marcadas com ✎ âmbar na coluna EST. TOTAL / PL. HRS FAST
+
+## 0.1.540 - 2026-11-27
+- **Feature (Adocao IA — Filtros interativos no painel de stats):** KPIs e breakdown de sub-status agora sao clicaveis e filtram a lista de tickets abaixo. Novos KPIs: **Com Esforco Manual** (tickets com `estimativaInterna` preenchido) e **Com Esforco IA** (tickets com `iaEsforcoComIA` preenchido), ambos clicaveis. KPI **Total Tickets** limpa o filtro ativo. Cada sub-status (Analise IA, Deploy QA, etc.) mostra linha **Nao informado** com contagem de tickets sem o campo preenchido. Banner azul indica filtro ativo com contagem `X de Y tickets` e botao Limpar. Cards ativos ganham borda colorida destacada.
+
+## 0.1.539 - 2026-11-27
+- **Feature (Planejamento de Ciclos — Adocao de IA — Stats):** Aba **ADOCAO DE IA** incrementada com painel de grandes numeros acima do agrupamento: Total de Tickets, Esforco Manual (h), Esforco com IA (h), Eficiencia global. Breakdown por sub-status (Status Adocao IA, Analise IA, Analise Humana, Deploy QA, Deploy PRD) mostrando contagem e % por valor. Botao **Modo IA** no toolbar: quando ativo exibe `iaAnaliseIA`, esforco manual, esforco IA e eficiencia% nas linhas dos tickets; oculta prioridade, pacote, % conclusao e % teste interno. Correcoes de sintaxe no `PlanejamentoCicloHelpers.jsx` (secao duplicada removida).
+
+## 0.1.538 - 2026-11-27
+- **Fix (Team — Subcontratados — Calendarios):** Calendarios de vencimento ampliados para 6 meses. Sistema de urgência por cores: **VENCIDO** (expirado, tachado + neon vermelho), **<=15 dias** (neon vermelho com glow), **<=20 dias** (âmbar/amarelo), **>20 dias** (indigo sutil, sem neon). Tooltip por dia mostra nome do membro e dias restantes/vencido. Legenda por data abaixo de cada mês com label de urgência. Badge `!` no cabeçalho do mês com vencimentos. `alertCount` conta apenas expired/critical.
+
+## 0.1.537 - 2026-11-27
+- **Feature (Team — Subcontratados — Alertas):** Aba SUBCONTRATADOS agora abre por padrão na visão **ALERTAS** com dois painéis: (1) calendários dos 3 meses vigentes marcando as datas de Fim Contrato dos membros subcontratados (highlight vermelho neon com tooltip do nome); (2) uso de saldo por empresa agrupando POs com barra de progresso colorida e alerta vermelho neon para empresas com >=80% utilizado. Botão renomeado de "GERENCIAR POs" para "GERENCIAR PURCHASE ORDERS (POs)". Badge de contagem de alertas no botão ALERTAS.
+
+## 0.1.536 - 2026-11-27
+- **Feature (Team — Subcontratados — Purchase Orders):** Nova aba **SUBCONTRATADOS** na tela Team. Botão **GERENCIAR POs** abre painel de gestão de Purchase Orders com tabela CRUD completa (criar, editar, excluir). Campos: Código PO, Empresa (dropdown Foundation), Saldo Total, Saldo Utilizado e Saldo Restante (calculado). Inputs financeiros com máscara pt-BR. Cards de totais consolidados (Total POs, Saldo Total, Utilizado, Restante) na toolbar. Linha de totais no rodapé da tabela. Nova coleção Firestore `purchase_orders` com regra de segurança adicionada.
+
+## 0.1.535 - 2026-11-26
+- **Fix (Team — Contratação — Saldos PO):** Campos financeiros alinhados em 3 colunas side-by-side (SALDO TOTAL, SALDO UTILIZADO, SALDO RESTANTE). Inputs editáveis com máscara financeira pt-BR (ex: `1.234,56`) via componente `CurrencyInput` (foco mostra valor bruto, blur formata). Alterações em `dataFimContrato`, `saldoTotalContrato` e `saldoUtilizado` agora registradas corretamente no histórico de alterações com labels legíveis e valores formatados (`R$ X.XXX,XX`). `persistVal` atualizado para serializar campos numéricos como `float`.
+
+## 0.1.534 - 2026-11-26
+- **Feature (Team — Contratação — Saldos PO):** Campos financeiros adicionados à aba Contratação do modal de detalhes do membro: **Saldo Total (PO)** (`saldoTotalContrato`) e **Saldo Utilizado** (`saldoUtilizado`) — editáveis como decimais em layout de duas colunas. **Saldo Restante** exibido como campo calculado somente-leitura (`saldoTotalContrato − saldoUtilizado`) com indicador colorido (verde positivo / vermelho negativo), visível apenas quando pelo menos um dos valores está preenchido.
+
+## 0.1.533 - 2026-11-26
+- **Feature (Team — Contratação):** Campo **FIM CONTRATO** (`dataFimContrato`) adicionado à aba Contratação do modal de detalhes do membro, posicionado ao lado de **INÍCIO CONTRATO** em layout de duas colunas. Label "INÍCIO NTT" renomeado para "INÍCIO CONTRATO".
+
+## 0.1.531 - 2026-11-19
+- **Fix (Radar Operação — Donut clicável):** Total central do gráfico donut na aba Geral agora é clicável e abre a tabela com todos os tickets filtrados.
+- **Fix (Excel — GRUPO_SOLUCIONADOR):** Coluna renomeada de `FILA_ATENDIMENTO` para `GRUPO_SOLUCIONADOR`; campo corrigido para usar `grupoSolucionador` (campo correto do Firestore). Coluna `DATA_CRIACAO` adicionada ao export.
+- **Fix (Carga Jira — status):** Campos `status`, `statusCategory`, `statusCategoryKey`, `resolution`, `resolvedAt` e `updatedAt` adicionados ao conjunto `ALWAYS_WRITE_FIELDS` — nunca são removidos do payload pelo null-stripping, garantindo que o status do Firestore sempre reflita o valor atual do Jira.
+- **Fix (Carga Jira — statusHistory):** Ao detectar mudança de status entre o Firestore (SGT) e o Jira, registra automaticamente a transição como entrada `{fromStatus, toStatus, source: "sgt_sync"}` em `statusHistory` antes da sobrescrita, garantindo rastreabilidade completa do histórico de status.
+
 ## 0.1.529 - 2026-11-15
 - **Refactor (WorkflowReferenceModal):** Novo módulo compartilhado `src/components/WorkflowReferenceModal.jsx` exportando as constantes de workflow (`WORKFLOW_STEPS_DEMANDAS`, `WORKFLOW_STEPS_FAST`, `WORKFLOW_STEPS_SERVICES`, `WORKFLOW_STEPS_PROBLEMAS`) e o componente `WorkflowModal`. Elimina duplicação entre `PlanejamentoCiclo.jsx` e `OperacaoHome.jsx`.
 - **Refactor (PlanejamentoCiclo):** Componentes locais `FilaTag`, `EscopoTag` e `WorkflowModal` removidos; `WorkflowModal` agora importado de `WorkflowReferenceModal`; `WORKFLOW_STEPS_SERVICES` adicionado localmente para o mapa de fila.
