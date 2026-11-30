@@ -517,6 +517,13 @@ export default function PlanejamentoCiclo() {
   const [squadFilter, setSquadFilter] = useState(new Set());
   const [grupoSolucionadorFilter, setGrupoSolucionadorFilter] = useState(new Set());
   const [filaFilter, setFilaFilter] = useState(new Set());
+  // Terminal statuses excluded by default on initial load
+  const STATUS_DEFAULT_EXCLUIDOS = new Set([
+    "Cancelada", "Cancelado", "Canceled",
+    "Concluída", "Congelada", "Fechada", "Fechado",
+    "Horas Aprovadas", "Horas Reprovadas", "Reprovado", "Resolvido",
+  ]);
+  const statusFilterInitialized = useRef(false);
   const [statusFilter, setStatusFilter] = useState(new Set());
   const [prioridadeFilter, setPrioridadeFilter] = useState(new Set());
   const [respDevFilter, setRespDevFilter] = useState(new Set());
@@ -544,7 +551,7 @@ export default function PlanejamentoCiclo() {
   const [filtersCollapsed, setFiltersCollapsed] = useState(
     () => localStorage.getItem('ciclo_filtersCollapsed') === 'true'
   );
-  const [activeTab, setActiveTab] = useState('ciclos'); // 'ciclos' | 'workflow' | 'adocao-ia' | 'release'
+  const [activeTab, setActiveTab] = useState('ciclos'); // 'ciclos' | 'workflow' | 'release'
   const [backlogCollapsed, setBacklogCollapsed] = useState(false);
   const [showNewCiclo, setShowNewCiclo] = useState(false);
   const [showWorkflowModal, setShowWorkflowModal] = useState(false);
@@ -701,6 +708,18 @@ export default function PlanejamentoCiclo() {
     enrichedTickets.forEach(t => { if (t.status) s.add(t.status); });
     return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [enrichedTickets]);
+
+  // Apply default status filter on first load: select all except terminal statuses
+  useEffect(() => {
+    if (statusFilterInitialized.current) return;
+    if (statusOptions.length === 0) return;
+    if (statusFilter.size > 0) { statusFilterInitialized.current = true; return; }
+    const defaultActive = new Set(statusOptions.filter(s => !STATUS_DEFAULT_EXCLUIDOS.has(s)));
+    if (defaultActive.size > 0) {
+      setStatusFilter(defaultActive);
+      statusFilterInitialized.current = true;
+    }
+  }, [statusOptions]);
 
   const squadOptions = useMemo(() => {
     return squads.map(s => s.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -1662,7 +1681,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
       {/* ── Tab switcher ────────────────────────────────────────────── */}
       {!loading && (
         <div style={{ display: 'flex', gap: 0, borderBottom: '2px solid var(--gray-4)', marginBottom: 18, alignItems: 'center' }}>
-          {[{ key: 'ciclos', label: 'CICLOS' }, { key: 'workflow', label: 'WORKFLOW' }, { key: 'adocao-ia', label: '🤖 ADOÇÃO DE IA' }, { key: 'release', label: 'GESTÃO DE RELEASE' }].map(tab => (
+          {[{ key: 'ciclos', label: 'CICLOS' }, { key: 'workflow', label: 'WORKFLOW' }, { key: 'release', label: 'GESTÃO DE RELEASE' }].map(tab => (
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
@@ -1693,35 +1712,28 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
         <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray-10)' }}>Carregando tickets…</div>
       )}
 
-      {/* ── Adoção de IA tab ─────────────────────────────────────────── */}
-      {!loading && activeTab === 'adocao-ia' && (
-        <WorkflowTab
-          filteredTickets={filteredTickets.filter(t => t.adocaoIa === true)}
-          escopoFilter={escopoFilter}
-          onTicketClick={setSelectedTicket}
-          dateField={dateField}
-          showEstimativa={showEstimativa}
-        />
-      )}
+      {/* ── Tab content — all tabs stay mounted, CSS hides inactive ones ── */}
+      {!loading && (
+        <>
+          {/* Release management */}
+          <div style={{ display: activeTab === 'release' ? 'block' : 'none' }}>
+            <GestaoReleaseTab tickets={enrichedTickets} />
+          </div>
 
-      {/* ── Release management tab ──────────────────────────────────── */}
-      {!loading && activeTab === 'release' && (
-        <GestaoReleaseTab tickets={enrichedTickets} />
-      )}
+          {/* Workflow */}
+          <div style={{ display: activeTab === 'workflow' ? 'block' : 'none' }}>
+            <WorkflowTab
+              filteredTickets={filteredTickets}
+              escopoFilter={escopoFilter}
+              onTicketClick={setSelectedTicket}
+              dateField={dateField}
+              showEstimativa={showEstimativa}
+            />
+          </div>
 
-      {/* ── Workflow tab ─────────────────────────────────────────────── */}
-      {!loading && activeTab === 'workflow' && (
-        <WorkflowTab
-          filteredTickets={filteredTickets}
-          escopoFilter={escopoFilter}
-          onTicketClick={setSelectedTicket}
-          dateField={dateField}
-          showEstimativa={showEstimativa}
-        />
-      )}
-
-      {/* ── Ciclo sections ───────────────────────────────────────────── */}
-      {!loading && activeTab === 'ciclos' && ciclos.filter(ciclo => (cicloFilter.size === 0 || cicloFilter.has(ciclo.nome)) && (!hideConcluidos || ciclo.status !== 'concluido')).map(ciclo => (
+          {/* Ciclos */}
+          <div style={{ display: activeTab === 'ciclos' ? 'block' : 'none' }}>
+            {ciclos.filter(ciclo => (cicloFilter.size === 0 || cicloFilter.has(ciclo.nome)) && (!hideConcluidos || ciclo.status !== 'concluido')).map(ciclo => (
         <CicloSection
           key={ciclo.id}
           ciclo={ciclo}
@@ -1734,10 +1746,8 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
           dateField={dateField}
           showEstimativa={showEstimativa}
         />
-      ))}
-
-      {/* ── Backlog section ──────────────────────────────────────────── */}
-      {!loading && activeTab === 'ciclos' && (
+            ))}
+            {/* Backlog */}
         <div style={{ marginBottom: 14 }}>
           <div
             style={{
@@ -1801,7 +1811,9 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
               )}
             </div>
           )}
-        </div>
+          </div>
+          </div>
+        </>
       )}
 
       {/* ── Workflow modal ───────────────────────────────────────────── */}

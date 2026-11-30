@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.546
+- Planejamento > Planejamento de Ciclos: filtro de status inicializado automaticamente excluindo status terminais (Cancelada, Cancelado, Canceled, Concluída, Congelada, Fechada, Fechado, Horas Aprovadas, Horas Reprovadas, Reprovado, Resolvido)
+
 ## v0.1.545
 - Financeiro > Termos: campo editável corrigido para FAT (H) em vez de EST. TOTAL; EST. TOTAL permanece somente leitura
 - Financeiro > Abas DEMANDAS: marcação ✎ âmbar movida para coluna FAT (H) em vez de EST. TOTAL
