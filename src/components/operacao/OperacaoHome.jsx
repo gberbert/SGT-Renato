@@ -19,6 +19,7 @@ import OperacaoDateRangeFilter from './OperacaoDateRangeFilter';
 import OperacaoEscopoTimelineChart from './OperacaoEscopoTimelineChart';
 import OperacaoEfficiencyChart from './OperacaoEfficiencyChart';
 import OperacaoObservabilidade from './OperacaoObservabilidade';
+import OperacaoTicketsByPeriodChart from './OperacaoTicketsByPeriodChart';
 import { useOperacaoRadar } from '../../contexts/OperacaoRadarContext';
 import { formatCallableError } from '../../utils/callableError';
 import { getPermissionProfile } from '../../services/permissionService';
@@ -1347,6 +1348,14 @@ const OperacaoHome = ({ userRole }) => {
                           )}
                           {ticketsCacheLoading && <Loader2 size={14} color="#38bdf8" className="spin" style={{ flexShrink: 0 }} />}
                         </Flex>
+
+                        {/* Gráfico de barras verticais: Tickets Criados por Período */}
+                        <OperacaoTicketsByPeriodChart
+                          filteredTickets={filteredTickets}
+                          geralDateFrom={geralDateFrom}
+                          geralDateTo={geralDateTo}
+                          onDrillDirect={openDrillDirect}
+                        />
 
                         {/* Donut chart: Com quem está a bola (by fila) */}
                         {(() => {
