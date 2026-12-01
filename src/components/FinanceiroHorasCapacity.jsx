@@ -1,35 +1,40 @@
+/**
+ * FinanceiroHorasCapacity.jsx
+ *
+ * Aba "Capacity" na seção HORA do Financeiro.
+ * Layout IDÊNTICO à aba Estimativa — mesmas colunas, mesma tabela —
+ * mas exibe horas planejadas (planejamentoH) do TeamCapacity no lugar
+ * das horas calculadas por jornada.
+ */
 import React, { useState, useMemo, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { subscribeToCapacityConfigs, computeCapacity } from '../services/teamCapacityService';
 
 const r1 = n => Math.round((Number(n) || 0) * 10) / 10;
+const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
 
-const CAPACITY_COLS = [
-  { id: 'capacityBruto',         label: 'Bruto',       color: '#6b7280' },
-  { id: 'capacityBrutoAlocacao', label: 'Alocado',     color: '#38bdf8' },
-  { id: 'dailyH',                label: 'Daily',       color: '#f59e0b' },
-  { id: 'apoioH',                label: 'Apoio',       color: '#fb923c' },
-  { id: 'sustentacaoH',          label: 'Sustentação', color: '#a78bfa' },
-  { id: 'catalogoH',             label: 'Catálogo',    color: '#c084fc' },
-  { id: 'planejamentoH',         label: 'Planejado',   color: '#4ade80' },
-];
+function fmtCurrency(v) {
+  if (!v && v !== 0) return '—';
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+}
+function getUserLabel(u) { return u?.displayName || u?.shortName || u?.name || u?.email || u?.id || 'Sem nome'; }
 
-export default function FinanceiroHorasCapacity({ rows = [], months = [], startMonth = '' }) {
+export default function FinanceiroHorasCapacity({ rows = [], months = [], viewMode = 'horas', startMonth = '', setSelectedUser }) {
   const [configs, setConfigs] = useState([]);
   const [search, setSearch] = useState('');
-  const [squadFilter, setSquadFilter] = useState('');
-  const [selCols, setSelCols] = useState(() => new Set(['planejamentoH']));
-  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => subscribeToCapacityConfigs(setConfigs), []);
 
+  // Map YYYY-MM → config
   const cfgByMonth = useMemo(() => {
     const m = new Map();
     configs.forEach(c => { if (c.periodStart) m.set(c.periodStart.slice(0, 7), c); });
     return m;
   }, [configs]);
 
-  const capData = useMemo(() => {
+  // For each row+month, compute planejamentoH
+  const capHours = useMemo(() => {
+    // Map: memberId → { YYYY-MM: { planejamentoH, csrRate } }
     const out = new Map();
     rows.forEach(r => {
       const md = {};
@@ -38,66 +43,60 @@ export default function FinanceiroHorasCapacity({ rows = [], months = [], startM
         const cfg = cfgByMonth.get(mk);
         if (!cfg) { md[mk] = null; return; }
         const ovr = cfg.memberOverrides?.[r.id];
-        md[mk] = computeCapacity(cfg.workingDays, ovr ? { ...cfg.baseParams, ...ovr } : cfg.baseParams);
+        const params = ovr ? { ...cfg.baseParams, ...ovr } : cfg.baseParams;
+        const cap = computeCapacity(cfg.workingDays, params);
+        md[mk] = r1(cap.planejamentoH || 0);
       });
       out.set(r.id, md);
     });
     return out;
   }, [rows, months, cfgByMonth]);
 
-  const squads = useMemo(() => [...new Set(rows.map(r => r.squad || r.user?.squad || '').filter(Boolean))].sort(), [rows]);
+  // Filtered rows
+  const filteredRows = useMemo(() => {
+    if (!search.trim()) return rows;
+    const q = search.trim().toLowerCase();
+    return rows.filter(r => getUserLabel(r.user).toLowerCase().includes(q) || (r.user?.sapId || '').toLowerCase().includes(q));
+  }, [rows, search]);
 
-  const filtered = useMemo(() => rows.filter(r => {
-    if (search.trim() && !(r.user?.name || r.name || '').toLowerCase().includes(search.trim().toLowerCase())) return false;
-    if (squadFilter && (r.squad || r.user?.squad || '') !== squadFilter) return false;
-    return true;
-  }), [rows, search, squadFilter]);
-
-  const visCols = useMemo(() => showAll ? CAPACITY_COLS : CAPACITY_COLS.filter(c => selCols.has(c.id)), [selCols, showAll]);
-
-  const colTots = useMemo(() => {
-    const t = {};
-    months.forEach(mo => {
+  // Per-month totals
+  const colTotals = useMemo(() => {
+    return months.map(mo => {
       const mk = mo.ps.slice(0, 7);
-      t[mk] = {};
-      CAPACITY_COLS.forEach(c => { t[mk][c.id] = 0; });
-      filtered.forEach(r => {
-        const cap = capData.get(r.id)?.[mk];
-        if (!cap) return;
-        CAPACITY_COLS.forEach(c => { t[mk][c.id] = r1(t[mk][c.id] + (cap[c.id] || 0)); });
-      });
+      const totH = r1(filteredRows.reduce((a, r) => a + (capHours.get(r.id)?.[mk] ?? 0), 0));
+      const totV = r2(filteredRows.reduce((a, r) => {
+        const h = capHours.get(r.id)?.[mk] ?? 0;
+        return a + r2(h * r.csrRate);
+      }, 0));
+      return { h: totH, v: totV };
     });
-    return t;
-  }, [filtered, months, capData]);
+  }, [filteredRows, months, capHours]);
 
-  const rowTots = useMemo(() => {
-    const m = new Map();
-    filtered.forEach(r => {
-      const t = {};
-      CAPACITY_COLS.forEach(c => {
-        t[c.id] = months.reduce((a, mo) => r1(a + (capData.get(r.id)?.[mo.ps.slice(0,7)]?.[c.id] || 0)), 0);
-      });
-      m.set(r.id, t);
-    });
-    return m;
-  }, [filtered, months, capData]);
+  const grandTotal = useMemo(() => ({
+    h: r1(colTotals.reduce((a, c) => a + c.h, 0)),
+    v: r2(colTotals.reduce((a, c) => a + c.v, 0)),
+  }), [colTotals]);
 
-  const grand = useMemo(() => {
-    const t = {};
-    CAPACITY_COLS.forEach(c => { t[c.id] = filtered.reduce((a, r) => r1(a + (rowTots.get(r.id)?.[c.id] || 0)), 0); });
-    return t;
-  }, [filtered, rowTots]);
-
+  // Export
   const handleExport = () => {
-    const ec = showAll ? CAPACITY_COLS : CAPACITY_COLS.filter(c => selCols.has(c.id));
-    const data = filtered.map(r => {
-      const row = { 'MEMBRO': r.user?.name || r.name || r.id, 'SQUAD': r.squad || r.user?.squad || '', 'FUNÇÃO': r.user?.role || r.role || '' };
+    const data = filteredRows.map(r => {
+      const row = {
+        'MEMBRO': getUserLabel(r.user),
+        'SAP': r.user?.sapId || '—',
+        'CÓD. PROJETO': r.user?.projectCode || '—',
+        'SQUAD': r.userSquads?.map(s => s.label).join('; ') || '—',
+        'CONTRATO': r.user?.contract || '—',
+        'CSR (R$/h)': r.csrRate,
+      };
       months.forEach(mo => {
         const mk = mo.ps.slice(0, 7);
-        const cap = capData.get(r.id)?.[mk];
-        ec.forEach(c => { row[`${mo.label || mk} · ${c.label}`] = cap ? (cap[c.id] || 0) : ''; });
+        const h = capHours.get(r.id)?.[mk] ?? 0;
+        row[`${mo.label} (h)`] = h;
+        row[`${mo.label} (R$)`] = r2(h * r.csrRate);
       });
-      ec.forEach(c => { row[`TOTAL · ${c.label}`] = rowTots.get(r.id)?.[c.id] || 0; });
+      const totH = r1(months.reduce((a, mo) => a + (capHours.get(r.id)?.[mo.ps.slice(0,7)] ?? 0), 0));
+      row['TOTAL (h)'] = totH;
+      row['TOTAL (R$)'] = r2(totH * r.csrRate);
       return row;
     });
     if (!data.length) return;
@@ -108,171 +107,174 @@ export default function FinanceiroHorasCapacity({ rows = [], months = [], startM
     XLSX.writeFile(wb, `capacity_${startMonth || 'export'}.xlsx`);
   };
 
-  const B  = { padding: '7px 10px', fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--gray-9)', borderBottom: '2px solid var(--gray-4)', whiteSpace: 'nowrap', background: 'var(--gray-2)', position: 'sticky', top: 0, zIndex: 2, textAlign: 'left' };
-  const BR = { ...B, textAlign: 'right' };
-  const D  = { padding: '7px 10px', fontSize: 12, borderBottom: '1px solid var(--gray-3)', whiteSpace: 'nowrap', verticalAlign: 'middle' };
-  const DR = { ...D, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
+  // Table styles — identical to Estimativa
+  const B  = { padding: '6px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--gray-9)', borderBottom: '2px solid var(--gray-4)', whiteSpace: 'nowrap', background: 'var(--gray-2)', position: 'sticky', top: 0, zIndex: 2 };
+  const THL = { ...B, textAlign: 'left' };
+  const THR = { ...B, textAlign: 'right' };
+  const D  = { padding: '6px 8px', fontSize: 12, borderBottom: '1px solid var(--gray-3)', whiteSpace: 'nowrap', verticalAlign: 'middle' };
+  const TDL = { ...D, textAlign: 'left' };
+  const TDR = { ...D, textAlign: 'right' };
+  const F  = { padding: '6px 8px', fontSize: 12, fontWeight: 700, background: 'var(--gray-3)', whiteSpace: 'nowrap', verticalAlign: 'middle', borderTop: '2px solid var(--gray-5)', color: 'var(--gray-11)' };
+  const TFL = { ...F, textAlign: 'left' };
+  const TFR = { ...F, textAlign: 'right' };
 
   const missing = months.filter(mo => !cfgByMonth.has(mo.ps.slice(0, 7)));
-  const totalPlanejado = months.reduce((a, mo) => r1(a + (colTots[mo.ps.slice(0,7)]?.planejamentoH || 0)), 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Missing months warning */}
       {missing.length > 0 && (
         <div style={{ padding: '8px 14px', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 8, fontSize: 12, color: '#fbbf24' }}>
-          ⚠️ Sem capacity configurado para: {missing.map(mo => mo.label || mo.ps.slice(0,7)).join(', ')}. Configure em <strong>Team → Capacity</strong>.
+          ⚠️ Sem configuração de capacity para: <strong>{missing.map(mo => mo.label || mo.ps.slice(0,7)).join(', ')}</strong>. Configure em <strong>Team → Capacity</strong>.
         </div>
       )}
 
-      {/* Controls */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--gray-2)', borderRadius: 8, padding: '10px 14px', border: '1px solid var(--gray-5)' }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Buscar membro…"
-          style={{ flex: 1, minWidth: 180, padding: '5px 10px', borderRadius: 6, border: '1px solid var(--gray-6)', background: 'var(--gray-1)', color: 'var(--gray-12)', fontSize: 12, outline: 'none' }} />
-        {squads.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Squad</span>
-            <select value={squadFilter} onChange={e => setSquadFilter(e.target.value)}
-              style={{ padding: '4px 8px', borderRadius: 6, border: `1px solid ${squadFilter ? 'var(--indigo-6)' : 'var(--gray-6)'}`, background: squadFilter ? 'var(--indigo-2)' : 'var(--gray-1)', color: squadFilter ? 'var(--indigo-11)' : 'var(--gray-12)', fontSize: 11, cursor: 'pointer', outline: 'none', maxWidth: 160 }}>
-              <option value="">— Todos —</option>
-              {squads.map(sq => <option key={sq} value={sq}>{sq}</option>)}
-            </select>
-            {squadFilter && <button type="button" onClick={() => setSquadFilter('')} style={{ fontSize: 10, color: 'var(--red-10)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700 }}>✕</button>}
-          </div>
-        )}
-        <div style={{ width: 1, height: 20, background: 'var(--gray-5)', flexShrink: 0 }} />
-        {/* Metric pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', textTransform: 'uppercase', letterSpacing: '0.06em', flexShrink: 0 }}>Métricas</span>
-          <button type="button" onClick={() => setShowAll(v => !v)}
-            style={{ padding: '3px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: `1px solid ${showAll ? 'rgba(99,102,241,0.7)' : 'var(--gray-6)'}`, background: showAll ? 'rgba(99,102,241,0.15)' : 'transparent', color: showAll ? '#818cf8' : 'var(--gray-11)' }}>
-            {showAll ? '⊟ Reduzir' : '⊞ Todas'}
-          </button>
-          {!showAll && CAPACITY_COLS.map(col => {
-            const on = selCols.has(col.id);
-            return (
-              <button key={col.id} type="button"
-                onClick={() => setSelCols(p => { const n = new Set(p); on ? n.delete(col.id) : n.add(col.id); return n; })}
-                style={{ padding: '3px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: `1px solid ${on ? col.color + '99' : 'var(--gray-6)'}`, background: on ? col.color + '22' : 'transparent', color: on ? col.color : 'var(--gray-10)', whiteSpace: 'nowrap', transition: 'all 0.12s' }}>
-                {col.label}
-              </button>
-            );
-          })}
-        </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
-          <span style={{ fontSize: 11, color: 'var(--gray-9)' }}>{filtered.length} membro{filtered.length !== 1 ? 's' : ''}</span>
-          <button type="button" onClick={handleExport}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--green-7)', background: 'var(--green-3)', color: 'var(--green-11)', fontSize: 11, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-            ⬇ Excel
-          </button>
-        </div>
+      {/* Controls — same style as Estimativa */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <input
+          value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="🔍 Buscar por nome ou SAP..."
+          style={{ flex: 1, minWidth: 260, padding: '5px 10px', borderRadius: 6, border: '1px solid var(--gray-6)', background: 'var(--gray-1)', color: 'var(--gray-12)', fontSize: 12, outline: 'none' }}
+        />
+        <button type="button" onClick={handleExport}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 7, fontSize: 12, fontWeight: 700, border: '1px solid var(--green-7)', background: 'var(--green-3)', color: 'var(--green-11)', cursor: 'pointer', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+          ⬇ Exportar Excel
+        </button>
+        <span style={{ fontSize: 12, color: 'var(--gray-9)', whiteSpace: 'nowrap' }}>{filteredRows.length} membro{filteredRows.length !== 1 ? 's' : ''}</span>
       </div>
 
-      {/* Summary */}
-      {filtered.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '8px 14px', background: 'var(--gray-3)', borderRadius: 8, border: '1px solid var(--gray-4)', fontSize: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 700, color: 'var(--gray-12)' }}>{filtered.length} <span style={{ fontWeight: 400, color: 'var(--gray-9)' }}>membros</span></span>
-          {grand.planejamentoH > 0 && (
-            <><span style={{ width: 1, height: 16, background: 'var(--gray-5)', flexShrink: 0 }} />
-            <span style={{ fontWeight: 700, color: '#4ade80' }}>{grand.planejamentoH}h <span style={{ fontWeight: 400, color: 'var(--gray-9)', fontSize: 11 }}>Horas Planejadas (total)</span></span></>
-          )}
-          {totalPlanejado > 0 && (
-            <><span style={{ width: 1, height: 16, background: 'var(--gray-5)', flexShrink: 0 }} />
-            <span style={{ fontWeight: 700, color: '#38bdf8' }}>{totalPlanejado}h <span style={{ fontWeight: 400, color: 'var(--gray-9)', fontSize: 11 }}>soma mensal no período</span></span></>
-          )}
-        </div>
-      )}
-
-      {/* Table */}
+      {/* Table — identical structure to Estimativa */}
       <div style={{ overflowX: 'auto', borderRadius: 10, border: '1px solid var(--gray-4)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
           <thead>
             <tr>
-              <th style={{ ...B, minWidth: 180 }}>MEMBRO</th>
-              <th style={{ ...B, minWidth: 90 }}>SQUAD</th>
-              <th style={{ ...B, minWidth: 80 }}>FUNÇÃO</th>
-              {months.map(mo => (
-                <th key={mo.ps} colSpan={visCols.length} style={{ ...BR, background: 'rgba(99,102,241,0.08)', borderLeft: '1px solid rgba(99,102,241,0.2)', textAlign: 'center' }}>
-                  {mo.label || mo.ps.slice(0,7)}
-                  {!cfgByMonth.has(mo.ps.slice(0,7)) && <span style={{ color: '#f59e0b', marginLeft: 4 }}>⚠</span>}
+              <th style={THL}>MEMBRO</th>
+              <th style={THL}>SAP</th>
+              <th style={{ ...B, textAlign: 'center' }}>STATUS</th>
+              <th style={THL}>CÓD. PROJETO</th>
+              <th style={THL}>SQUAD</th>
+              <th style={THL}>CONTRATO</th>
+              <th style={THR}>CSR</th>
+              {months.map((mo, i) => (
+                <th key={mo.ps} style={{ ...THR, lineHeight: 1.3 }}>
+                  <div>{mo.label.toUpperCase()}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: viewMode === 'horas' ? 'var(--green-11)' : 'var(--teal-11)', marginTop: 2 }}>
+                    {viewMode === 'horas'
+                      ? (colTotals[i].h > 0 ? `${colTotals[i].h}h` : '—')
+                      : fmtCurrency(colTotals[i].v)}
+                  </div>
                 </th>
               ))}
-              {visCols.map(col => (
-                <th key={`tot-${col.id}`} style={{ ...BR, color: col.color, borderLeft: '1px solid rgba(99,102,241,0.2)' }}>TOTAL {col.label}</th>
-              ))}
+              <th style={{ ...THR, color: 'var(--indigo-11)' }}>AÇÕES</th>
+              <th style={{ ...THR, color: 'var(--indigo-11)', lineHeight: 1.3 }}>
+                <div>TOTAL</div>
+                <div style={{ fontSize: 11, fontWeight: 600, color: viewMode === 'horas' ? 'var(--indigo-11)' : 'var(--teal-11)', marginTop: 2 }}>
+                  {viewMode === 'horas' ? `${grandTotal.h}h` : fmtCurrency(grandTotal.v)}
+                </div>
+              </th>
             </tr>
-            {visCols.length > 1 && (
-              <tr>
-                <th style={{ ...B, fontSize: 9 }} colSpan={3} />
-                {months.map(mo => visCols.map(col => (
-                  <th key={`${mo.ps}-${col.id}`} style={{ ...BR, fontSize: 9, color: col.color, background: 'rgba(99,102,241,0.04)', borderLeft: col === visCols[0] ? '1px solid rgba(99,102,241,0.2)' : undefined }}>
-                    {col.label}
-                  </th>
-                )))}
-                {visCols.map(col => <th key={`tot2-${col.id}`} style={{ ...BR, fontSize: 9, color: col.color, borderLeft: col === visCols[0] ? '1px solid rgba(99,102,241,0.2)' : undefined }} />)}
-              </tr>
-            )}
           </thead>
           <tbody>
-            {filtered.length === 0 && (
-              <tr><td colSpan={3 + months.length * visCols.length + visCols.length} style={{ ...D, padding: 32, textAlign: 'center', color: 'var(--gray-8)' }}>Nenhum membro encontrado.</td></tr>
+            {filteredRows.length === 0 && (
+              <tr><td colSpan={8 + months.length + 1} style={{ ...TDL, padding: 32, textAlign: 'center', color: 'var(--gray-8)' }}>Nenhum membro encontrado.</td></tr>
             )}
-            {filtered.map((r, idx) => {
-              const name = r.user?.name || r.name || r.id;
-              const squad = r.squad || r.user?.squad || '—';
-              const role = r.user?.role || r.role || '—';
-              const rt = rowTots.get(r.id) || {};
+            {filteredRows.map((r, idx) => {
+              const name = getUserLabel(r.user);
+              const memberCapH = capHours.get(r.id) || {};
+              const rowTotH = r1(months.reduce((a, mo) => a + (memberCapH[mo.ps.slice(0,7)] ?? 0), 0));
+              const rowTotV = r2(months.reduce((a, mo) => {
+                const h = memberCapH[mo.ps.slice(0,7)] ?? 0;
+                return a + r2(h * r.csrRate);
+              }, 0));
               return (
                 <tr key={r.id} style={{ background: idx % 2 === 0 ? undefined : 'var(--gray-1)' }}>
-                  <td style={{ ...D, fontWeight: 600, color: 'var(--gray-12)' }}>{name}</td>
-                  <td style={D}>
-                    {squad !== '—' ? (
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6, background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)', color: '#6ee7b7' }}>{squad}</span>
-                    ) : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                  <td style={{ ...TDL, maxWidth: 160 }}>
+                    <span style={{ fontWeight: 600, color: 'var(--gray-12)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160 }} title={name}>{name}</span>
                   </td>
-                  <td style={{ ...D, fontSize: 11, color: 'var(--gray-10)' }}>{role}</td>
+                  <td style={TDL}>
+                    {r.user?.sapId
+                      ? <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--violet-11)', background: 'var(--violet-3)', border: '1px solid var(--violet-7)', borderRadius: 6, padding: '2px 7px', fontFamily: 'monospace' }}>{r.user.sapId}</span>
+                      : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                  </td>
+                  <td style={{ ...D, textAlign: 'center' }}>
+                    {r.user?.status
+                      ? <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: r.user.status.toLowerCase() === 'inativo' ? 'var(--gray-3)' : 'var(--green-3)', border: `1px solid ${r.user.status.toLowerCase() === 'inativo' ? 'var(--gray-6)' : 'var(--green-7)'}`, color: r.user.status.toLowerCase() === 'inativo' ? 'var(--gray-9)' : 'var(--green-11)', whiteSpace: 'nowrap' }}>{r.user.status}</span>
+                      : <span style={{ color: 'var(--gray-7)', fontSize: 10 }}>—</span>}
+                  </td>
+                  <td style={TDL}>
+                    {r.user?.projectCode
+                      ? <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--amber-11)', background: 'var(--amber-3)', border: '1px solid var(--amber-7)', borderRadius: 6, padding: '2px 7px' }}>{r.user.projectCode}</span>
+                      : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                  </td>
+                  <td style={TDL}>
+                    <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+                      {r.userSquads?.length > 0
+                        ? r.userSquads.map(sq => <span key={sq.id} style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: 'var(--cyan-3)', border: '1px solid var(--cyan-7)', color: 'var(--cyan-11)', whiteSpace: 'nowrap' }}>{sq.label.toUpperCase()}</span>)
+                        : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                    </div>
+                  </td>
+                  <td style={TDL}>
+                    {r.user?.contract
+                      ? <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--gray-3)', border: '1px solid var(--gray-6)', color: 'var(--gray-11)' }}>{r.user.contract}</span>
+                      : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                  </td>
+                  <td style={TDR}>
+                    {r.csrRate > 0
+                      ? <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--violet-11)', fontVariantNumeric: 'tabular-nums' }}>{fmtCurrency(r.csrRate)}</span>
+                      : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                  </td>
                   {months.map(mo => {
                     const mk = mo.ps.slice(0, 7);
-                    const cap = capData.get(r.id)?.[mk];
+                    const h = memberCapH[mk] ?? null;
+                    const v = h != null ? r2(h * r.csrRate) : null;
                     const hasCfg = cfgByMonth.has(mk);
-                    return visCols.map(col => (
-                      <td key={`${mo.ps}-${col.id}`} style={{ ...DR, borderLeft: col === visCols[0] ? '1px solid rgba(99,102,241,0.15)' : undefined, background: !hasCfg ? 'rgba(245,158,11,0.04)' : undefined }}>
-                        {cap ? (
-                          cap[col.id] > 0 ? (
-                            <span style={{ fontWeight: col.id === 'planejamentoH' ? 800 : 600, color: col.id === 'planejamentoH' ? col.color : 'var(--gray-11)' }}>
-                              {cap[col.id]}h
-                            </span>
-                          ) : <span style={{ color: 'var(--gray-6)' }}>—</span>
-                        ) : <span style={{ color: 'var(--gray-6)', fontSize: 10 }}>—</span>}
+                    const display = viewMode === 'horas'
+                      ? (h != null && h > 0 ? `${h}h` : '—')
+                      : (v != null && v > 0 ? fmtCurrency(v) : '—');
+                    const color = viewMode === 'horas'
+                      ? (h != null && h > 0 ? 'var(--green-11)' : 'var(--gray-7)')
+                      : (v != null && v > 0 ? 'var(--teal-11)' : 'var(--gray-7)');
+                    return (
+                      <td key={mk} style={{ ...TDR, background: !hasCfg ? 'rgba(245,158,11,0.04)' : undefined }}>
+                        {!hasCfg
+                          ? <span style={{ color: '#f59e0b', fontSize: 10 }}>⚠</span>
+                          : <span style={{ fontVariantNumeric: 'tabular-nums', color, fontWeight: (h != null && h > 0) ? 600 : 400 }}>{display}</span>}
                       </td>
-                    ));
+                    );
                   })}
-                  {visCols.map(col => (
-                    <td key={`rot-${r.id}-${col.id}`} style={{ ...DR, borderLeft: col === visCols[0] ? '1px solid rgba(99,102,241,0.2)' : undefined, background: 'rgba(99,102,241,0.04)', fontWeight: col.id === 'planejamentoH' ? 800 : 600, color: col.id === 'planejamentoH' ? col.color : 'var(--gray-11)' }}>
-                      {rt[col.id] > 0 ? `${rt[col.id]}h` : '—'}
-                    </td>
-                  ))}
+                  <td style={TDR}>
+                    <button type="button" title="Ver detalhes do membro"
+                      onClick={() => setSelectedUser && setSelectedUser(r.user)}
+                      style={{ padding: '2px 8px', borderRadius: 6, border: '1px solid var(--gray-6)', background: 'var(--gray-2)', color: 'var(--gray-10)', fontSize: 11, cursor: 'pointer', fontWeight: 600 }}>
+                      👤
+                    </button>
+                  </td>
+                  <td style={{ ...TDR, background: 'var(--indigo-2)' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--indigo-11)', fontVariantNumeric: 'tabular-nums' }}>
+                      {viewMode === 'horas' ? (rowTotH > 0 ? `${rowTotH}h` : '—') : (rowTotV > 0 ? fmtCurrency(rowTotV) : '—')}
+                    </span>
+                  </td>
                 </tr>
               );
             })}
           </tbody>
-          {/* Totals footer */}
-          {filtered.length > 0 && (
+          {filteredRows.length > 0 && (
             <tfoot>
-              <tr style={{ background: 'var(--gray-3)', borderTop: '2px solid var(--gray-4)' }}>
-                <td style={{ ...B, fontSize: 11, color: 'var(--gray-12)' }} colSpan={3}>TOTAL ({filtered.length} membros)</td>
-                {months.map(mo => {
-                  const mk = mo.ps.slice(0, 7);
-                  return visCols.map(col => (
-                    <td key={`${mo.ps}-${col.id}-tot`} style={{ ...BR, borderLeft: col === visCols[0] ? '1px solid rgba(99,102,241,0.2)' : undefined, fontWeight: 800, color: col.id === 'planejamentoH' ? col.color : 'var(--gray-11)' }}>
-                      {colTots[mk]?.[col.id] > 0 ? `${colTots[mk][col.id]}h` : '—'}
-                    </td>
-                  ));
-                })}
-                {visCols.map(col => (
-                  <td key={`grand-${col.id}`} style={{ ...BR, borderLeft: col === visCols[0] ? '1px solid rgba(99,102,241,0.2)' : undefined, fontWeight: 900, color: col.id === 'planejamentoH' ? col.color : 'var(--gray-12)', fontSize: 13, background: 'rgba(99,102,241,0.08)' }}>
-                    {grand[col.id] > 0 ? `${grand[col.id]}h` : '—'}
+              <tr>
+                <td style={TFL} colSpan={7}>TOTAL ({filteredRows.length} membros)</td>
+                {months.map((mo, i) => (
+                  <td key={mo.ps} style={TFR}>
+                    <span style={{ color: viewMode === 'horas' ? 'var(--green-11)' : 'var(--teal-11)', fontVariantNumeric: 'tabular-nums' }}>
+                      {viewMode === 'horas'
+                        ? (colTotals[i].h > 0 ? `${colTotals[i].h}h` : '—')
+                        : fmtCurrency(colTotals[i].v)}
+                    </span>
                   </td>
                 ))}
+                <td style={TFR} />
+                <td style={{ ...TFR, background: 'var(--indigo-2)', color: 'var(--indigo-11)' }}>
+                  {viewMode === 'horas' ? `${grandTotal.h}h` : fmtCurrency(grandTotal.v)}
+                </td>
               </tr>
             </tfoot>
           )}

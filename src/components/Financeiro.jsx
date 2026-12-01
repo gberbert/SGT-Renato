@@ -1624,7 +1624,9 @@ export default function Financeiro() {
         <FinanceiroHorasCapacity
           rows={rows}
           months={months}
+          viewMode={viewMode}
           startMonth={startMonth}
+          setSelectedUser={setSelectedUser}
         />
       )}
 
