@@ -12,6 +12,7 @@ import FinanceiroReceita from "./FinanceiroReceita";
 import FinanceiroResumo from "./FinanceiroResumo";
 import FinanceiroTermos from "./FinanceiroTermos";
 import FinanceiroHorasEvolutivos from "./FinanceiroHorasEvolutivos";
+import FinanceiroHorasCapacity from "./FinanceiroHorasCapacity";
 import FinanceiroAlocacoes from "./FinanceiroAlocacoes";
 import FinanceiroComparativoBI from "./FinanceiroComparativoBI";
 import UserDetailsModal from "./UserDetailsModal";
@@ -174,7 +175,7 @@ export default function Financeiro() {
   const [exportLoading, setExportLoading] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [resumoMode, setResumoMode] = useState("estimativa"); // "estimativa" | "estabilizacao"
-  const [horaMode, setHoraMode] = useState("estimativa");   // "estimativa" | "estabilizacao"
+  const [horaMode, setHoraMode] = useState("estimativa");   // "estimativa" | "estabilizacao" | "comparativo" | "comparativo-bi" | "capacity"
   const [expensesMode, setExpensesMode] = useState("estimativa");
   const [receitaMode, setReceitaMode] = useState("estimativa");
   // HORA estab: overrides stored per member per month-key
@@ -1136,10 +1137,10 @@ export default function Financeiro() {
         {/* Mode toggle */}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ fontSize: 11, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Visão:</span>
-          {["estimativa", "estabilizacao", "comparativo", "comparativo-bi"].map(m => (
+          {["estimativa", "estabilizacao", "comparativo", "comparativo-bi", "capacity"].map(m => (
             <button key={m} type="button" onClick={() => setHoraMode(m)}
-              style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${horaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : m === "comparativo" ? "rgba(99,102,241,0.7)" : m === "comparativo-bi" ? "rgba(251,146,60,0.7)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: horaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : m === "comparativo" ? "rgba(99,102,241,0.15)" : m === "comparativo-bi" ? "rgba(251,146,60,0.15)" : "var(--indigo-2)") : "transparent", color: horaMode === m ? (m === "estabilizacao" ? "#34d399" : m === "comparativo" ? "#818cf8" : m === "comparativo-bi" ? "#fb923c" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
-              {m === "estimativa" ? "📋 Estimativa" : m === "estabilizacao" ? "📊 Estabilização" : m === "comparativo" ? "⚖️ Comparativo" : "📊 Comparativo BI"}
+              style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${horaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : m === "comparativo" ? "rgba(99,102,241,0.7)" : m === "comparativo-bi" ? "rgba(251,146,60,0.7)" : m === "capacity" ? "rgba(74,222,128,0.7)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: horaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : m === "comparativo" ? "rgba(99,102,241,0.15)" : m === "comparativo-bi" ? "rgba(251,146,60,0.15)" : m === "capacity" ? "rgba(74,222,128,0.15)" : "var(--indigo-2)") : "transparent", color: horaMode === m ? (m === "estabilizacao" ? "#34d399" : m === "comparativo" ? "#818cf8" : m === "comparativo-bi" ? "#fb923c" : m === "capacity" ? "#4ade80" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
+              {m === "estimativa" ? "📋 Estimativa" : m === "estabilizacao" ? "📊 Estabilização" : m === "comparativo" ? "⚖️ Comparativo" : m === "comparativo-bi" ? "📊 Comparativo BI" : "🏋️ Capacity"}
             </button>
           ))}
           {horaMode === "estabilizacao" && horaEstabMeta?.savedAt && (
@@ -1379,7 +1380,7 @@ export default function Financeiro() {
       })()}
 
       {/* ── TABLE (grouped) ── */}
-      {horaMode !== "comparativo" && horaMode !== "comparativo-bi" && <>
+      {horaMode !== "comparativo" && horaMode !== "comparativo-bi" && horaMode !== "capacity" && <>
       <div style={{ overflowX: "auto", borderRadius: 10, border: "1px solid var(--gray-4)" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 860 }}>
           <thead>
@@ -1618,6 +1619,15 @@ export default function Financeiro() {
         </table>
       </div>
       </>}
+      {/* ── CAPACITY VIEW ── */}
+      {horaMode === "capacity" && (
+        <FinanceiroHorasCapacity
+          rows={rows}
+          months={months}
+          startMonth={startMonth}
+        />
+      )}
+
       {/* ── COMPARATIVO BI VIEW — inside CUSTO block, hidden when not active ── */}
       <div style={{ display: horaMode === "comparativo-bi" ? "block" : "none" }}>
         <FinanceiroComparativoBI
