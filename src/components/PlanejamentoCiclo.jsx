@@ -547,6 +547,8 @@ export default function PlanejamentoCiclo() {
   const [includeObservacaoExport, setIncludeObservacaoExport] = useState(false);
   const [includePlanoTesteExport, setIncludePlanoTesteExport] = useState(false);
   const [includeReleaseExport, setIncludeReleaseExport] = useState(false);
+  const [includeCABExport, setIncludeCABExport] = useState(false);
+  const [sistemasAlterados, setSistemasAlterados] = useState([]);
 
   const [filtersCollapsed, setFiltersCollapsed] = useState(
     () => localStorage.getItem('ciclo_filtersCollapsed') === 'true'
@@ -666,6 +668,12 @@ export default function PlanejamentoCiclo() {
   useEffect(() => {
     getDocs(query(collection(db, 'systems'), orderBy('createdAt', 'asc')))
       .then(snap => setSystems(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    getDocs(query(collection(db, 'sistemas_alterados'), orderBy('createdAt', 'asc')))
+      .then(snap => setSistemasAlterados(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
       .catch(() => {});
   }, []);
 
@@ -1340,6 +1348,10 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
             <input type="checkbox" checked={includeReleaseExport} onChange={e=>setIncludeReleaseExport(e.target.checked)} style={{ accentColor:'var(--indigo-9)', width:12, height:12 }} />
             Gestão de Release no PDF
           </label>
+          <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:12, color: includeCABExport ? 'var(--indigo-11)' : 'var(--gray-10)', cursor:'pointer', userSelect:'none', padding:'6px 10px', border: includeCABExport ? '1px solid var(--indigo-6)' : '1px solid var(--gray-5)', borderRadius:8, background: includeCABExport ? 'rgba(99,102,241,0.08)' : 'var(--gray-3)' }}>
+            <input type="checkbox" checked={includeCABExport} onChange={e=>setIncludeCABExport(e.target.checked)} style={{ accentColor:'var(--indigo-9)', width:12, height:12 }} />
+            Controle CAB no PDF
+          </label>
           <button
             title="Exportar PDF A4 paisagem da lista de tickets"
             onClick={async () => {
@@ -1352,7 +1364,9 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
                 escopoFilter,
               includeObservacao: includeObservacaoExport,
               includePlanoTeste: includePlanoTesteExport,
-              includeRelease: includeReleaseExport,
+              includeRelease: includeReleaseExport || includeCABExport,
+              includeCAB: includeCABExport,
+              sistemasList: sistemasAlterados,
               });
             }}
             style={{

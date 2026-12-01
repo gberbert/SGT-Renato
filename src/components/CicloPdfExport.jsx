@@ -18,6 +18,22 @@ function buildWFOrder(escopoFilter) {
   return order;
 }
 
+// ── CAB sistemas helper ──────────────────────────────────────────────────
+function hasSystemMatch(ticket, sisNome) {
+  const afetados = ticket.sistemasAfetados;
+  if (Array.isArray(afetados) && afetados.length > 0) {
+    return afetados.some(s => {
+      const name = (typeof s === 'object' && s !== null) ? (s.nome || '') : String(s || '');
+      return name.trim().toLowerCase() === sisNome.trim().toLowerCase();
+    });
+  }
+  const impactados = ticket.sistemasImpactados || '';
+  if (impactados) {
+    return String(impactados).split(',').map(s => s.trim()).some(s => s.toLowerCase() === sisNome.trim().toLowerCase());
+  }
+  return false;
+}
+
 // ── Layout constants (same PAGE_W as RoadmapGeralPdfExport) ──────────────
 const PAGE_W = 1280;
 const TIX_W  = 250;  // escopo badge + key + title
@@ -138,7 +154,7 @@ function PlanoTesteColumns({ ticket, cellBase }) {
 }
 
 // ── TicketRow ─────────────────────────────────────────────────────────────
-function TicketRow({ ticket, rowBg, includeObservacao, includePlanoTeste, includeRelease }) {
+function TicketRow({ ticket, rowBg, includeObservacao, includePlanoTeste, includeRelease, includeCAB, sistemasList }) {
   const eb = escopoBadge(ticket.escopo);
   const squad = trunc(resolveSquad(ticket), 9);
   const status = trunc(ticket.status||'', 14);
@@ -220,12 +236,26 @@ function TicketRow({ ticket, rowBg, includeObservacao, includePlanoTeste, includ
       <div style={{ ...cellBase, width:DH_W, padding:'0 2px' }}>
         <span style={{ fontSize:7.5, color:'#374151', textAlign:'center' }}>{fmtDate(ticket.dataFimHomologacao)||'—'}</span>
       </div>
-      {/* Data Conclusão */}
+      {/* Data Conclusão — omitido no modo CAB */}
+      {!includeCAB && (
       <div style={{ ...cellBase, width:DC_W, padding:'0 2px' }}>
         <span style={{ fontSize:7.5, color:ticket.dataConclusao?'#16a34a':'#374151', textAlign:'center', fontWeight:ticket.dataConclusao?700:400 }}>{fmtDate(ticket.dataConclusao)||'—'}</span>
       </div>
+      )}
+      {/* Colunas de Ambientes Afetados (Controle CAB) */}
+      {includeCAB && sistemasList && sistemasList.map(sis => {
+        const hit = hasSystemMatch(ticket, sis.nome);
+        const isMod = sis.categoria === 'Modernizado';
+        const hitColor = isMod ? '#22d3ee' : '#fb923c';
+        const hitBg = isMod ? 'rgba(34,211,238,0.12)' : 'rgba(251,146,60,0.12)';
+        return (
+          <div key={sis.id} style={{ ...cellBase, width:52, background: hit ? hitBg : undefined }}>
+            {hit && <span style={{ fontSize:11, fontWeight:900, color: hitColor }}>✕</span>}
+          </div>
+        );
+      })}
       {/* Pacote (Release) */}
-      {includeRelease && (
+      {includeRelease && !includeCAB && (
         <div style={{ ...cellBase, width:PAC_W, padding:'0 3px' }}>
           {ticket.pacote
             ? <span style={{ fontSize:6.5, fontWeight:600, color:'#374151', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth:PAC_W-8 }}>{trunc(ticket.pacote, 22)}</span>
@@ -516,7 +546,7 @@ function ReleaseCalendar({ tickets }) {
 }
 
 // ── ReleasePageContent ────────────────────────────────────────────────────
-function ReleasePageContent({ filteredTickets, includeObservacao, includePlanoTeste }) {
+function ReleasePageContent({ filteredTickets, includeObservacao, includePlanoTeste, includeCAB, sistemasList }) {
   const withPacote = filteredTickets.filter(t => t.pacote);
   const byPacote = new Map();
   withPacote.forEach(t => {
@@ -538,7 +568,7 @@ function ReleasePageContent({ filteredTickets, includeObservacao, includePlanoTe
       {/* Calendar */}
       <ReleaseCalendar tickets={withPacote} />
       {/* Table */}
-      <ColHeaders includeObservacao={includeObservacao} includePlanoTeste={includePlanoTeste} includeRelease={true} />
+      <ColHeaders includeObservacao={includeObservacao} includePlanoTeste={includePlanoTeste} includeRelease={true} includeCAB={includeCAB} sistemasList={sistemasList} />
       {[...byPacote.entries()]
         .sort(([a],[b])=>{
           const da = parsePacoteDate(a); const db = parsePacoteDate(b);
@@ -563,7 +593,7 @@ function ReleasePageContent({ filteredTickets, includeObservacao, includePlanoTe
             <span style={{ fontSize:7.5, color:'#4338ca', marginLeft:4 }}>({tks.length} ticket{tks.length!==1?'s':''})</span>
           </div>
           {tks.map((ticket,ti) => (
-            <TicketRow key={ticket.issueKey||ticket.id||ti} ticket={ticket} rowBg={ti%2===0?'#ffffff':'#f0f4ff'} includeObservacao={includeObservacao} includePlanoTeste={includePlanoTeste} includeRelease={true} />
+            <TicketRow key={ticket.issueKey||ticket.id||ti} ticket={ticket} rowBg={ti%2===0?'#ffffff':'#f0f4ff'} includeObservacao={includeObservacao} includePlanoTeste={includePlanoTeste} includeRelease={true} includeCAB={includeCAB} sistemasList={sistemasList} />
           ))}
         </div>
           );
@@ -573,7 +603,7 @@ function ReleasePageContent({ filteredTickets, includeObservacao, includePlanoTe
 }
 
 // ── Column headers row ────────────────────────────────────────────────────
-function ColHeaders({ includeObservacao, includePlanoTeste, includeRelease }) {
+function ColHeaders({ includeObservacao, includePlanoTeste, includeRelease, includeCAB, sistemasList }) {
   // Soma de todas as colunas fixas antes das colunas do Plano de Teste
   const fixedW = TIX_W + SQ_W + PR_W + ST_W + SA_W + PC_W + PT_W + PCH_W + FT_W + DH_W + DC_W + NI_W + IMP_W;
   return (
@@ -602,8 +632,19 @@ function ColHeaders({ includeObservacao, includePlanoTeste, includeRelease }) {
         {hCell(FT_W,'Fim Teste','Interno')}
         {hCell(DIH_W,'Ini','Homolog')}
         {hCell(DH_W,'Fim','Homolog')}
-        {hCell(DC_W,'Data','Conclusão')}
-        {includeRelease && hCell(PAC_W,'Pacote','Release')}
+        {!includeCAB && hCell(DC_W,'Data','Conclusão')}
+        {includeCAB && sistemasList && sistemasList.map(sis => {
+          const isMod = sis.categoria === 'Modernizado';
+          const col = isMod ? '#22d3ee' : '#fb923c';
+          return (
+            <div key={sis.id} style={{ ...cellBase, width:52, flexDirection:'column', justifyContent:'flex-end', padding:'3px 2px', background: isMod ? 'rgba(34,211,238,0.08)' : 'rgba(251,146,60,0.08)' }}>
+              <div style={{ writingMode:'vertical-rl', transform:'rotate(180deg)', fontSize:6.5, fontWeight:800, color: col, letterSpacing:'0.04em', maxHeight:70, overflow:'hidden', textAlign:'center' }}>
+                {trunc(sis.nome, 12)}
+              </div>
+            </div>
+          );
+        })}
+        {includeRelease && !includeCAB && hCell(PAC_W,'Pacote','Release')}
 
         {hCell(IMP_W,'⚠','Imp')}
         {includePlanoTeste && (
@@ -739,7 +780,7 @@ function buildGroupsByWorkflow(filteredTickets, escopoFilter) {
 }
 
 // ── Main export function ──────────────────────────────────────────────────
-export async function exportCicloPdf({ ciclos = [], getCicloTickets, filteredTickets = [], backlogTickets = [], activeTab = 'ciclos', escopoFilter, includeObservacao = false, includePlanoTeste = false, includeRelease = false }) {
+export async function exportCicloPdf({ ciclos = [], getCicloTickets, filteredTickets = [], backlogTickets = [], activeTab = 'ciclos', escopoFilter, includeObservacao = false, includePlanoTeste = false, includeRelease = false, includeCAB = false, sistemasList = [] }) {
   const exportedAt = new Date().toLocaleString('pt-BR', { day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit' });
   const groups = activeTab==='workflow'
     ? buildGroupsByWorkflow(filteredTickets, escopoFilter)
@@ -846,6 +887,8 @@ export async function exportCicloPdf({ ciclos = [], getCicloTickets, filteredTic
             filteredTickets={filteredTickets}
             includeObservacao={includeObservacao}
             includePlanoTeste={includePlanoTeste}
+            includeCAB={includeCAB}
+            sistemasList={sistemasList}
           />
         );
         await new Promise(r => setTimeout(r, 700));
