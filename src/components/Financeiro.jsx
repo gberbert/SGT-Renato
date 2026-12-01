@@ -5,7 +5,7 @@ import { subscribeToUsers } from "../services/settingsService";
 import { Card, Flex, Text, TextField } from "@radix-ui/themes";
 import { Filter, ChevronDown, Download, SlidersHorizontal, ChevronRight } from "lucide-react";
 import * as XLSX from "xlsx";
-import { loadCapacityConfig, DEFAULT_BASE_PARAMS } from "../services/teamCapacityService";
+import { loadCapacityConfig, DEFAULT_BASE_PARAMS, computeCapacity } from "../services/teamCapacityService";
 import { STATUS_OPTIONS, CONTRATO_OPTIONS, FOUNDATION_OPTIONS } from "../utils/userFieldOptions";
 import FinanceiroExpenses from "./FinanceiroExpenses";
 import FinanceiroReceita from "./FinanceiroReceita";
@@ -426,13 +426,19 @@ export default function Financeiro() {
       const csrRate = parseFloat(String(u?.csr || "0").replace(",", ".")) || 0;
       const monthHoursRaw = months.map(({ year, month, ps, pe }, i) => {
         const cfg = monthConfigs[i];
-        const defAloc = cfg?.baseParams?.alocacao ?? DEFAULT_BASE_PARAMS?.alocacao ?? 100;
-        const ov = cfg?.memberOverrides?.[id] || {};
-        const aloc = ov.alocacao !== undefined ? ov.alocacao : defAloc;
-        const wd = cfg?.workingDays ?? countWeekdays(year, month);
-        const capBruto = wd * 8 * aloc / 100;
+        if (!cfg) {
+          // No capacity config: fallback to pure calendar calculation
+          const wd = countWeekdays(year, month);
+          const jb = journeyBreakdown(u.journeyPeriods, ps, pe);
+          return wd * 8 - jb.ferias - jb.folga - jb.atestado + jb.horaExtra;
+        }
+        // Use planejamentoH (capacity liquid) as the Estimativa snapshot
+        const ov = cfg.memberOverrides?.[id] || {};
+        const params = Object.keys(ov).length > 0 ? { ...cfg.baseParams, ...ov } : cfg.baseParams;
+        const cap = computeCapacity(cfg.workingDays, params);
+        // Apply journey adjustments (ferias, folga, atestado) on top of planned hours
         const jb = journeyBreakdown(u.journeyPeriods, ps, pe);
-        return capBruto - jb.ferias - jb.folga - jb.atestado + jb.horaExtra;
+        return cap.planejamentoH - jb.ferias - jb.folga - jb.atestado + jb.horaExtra;
       });
       // Display hours rounded to 1 decimal; values computed from raw hours for precision
       const monthHours = monthHoursRaw.map((h) => r1(h));
