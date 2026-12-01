@@ -129,7 +129,7 @@ function VersionCard({ version, items, isLatest, defaultOpen }) {
   );
 }
 
-const DEFAULT_SHOW = 10; // show only the N most recent versions by default
+const DEFAULT_SHOW = 3; // show only the 3 most recent versions by default
 
 // ── Main modal ────────────────────────────────────────────────────
 export default function ReleaseNotesModal({ onClose }) {

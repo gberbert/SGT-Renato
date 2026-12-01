@@ -253,9 +253,9 @@ export default function Financeiro() {
     });
   }, []);
 
-  /* load capacity configs for all 6 months — cached in sessionStorage to freeze Estimativa snapshot */
+  /* load capacity configs for all 6 months — cached in sessionStorage (v2 key) to freeze Estimativa snapshot */
   useEffect(() => {
-    const cacheKey = `financeiro_capacity_configs_${startMonth}`;
+    const cacheKey = `financeiro_capacity_configs_v2_${startMonth}`;
     const cached = (() => { try { const r = sessionStorage.getItem(cacheKey); return r ? JSON.parse(r) : null; } catch { return null; } })();
     if (cached && Array.isArray(cached) && cached.length === 6) {
       setMonthConfigs(cached);
@@ -348,15 +348,78 @@ export default function Financeiro() {
     });
   }, [startMonth]);
 
-  /* subscribe to HORA estab overrides — always loaded so exports always reflect saved values */
+  /* subscribe to HORA estab overrides — loads from current period.
+     If the current period has no saved overrides, also checks the previous 5 period
+     documents and inherits any month-keyed data found there (rolling continuity). */
   useEffect(() => {
-    return subscribeToHoraEstab(startMonth, (data) => {
-      if (data?.overrides) { setHoraEstabOverrides(data.overrides); setHoraEstabMeta({ savedAt: data.savedAt, savedBy: data.savedBy }); setProjectCodeEstabOverrides(data.projectCodeOverrides || {}); }
-      else { setHoraEstabOverrides({}); setHoraEstabMeta(null); setProjectCodeEstabOverrides({}); }
-      setCsrEstabOverrides(data?.csrOverrides || {});
-      setHoraEstabDirty(false);
+    let cancelled = false;
+
+    const unsub = subscribeToHoraEstab(startMonth, async (data) => {
+      if (cancelled) return;
+
+      if (data?.overrides && Object.keys(data.overrides).length > 0) {
+        // Current period has data — use it directly
+        setHoraEstabOverrides(data.overrides);
+        setHoraEstabMeta({ savedAt: data.savedAt, savedBy: data.savedBy });
+        setProjectCodeEstabOverrides(data.projectCodeOverrides || {});
+        setCsrEstabOverrides(data?.csrOverrides || {});
+        setHoraEstabDirty(false);
+        return;
+      }
+
+      // Current period is empty — search backwards up to 5 periods for inherited data
+      const [sy, sm] = startMonth.split('-').map(Number);
+      const visibleMonthKeys = months.map(mo => mo.ps.slice(0, 7));
+
+      let merged = {};
+      let mergedCsr = {};
+      let mergedPc = {};
+
+      for (let back = 1; back <= 5; back++) {
+        let m = sm - back;
+        let y = sy;
+        while (m <= 0) { m += 12; y--; }
+        const prevKey = `${y}-${String(m).padStart(2, '0')}`;
+        try {
+          const { getDoc, doc } = await import('firebase/firestore');
+          const snap = await getDoc(doc(db, 'financeiro_hora_estab', prevKey));
+          if (!snap.exists()) continue;
+          const prevData = snap.data();
+          if (!prevData?.overrides) continue;
+          // Merge only months visible in current period that aren't already set
+          for (const [memberId, monthMap] of Object.entries(prevData.overrides)) {
+            if (!merged[memberId]) merged[memberId] = {};
+            for (const [mk, h] of Object.entries(monthMap)) {
+              if (visibleMonthKeys.includes(mk) && merged[memberId][mk] === undefined) {
+                merged[memberId][mk] = h;
+              }
+            }
+          }
+          // Also inherit CSR overrides
+          for (const [memberId, csr] of Object.entries(prevData.csrOverrides || {})) {
+            if (mergedCsr[memberId] === undefined) mergedCsr[memberId] = csr;
+          }
+          // Inherit project code overrides
+          for (const [memberId, pc] of Object.entries(prevData.projectCodeOverrides || {})) {
+            if (mergedPc[memberId] === undefined) mergedPc[memberId] = pc;
+          }
+        } catch {}
+      }
+
+      if (!cancelled) {
+        setHoraEstabOverrides(merged);
+        setHoraEstabMeta(null);
+        setProjectCodeEstabOverrides(mergedPc);
+        setCsrEstabOverrides(mergedCsr);
+        setHoraEstabDirty(false);
+      }
     });
-  }, [startMonth]);
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [startMonth, months.map(mo => mo.ps).join(',')]); // eslint-disable-line
 
   /* load expenses + revenue for export — must come after projectCodeOptions useMemo */
   useEffect(() => {
@@ -415,9 +478,13 @@ export default function Financeiro() {
     return true;
   }), [searchTerm, usersSorted, selSquads, membership, selStatuses, selContracts, selFoundations, selProjectCodes]);
 
-  /* compute rows with per-month hours — uses capacity configs (cached in sessionStorage so changes
-     to Team Capacity mid-session don't affect the Estimativa snapshot). */
+  /* compute rows with per-month hours:
+     - Estimativa/Estabilização: snapshot from team_capacity (one-time load, cached in sessionStorage v2)
+     - For months WITHOUT config: falls back to pure calendar (countWeekdays × 8h × 100%)
+     - Changes to Team Capacity NEVER affect Estimativa/Estabilização mid-session
+     - Only 🏋️ Capacity uses a live subscription (FinanceiroHorasCapacity) */
   const rows = useMemo(() => {
+    // Wait until configs have loaded (may be empty on first render)
     if (monthConfigs.length < 6) return [];
     return usersFiltered.map((u) => {
       const id = u.id || u.uid;
@@ -425,16 +492,21 @@ export default function Financeiro() {
       const cl = classificacao(u?.contract);
       const csrRate = parseFloat(String(u?.csr || "0").replace(",", ".")) || 0;
       const monthHoursRaw = months.map(({ year, month, ps, pe }, i) => {
-        const cfg = monthConfigs[i];
-        // Estimativa/Estabilização: load snapshot from team_capacity (cached in sessionStorage).
-        // This collection is NOT subscribed live — changes to Team Capacity do NOT affect these tabs.
-        // Only the 🏋️ Capacity tab uses a live subscription (FinanceiroHorasCapacity).
-        const defAloc = cfg?.baseParams?.alocacao ?? DEFAULT_BASE_PARAMS?.alocacao ?? 100;
-        const ov = cfg?.memberOverrides?.[id] || {};
-        const aloc = ov.alocacao !== undefined ? ov.alocacao : defAloc;
-        const wd = cfg?.workingDays ?? countWeekdays(year, month);
-        const capBruto = wd * 8 * aloc / 100;
+        const cfg = monthConfigs[i]; // may be null if no team_capacity doc for this month
         const jb = journeyBreakdown(u.journeyPeriods, ps, pe);
+        let wd, aloc;
+        if (cfg) {
+          // Use team_capacity snapshot values
+          const defAloc = (cfg.baseParams?.alocacao ?? DEFAULT_BASE_PARAMS?.alocacao ?? 100);
+          const ov = cfg.memberOverrides?.[id] || {};
+          aloc = ov.alocacao !== undefined ? Number(ov.alocacao) : Number(defAloc);
+          wd = Number(cfg.workingDays) || countWeekdays(year, month);
+        } else {
+          // No config for this month: pure calendar fallback (100% allocation)
+          aloc = 100;
+          wd = countWeekdays(year, month);
+        }
+        const capBruto = wd * 8 * aloc / 100;
         return capBruto - jb.ferias - jb.folga - jb.atestado + jb.horaExtra;
       });
       // Display hours rounded to 1 decimal; values computed from raw hours for precision
