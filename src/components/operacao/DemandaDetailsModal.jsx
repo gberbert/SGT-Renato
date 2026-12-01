@@ -1535,7 +1535,16 @@ const handleSave = useCallback(async () => {
                 </div>
                 <div className="dmd-field">
                   <FieldLabel>AMBIENTES AFETADOS</FieldLabel>
-                  <SistemasAfetadosPicker value={sistemasAfetados} list={sistemasAlterados} readOnly={!isEdit} onChange={next => { setSistemasAfetados(next); save('sistemasAfetados', next); }} />
+                  <SistemasAfetadosPicker value={sistemasAfetados} list={sistemasAlterados} readOnly={!isEdit} onChange={async next => {
+                    setSistemasAfetados(next);
+                    save('sistemasAfetados', next);
+                    // Save immediately to Firestore to ensure persistence
+                    if (ticket?.issueKey) {
+                      try {
+                        await setDoc(doc(db, 'tickets_global', ticket.issueKey), { sistemasAfetados: next, radarFieldsUpdatedAt: serverTimestamp() }, { merge: true });
+                      } catch(e) { console.error('sistemasAfetados save:', e); }
+                    }
+                  }} />
                 </div>
               </div>
 

@@ -1717,7 +1717,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
         <>
           {/* Release management */}
           <div style={{ display: activeTab === 'release' ? 'block' : 'none' }}>
-            <GestaoReleaseTab tickets={enrichedTickets} />
+            <GestaoReleaseTab tickets={filteredTickets} />
           </div>
 
           {/* Workflow */}

@@ -1,5 +1,9 @@
 # Versionamento do Projeto
 
+## v0.1.553
+- Demanda Details Modal: AMBIENTES AFETADOS agora salva imediatamente ao selecionar (nao depende do botao Salvar)
+- Gestao Release > Controle CAB: respeita os filtros aplicados na barra de filtros do Planejamento de Ciclos (squad, status, etc)
+
 ## v0.1.552
 - Demanda Details Modal: PLAN. HORAS DEMANDA FAST ao lado de ESTIMATIVA TOTAL; DEMANDA VULNERABILIDADE ao lado de SEVERIDADE; SQUAD PRINCIPAL, PACOTE, ADOCAO DE IA, AMBIENTES AFETADOS em uma linha; SISTEMAS AFETADOS renomeado para AMBIENTES AFETADOS
 
