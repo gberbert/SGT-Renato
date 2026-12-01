@@ -5,6 +5,7 @@ import { subscribeToUsers } from "../services/settingsService";
 import { Card, Flex, Text, TextField } from "@radix-ui/themes";
 import { Filter, ChevronDown, Download, SlidersHorizontal, ChevronRight } from "lucide-react";
 import * as XLSX from "xlsx";
+import { loadCapacityConfig, DEFAULT_BASE_PARAMS } from "../services/teamCapacityService";
 import { STATUS_OPTIONS, CONTRATO_OPTIONS, FOUNDATION_OPTIONS } from "../utils/userFieldOptions";
 import FinanceiroExpenses from "./FinanceiroExpenses";
 import FinanceiroReceita from "./FinanceiroReceita";
@@ -151,7 +152,8 @@ export default function Financeiro() {
   const [users, setUsers] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [squads, setSquads] = useState([]);
-  const [loadingConfigs] = useState(false);
+  const [monthConfigs, setMonthConfigs] = useState([]);
+  const [loadingConfigs, setLoadingConfigs] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selSquads, setSelSquads] = useState(new Set());
@@ -250,6 +252,24 @@ export default function Financeiro() {
       setClosedMeta(data.isClosed ? { closedBy: data.closedBy, closedAt: data.closedAt } : null);
     });
   }, []);
+
+  /* load capacity configs for all 6 months — cached in sessionStorage to freeze Estimativa snapshot */
+  useEffect(() => {
+    const cacheKey = `financeiro_capacity_configs_${startMonth}`;
+    const cached = (() => { try { const r = sessionStorage.getItem(cacheKey); return r ? JSON.parse(r) : null; } catch { return null; } })();
+    if (cached && Array.isArray(cached) && cached.length === 6) {
+      setMonthConfigs(cached);
+      return;
+    }
+    setLoadingConfigs(true);
+    Promise.all(months.map(({ ps, pe }) => loadCapacityConfig(ps, pe)))
+      .then((configs) => {
+        setMonthConfigs(configs);
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(configs)); } catch {}
+      })
+      .catch(() => setMonthConfigs(months.map(() => null)))
+      .finally(() => setLoadingConfigs(false));
+  }, [startMonth]); // eslint-disable-line
 
   /* load termos ticket stats (count + total hours per escopo) */
   useEffect(() => {
@@ -395,17 +415,22 @@ export default function Financeiro() {
     return true;
   }), [searchTerm, usersSorted, selSquads, membership, selStatuses, selContracts, selFoundations, selProjectCodes]);
 
-  /* compute rows with per-month hours — Estimativa/Estabilização use pure working days (100% alloc),
-     completely independent from team_capacity so changes there do NOT affect these snapshots. */
+  /* compute rows with per-month hours — uses capacity configs (cached in sessionStorage so changes
+     to Team Capacity mid-session don't affect the Estimativa snapshot). */
   const rows = useMemo(() => {
+    if (monthConfigs.length < 6) return [];
     return usersFiltered.map((u) => {
       const id = u.id || u.uid;
       const userSquads = [...(membership.get(id) || new Set())].map((sid) => ({ id: sid, label: squadById[sid]?.name || squadById[sid]?.key || sid }));
       const cl = classificacao(u?.contract);
       const csrRate = parseFloat(String(u?.csr || "0").replace(",", ".")) || 0;
-      const monthHoursRaw = months.map(({ year, month, ps, pe }) => {
-        const wd = countWeekdays(year, month);
-        const capBruto = wd * 8; // sempre 100% — Estimativa é snapshot puro
+      const monthHoursRaw = months.map(({ year, month, ps, pe }, i) => {
+        const cfg = monthConfigs[i];
+        const defAloc = cfg?.baseParams?.alocacao ?? DEFAULT_BASE_PARAMS?.alocacao ?? 100;
+        const ov = cfg?.memberOverrides?.[id] || {};
+        const aloc = ov.alocacao !== undefined ? ov.alocacao : defAloc;
+        const wd = cfg?.workingDays ?? countWeekdays(year, month);
+        const capBruto = wd * 8 * aloc / 100;
         const jb = journeyBreakdown(u.journeyPeriods, ps, pe);
         return capBruto - jb.ferias - jb.folga - jb.atestado + jb.horaExtra;
       });
@@ -416,7 +441,7 @@ export default function Financeiro() {
       const totalValue = r1(monthValues.reduce((a, v) => a + v, 0));
       return { user: u, id, userSquads, classificacao: cl, monthHours, monthValues, total, totalValue, csrRate };
     });
-  }, [usersFiltered, months, membership, squadById]);
+  }, [usersFiltered, monthConfigs, months, membership, squadById]);
 
   /* column totals — base (mode-agnostic, used by exports) */
   const colTotals = useMemo(() => {
