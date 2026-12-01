@@ -12,6 +12,7 @@ import TeamCapacityGrid from "./TeamCapacityGrid";
 import JourneyControlGrid from "./JourneyControlGrid";
 import { STATUS_OPTIONS, CONTRATO_OPTIONS, FOUNDATION_OPTIONS } from "../utils/userFieldOptions";
 import { saveCapacityConfig, DEFAULT_BASE_PARAMS } from "../services/teamCapacityService";
+import SubcontratadosTab from "./SubcontratadosTab";
 
 function safe(v) {
   if (v === null || v === undefined) return "";
@@ -625,6 +626,22 @@ export default function Team({ currentUser }) {
           >
             CONTROLE DE JORNADA
           </button>
+          <button
+            onClick={() => setActiveTab("subcontratados")}
+            style={{
+              padding: "10px 16px", fontSize: "13px", fontWeight: "700",
+              letterSpacing: "0.04em", textTransform: "uppercase",
+              background: "transparent",
+              color: activeTab === "subcontratados" ? "var(--orange-11)" : "var(--gray-10)",
+              border: "none",
+              borderBottom: activeTab === "subcontratados" ? "2px solid var(--orange-11)" : "2px solid transparent",
+              cursor: "pointer", transition: "all 0.15s",
+            }}
+            onMouseEnter={(e) => { if (activeTab !== "subcontratados") e.currentTarget.style.color = "var(--gray-11)"; }}
+            onMouseLeave={(e) => { if (activeTab !== "subcontratados") e.currentTarget.style.color = "var(--gray-10)"; }}
+          >
+            SUBCONTRATADOS
+          </button>
         </div>
 
         {/* ── TABLE (scrollable) ── */}
@@ -692,12 +709,12 @@ export default function Team({ currentUser }) {
                           </button>
                         </div>
                       </td>
-                      <td style={TD}>
-                        <div style={{ fontWeight: 600, color: "var(--gray-12)" }}>{getUserLabel(u)}</div>
+                      <td style={{ ...TD, maxWidth: 180, overflow: "hidden" }}>
+                        <div style={{ fontWeight: 600, color: "var(--gray-12)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={getUserLabel(u)}>{getUserLabel(u)}</div>
                       </td>
-                      <td style={TD}>
+                      <td style={{ ...TD, maxWidth: 150, overflow: "hidden" }}>
                         {u?.projectCode
-                          ? <span style={{ fontSize: 12, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-3)", border: "1px solid var(--amber-7)", borderRadius: 6, padding: "2px 8px", letterSpacing: "0.04em" }}>{u.projectCode}</span>
+                          ? <span style={{ fontSize: 12, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-3)", border: "1px solid var(--amber-7)", borderRadius: 6, padding: "2px 8px", letterSpacing: "0.04em", display: "inline-block", maxWidth: 140, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={u.projectCode}>{u.projectCode}</span>
                           : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
                       </td>
                       <td style={TD}><Badge label={u?.status || "—"} color={statusColor(u?.status)} /></td>
@@ -708,25 +725,30 @@ export default function Team({ currentUser }) {
                             : userSquads.map((sq) => <Badge key={sq.id} label={squadBadge(sq)} color="cyan" />)}
                         </div>
                       </td>
-                      <td style={TD}>
-                        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                      <td style={{ ...TD, maxWidth: 200, overflow: "hidden" }}>
+                        <div style={{ display: "flex", gap: 4, flexWrap: "nowrap", overflow: "hidden" }}>
                           {(membershipRoles.get(u.id) || []).length === 0
                             ? <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>
                             : (membershipRoles.get(u.id) || []).map((r, i) => (
                               <span key={i} style={{
-                                display: "inline-flex", alignItems: "center", gap: 4,
-                                padding: "2px 8px", borderRadius: 999, fontSize: 11,
-                                fontWeight: 600, whiteSpace: "nowrap",
+                                display: "inline-flex", alignItems: "center", gap: 3,
+                                padding: "2px 7px", borderRadius: 999, fontSize: 11,
+                                fontWeight: 600, whiteSpace: "nowrap", maxWidth: 190,
+                                overflow: "hidden", textOverflow: "ellipsis",
                                 background: "var(--indigo-3)", border: "1px solid var(--indigo-7)", color: "var(--indigo-11)",
-                              }}>
+                              }} title={`${r.squadName}${r.role ? ` · ${r.role}` : ""}`}>
                                 <span style={{ fontWeight: 700, color: "var(--cyan-11)" }}>{r.squadName}</span>
-                                {r.role ? <span style={{ color: "var(--gray-10)" }}>· {r.role}</span> : null}
+                                {r.role ? <span style={{ color: "var(--gray-10)", overflow: "hidden", textOverflow: "ellipsis" }}>· {r.role}</span> : null}
                               </span>
                             ))}
                         </div>
                       </td>
                       <td style={TD}><Badge label={u?.contract || "—"} color={contractColor(u?.contract)} /></td>
-                      <td style={TD}><Badge label={u?.foundation || "—"} color="violet" /></td>
+                      <td style={{ ...TD, maxWidth: 110, overflow: "hidden" }}>
+                        {u?.foundation && u.foundation !== "—"
+                          ? <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 100, background: "var(--violet-3)", border: "1px solid var(--violet-7)", color: "var(--violet-11)" }} title={u.foundation}>{u.foundation}</span>
+                          : <span style={{ color: "var(--gray-7)" }}>—</span>}
+                      </td>
                       <td style={TD}><span style={{ fontSize: 12, color: "var(--gray-10)" }}>{formatDate(u?.dataNascimento)}</span></td>
                       <td style={TD}><span style={{ fontSize: 12, color: "var(--gray-10)" }}>{u?.email || "—"}</span></td>
                     </tr>
@@ -736,6 +758,13 @@ export default function Team({ currentUser }) {
             </table>
           </div>
         </Card>
+        )}
+
+        {/* SUBCONTRATADOS TAB */}
+        {activeTab === "subcontratados" && (
+          <div style={{ marginTop: 0 }}>
+            <SubcontratadosTab currentUser={currentUser} />
+          </div>
         )}
 
         {/* CONTROLE DE JORNADA TAB */}

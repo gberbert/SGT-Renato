@@ -62,9 +62,11 @@ const fmtDate = (v) => {
 
 function exportRowsToExcel(rows, filename = 'radar-operacao.xlsx') {
   const HEADERS = [
-    'ISSUE_KEY', 'STATUS', 'ISSUETYPE', 'SUMMARY', 'SQUAD', 'FILA_ATENDIMENTO', 'PRIORIDADE',
+    'ESCOPO',
+    'ISSUE_KEY', 'STATUS', 'ISSUETYPE', 'SUMMARY', 'SQUAD', 'GRUPO_SOLUCIONADOR', 'PRIORIDADE',
     'IMPEDIMENTO', 'ESTIMATIVA MACRO', 'ESTIMATIVA TOTAL',
     'DESENVOLVIMENTO', 'TESTE INTERNO', 'TESTE (QA)', 'HOMOLOGAÇÃO', 'PRODUÇÃO',
+    'DATA_CRIACAO',
   ];
 
   const fmtPrio = (t) => {
@@ -77,12 +79,13 @@ function exportRowsToExcel(rows, filename = 'radar-operacao.xlsx') {
   const data = [
     HEADERS,
     ...rows.map((t) => [
+      t.escopo || '',
       t.issueKey || '',
       t.status || '',
       t.issueType || '',
       t.summary || '',
-      stripNumericPrefix(t.grupoSuporte) || '',
-      t.grupoSuporte || '',
+      stripNumericPrefix(t.grupoSolucionador || t.grupoSuporte) || '',
+      t.grupoSolucionador || t.grupoSuporte || '',
       fmtPrio(t),
       t.impedimento ? 'Sim' : 'Não',
       t.estimativaMacroJira != null ? String(t.estimativaMacroJira) : '',
@@ -92,6 +95,7 @@ function exportRowsToExcel(rows, filename = 'radar-operacao.xlsx') {
       t.dataFimTesteQa ? String(t.dataFimTesteQa).slice(0, 10) : '',
       t.dataFimHomologacao ? String(t.dataFimHomologacao).slice(0, 10) : '',
       t.dataConclusao ? String(t.dataConclusao).slice(0, 10) : '',
+      t.createdAt ? String(t.createdAt).slice(0, 10) : '',
     ]),
   ];
 
@@ -183,6 +187,17 @@ const _buildFilaMap = (steps) => {
 const GERAL_STATUS_EXCLUIDOS = new Set([
   'Fechada', 'Resolvido', 'Cancelada', 'Concluída', 'Reprovado',
   'Canceled', 'Fechado', 'Cancelado', 'Congelada',
+]);
+
+/** Grupos Solucionadores excluídos do filtro padrão do GERAL */
+const GRUPO_SOLUCIONADOR_EXCLUIDOS = new Set([
+  'TI_Infra_Proxy',
+  'TI_Mensageria_CPFL',
+  'TI_Infra_Rede_Dedicado',
+  'CPFL-T_Sustain_GTS',
+  'TI_PERFIL_SALESFORCE',
+  'TI_SAPCCS_FAT',
+  'TI_SAPCCS_TAC (CRM 5.0)',
 ]);
 
 const STATUS_FILA_BY_ESCOPO = {
@@ -429,6 +444,8 @@ const OperacaoHome = ({ userRole }) => {
   const [geralFilaFilter, setGeralFilaFilter] = useState(() => new Set());
   // GERAL tab grupoSuporte filter
   const [geralGrupoSuporteFilter, setGeralGrupoSuporteFilter] = useState(() => new Set());
+  // GERAL tab grupoSolucionador filter
+  const [geralGrupoSolucionadorFilter, setGeralGrupoSolucionadorFilter] = useState(() => new Set());
   // Workflow modal
   const [showWorkflowModal, setShowWorkflowModal] = useState(false);
   const [computedRadar, setComputedRadar] = useState(null);
@@ -689,6 +706,19 @@ const OperacaoHome = ({ userRole }) => {
       if (s && !GERAL_STATUS_EXCLUIDOS.has(s)) statuses.add(s);
     }
     if (statuses.size > 0) setGeralStatusFilter(statuses);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticketsCache]);
+
+  // Auto-populate geralGrupoSolucionadorFilter excluding the predefined groups when tickets first load
+  useEffect(() => {
+    if (!Array.isArray(ticketsCache) || ticketsCache.length === 0) return;
+    if (geralGrupoSolucionadorFilter.size > 0) return; // Already has a selection (user changed it)
+    const grupos = new Set();
+    for (const t of ticketsCache) {
+      const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+      if (gs && !GRUPO_SOLUCIONADOR_EXCLUIDOS.has(gs)) grupos.add(gs);
+    }
+    if (grupos.size > 0) setGeralGrupoSolucionadorFilter(grupos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticketsCache]);
 
@@ -1144,6 +1174,15 @@ const OperacaoHome = ({ userRole }) => {
                       }
                     }
                     const allGrupoSuporte = [...grupoSuporteCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
+                    const grupoSolucionadorCounts = new Map();
+                    if (hasTickets) {
+                      for (const t of ticketsCache) {
+                        if (!geralKeys.has(String(t.escopo || '').toUpperCase())) continue;
+                        const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+                        if (gs) grupoSolucionadorCounts.set(gs, (grupoSolucionadorCounts.get(gs) || 0) + 1);
+                      }
+                    }
+                    const allGrupoSolucionador = [...grupoSolucionadorCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
                     const allStatuses = [...statusCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
                     const allIssueTypes = [...issueTypeCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
 
@@ -1179,6 +1218,10 @@ const OperacaoHome = ({ userRole }) => {
                         const gs = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
                         if (!geralGrupoSuporteFilter.has(gs)) return false;
                       }
+                      if (geralGrupoSolucionadorFilter.size > 0) {
+                        const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+                        if (!geralGrupoSolucionadorFilter.has(gs)) return false;
+                      }
                       return true;
                     }) : [];
 
@@ -1208,7 +1251,7 @@ const OperacaoHome = ({ userRole }) => {
                     const isDefault2 = geralDateFrom === DEFAULT_DATE_FROM && geralDateTo === DEFAULT_DATE_TO;
 
                     const hasAnyFilter = geralStatusFilter.size > 0 || geralIssueTypeFilter.size > 0 ||
-                      geralEscopoFilter.size < 5 || geralFilaFilter.size > 0 || geralGrupoSuporteFilter.size > 0 || !isDefault2;
+                      geralEscopoFilter.size < 5 || geralFilaFilter.size > 0 || geralGrupoSuporteFilter.size > 0 || geralGrupoSolucionadorFilter.size > 0 || !isDefault2;
 
                     return (
                       <>
@@ -1284,8 +1327,20 @@ const OperacaoHome = ({ userRole }) => {
                               />
                             </Box>
                           )}
+                          {allGrupoSolucionador.length > 0 && (
+                            <Box style={{ position: 'relative', flexShrink: 0 }}>
+                              <OperacaoMultiCombobox
+                                label="Grupo Solucionador"
+                                placeholder={geralGrupoSolucionadorFilter.size === 0 ? 'Todos' : `${geralGrupoSolucionadorFilter.size} sel.`}
+                                options={allGrupoSolucionador}
+                                selected={geralGrupoSolucionadorFilter}
+                                onChange={setGeralGrupoSolucionadorFilter}
+                                formatOption={(item) => item.nome}
+                              />
+                            </Box>
+                          )}
                           {hasAnyFilter && (
-                            <button type="button" onClick={() => { setGeralStatusFilter(new Set()); setGeralIssueTypeFilter(new Set()); setGeralEscopoFilter(new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'])); setGeralFilaFilter(new Set()); setGeralGrupoSuporteFilter(new Set()); setGeralDateFrom('2024-01-01'); setGeralDateTo(new Date().toISOString().slice(0, 10)); }}
+                            <button type="button" onClick={() => { setGeralStatusFilter(new Set()); setGeralIssueTypeFilter(new Set()); setGeralEscopoFilter(new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'])); setGeralFilaFilter(new Set()); setGeralGrupoSuporteFilter(new Set()); setGeralGrupoSolucionadorFilter(new Set()); setGeralDateFrom('2024-01-01'); setGeralDateTo(new Date().toISOString().slice(0, 10)); }}
                               style={{ fontSize: 13, fontWeight: 500, padding: '9px 16px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', flexShrink: 0, minHeight: 38, transition: 'background 0.15s' }}>
                               ✕ Limpar
                             </button>
@@ -1352,9 +1407,17 @@ const OperacaoHome = ({ userRole }) => {
                                       />
                                     ))}
                                   </svg>
-                                  <Box style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-                                    <span style={{ fontSize: 28, fontWeight: 900, color: 'var(--gray-12)', lineHeight: 1 }}>{formatNumber(totalFila)}</span>
-                                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>filtrados</span>
+                                  <Box style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                                    <button
+                                      type="button"
+                                      disabled={drillLoading}
+                                      onClick={() => openDrillDirect(filteredTickets, 'Total filtrado')}
+                                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}
+                                      title="Ver todos os tickets filtrados"
+                                    >
+                                      <span style={{ fontSize: 28, fontWeight: 900, color: 'var(--gray-12)', lineHeight: 1 }}>{formatNumber(totalFila)}</span>
+                                      <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>filtrados</span>
+                                    </button>
                                   </Box>
                                 </Box>
                                 {/* Legend */}

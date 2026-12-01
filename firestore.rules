@@ -222,6 +222,12 @@ service cloud.firestore {
       allow write: if isAuthenticated();
     }
 
+    match /financeiro_changelog/{document=**} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if false;
+    }
+
     match /financeiro_expenses/{document=**} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated();
@@ -284,6 +290,11 @@ service cloud.firestore {
     }
 
     match /sistemas_alterados/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    match /purchase_orders/{document=**} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated();
     }

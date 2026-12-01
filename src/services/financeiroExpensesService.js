@@ -1,5 +1,40 @@
-import { db } from "../firebase";
-import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { db, auth } from "../firebase";
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, addDoc, collection, query, orderBy, limit, getDocs } from "firebase/firestore";
+
+const CHANGELOG_COL = "financeiro_changelog";
+
+/** Registra uma entrada de log de mudança no Financeiro */
+async function logFinanceiroChange({ tab, action, projectCode, periodo, details }) {
+  try {
+    const user = auth?.currentUser;
+    await addDoc(collection(db, CHANGELOG_COL), {
+      tab,
+      action,
+      projectCode: projectCode || null,
+      periodo: periodo || null,
+      details: details || null,
+      changedBy: user?.displayName || user?.email || "Usuário",
+      changedByEmail: user?.email || null,
+      changedAt: serverTimestamp(),
+    });
+  } catch {
+    // log silencioso — não bloqueia o save principal
+  }
+}
+
+/** Assina os logs de mudança recentes do Financeiro */
+export function subscribeToFinanceiroChangelog({ maxEntries = 100, tabFilter = null } = {}, callback) {
+  const q = query(
+    collection(db, CHANGELOG_COL),
+    orderBy("changedAt", "desc"),
+    limit(maxEntries)
+  );
+  return onSnapshot(q, (snap) => {
+    let entries = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (tabFilter) entries = entries.filter((e) => e.tab === tabFilter);
+    callback(entries);
+  }, () => callback([]));
+}
 
 export const DEFAULT_CATEGORIES = [
   {
@@ -68,10 +103,11 @@ export function subscribeToExpenses(projectCode, callback) {
 }
 
 /** Save expenses for a project code */
-export async function saveExpenses(projectCode, data) {
+export async function saveExpenses(projectCode, data, { periodo, details } = {}) {
   if (!projectCode) return;
   const ref = doc(db, "financeiro_expenses", encodeId(projectCode));
   await setDoc(ref, { ...data, projectCode, updatedAt: serverTimestamp() }, { merge: true });
+  logFinanceiroChange({ tab: "EXPENSES", action: "save_expenses", projectCode, periodo, details: details || "Expenses atualizados (Estimativa)" });
 }
 
 /** Build empty expenses structure for a project code */
@@ -135,10 +171,11 @@ export function subscribeToRevenue(projectCode, callback) {
   return onSnapshot(ref, (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
 }
 
-export async function saveRevenue(projectCode, data) {
+export async function saveRevenue(projectCode, data, { periodo, details } = {}) {
   if (!projectCode) return;
   const ref = doc(db, "financeiro_receita", encodeId(projectCode));
   await setDoc(ref, { ...data, projectCode, updatedAt: serverTimestamp() }, { merge: true });
+  logFinanceiroChange({ tab: "RECEITA", action: "save_revenue", projectCode, periodo, details: details || "Receita atualizada (Estimativa)" });
 }
 
 /* ─── ESTABILIZAÇÃO — EXPENSES ────────────────────── */
@@ -155,10 +192,11 @@ export async function loadExpensesEstab(projectCode) {
     return snap.exists() ? snap.data() : null;
   } catch { return null; }
 }
-export async function saveExpensesEstab(projectCode, data) {
+export async function saveExpensesEstab(projectCode, data, { periodo, details } = {}) {
   if (!projectCode) return;
   const ref = doc(db, "financeiro_expenses_estab", encodeId(projectCode));
   await setDoc(ref, { ...data, projectCode, updatedAt: serverTimestamp() }, { merge: true });
+  logFinanceiroChange({ tab: "EXPENSES", action: "save_expenses_estab", projectCode, periodo, details: details || "Expenses atualizados (Estabilização)" });
 }
 
 /* ─── ESTABILIZAÇÃO — RECEITA ──────────────────────── */
@@ -175,10 +213,11 @@ export async function loadRevenueEstab(projectCode) {
     return snap.exists() ? snap.data() : null;
   } catch { return null; }
 }
-export async function saveRevenueEstab(projectCode, data) {
+export async function saveRevenueEstab(projectCode, data, { periodo, details } = {}) {
   if (!projectCode) return;
   const ref = doc(db, "financeiro_receita_estab", encodeId(projectCode));
   await setDoc(ref, { ...data, projectCode, updatedAt: serverTimestamp() }, { merge: true });
+  logFinanceiroChange({ tab: "RECEITA", action: "save_revenue_estab", projectCode, periodo, details: details || "Receita atualizada (Estabilização)" });
 }
 
 /* ─── ESTABILIZAÇÃO — HORA ─────────────────────────── */
@@ -195,6 +234,7 @@ export async function saveHoraAdicionais(periodoYM, mode, overrides, savedBy) {
   const field = mode === "estabilizacao" ? "overrides_estab" : "overrides_estima";
   const metaField = mode === "estabilizacao" ? "meta_estab" : "meta_estima";
   await setDoc(ref, { periodo: periodoYM, [field]: overrides, [metaField]: { savedAt: serverTimestamp(), savedBy } }, { merge: true });
+  logFinanceiroChange({ tab: "HORA", action: "save_hora_adicionais", periodo: periodoYM, details: `HE/HN ${mode} salvos por ${savedBy}` });
 }
 
 export function subscribeToHoraComparativo(periodoYM, callback) {
@@ -206,6 +246,7 @@ export async function saveHoraComparativo(periodoYM, obs, savedBy) {
   if (!periodoYM) return;
   const ref = doc(db, "financeiro_hora_comparativo", periodoYM);
   await setDoc(ref, { periodo: periodoYM, obs, savedAt: serverTimestamp(), savedBy }, { merge: true });
+  logFinanceiroChange({ tab: "HORA", action: "save_hora_comparativo", periodo: periodoYM, details: `Observações do comparativo salvas por ${savedBy}` });
 }
 
 export function subscribeToHoraEstab(periodoYM, callback) {
@@ -213,10 +254,11 @@ export function subscribeToHoraEstab(periodoYM, callback) {
   const ref = doc(db, "financeiro_hora_estab", periodoYM);
   return onSnapshot(ref, (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
 }
-export async function saveHoraEstab(periodoYM, overrides, savedBy) {
+export async function saveHoraEstab(periodoYM, overrides, savedBy, csrOverrides = {}, projectCodeOverrides = {}) {
   if (!periodoYM) return;
   const ref = doc(db, "financeiro_hora_estab", periodoYM);
-  await setDoc(ref, { periodo: periodoYM, overrides, savedAt: serverTimestamp(), savedBy }, { merge: false });
+  await setDoc(ref, { periodo: periodoYM, overrides, csrOverrides, projectCodeOverrides, savedAt: serverTimestamp(), savedBy }, { merge: false });
+  logFinanceiroChange({ tab: "HORA", action: "save_hora_estab", periodo: periodoYM, details: `Estabilização de horas salva por ${savedBy}` });
 }
 
 /** Merge saved data with defaults (ensures new fields get defaults) */

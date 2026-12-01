@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Plus, Trash2, Package, Pencil, Save, X, Layers } from 'lucide-react';
+import { Plus, Trash2, Package, Pencil, Save, X, Layers, Edit2 } from 'lucide-react';
 import { subscribeToReleases, deleteRelease, updateRelease } from '../services/releaseService';
-import { NewReleaseModal, AddJanelaModal, RELEASE_STATUS_OPTIONS } from './GestaoReleaseModals';
+import { NewReleaseModal, AddJanelaModal, EditReleaseModal, RELEASE_STATUS_OPTIONS } from './GestaoReleaseModals';
 import ReleaseCalendar from './GestaoReleaseCalendar';
 import { db } from '../firebase';
 import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, doc, getDocs, serverTimestamp } from 'firebase/firestore';
@@ -217,6 +217,7 @@ function ReleaseStatusDropdown({ releaseId, currentStatus, anchorEl, onClose }) 
 export default function GestaoReleaseTab({ tickets = [] }) {
   const [releases, setReleases] = useState([]);
   const [showNewRelease, setShowNewRelease] = useState(false);
+  const [editReleaseFor, setEditReleaseFor] = useState(null); // release object
   const [addJanelaFor, setAddJanelaFor] = useState(null); // release object
   const [selectedRelease, setSelectedRelease] = useState(null); // id
   const [squadFilter, setSquadFilter] = useState(new Set()); // filter tickets by squad
@@ -406,12 +407,14 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                                     background: t.escopo === 'DEMANDA' ? 'rgba(59,130,246,0.15)' : t.escopo?.includes('FAST') ? 'rgba(245,158,11,0.15)' : 'rgba(168,85,247,0.15)',
                                     color: t.escopo === 'DEMANDA' ? '#3b82f6' : t.escopo?.includes('FAST') ? '#f59e0b' : '#a855f7',
                                     whiteSpace: 'nowrap' }}>{t.escopo || '—'}</span>
-                                  {(t._resolvedSquad || t.squadPrincipal) && (
-                                    <div style={{ fontSize: 10, color: '#6ee7b7', marginTop: 2, fontWeight: 700 }}>{t._resolvedSquad || t.squadPrincipal}</div>
-                                  )}
                                 </td>
                                 <td style={{ ...TD, maxWidth: 300, overflow: 'hidden' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                                    {(t._resolvedSquad || t.squadPrincipal) && (
+                                      <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 6, background: 'rgba(16,185,129,0.12)', color: '#6ee7b7', border: '1px solid rgba(16,185,129,0.3)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                        {t._resolvedSquad || t.squadPrincipal}
+                                      </span>
+                                    )}
                                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--indigo-11)', fontFamily: 'monospace', whiteSpace: 'nowrap', flexShrink: 0 }}>{t.issueKey}</span>
                                     <span style={{ fontSize: 11, color: 'var(--gray-10)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.summary}>{t.summary}</span>
                                   </div>
@@ -534,6 +537,16 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                     );
                   });
                 })()}
+                {(rel.statusRelease || 'Unreleased') === 'Unreleased' && (
+                  <button
+                    type="button"
+                    title="Editar release"
+                    onClick={e => { e.stopPropagation(); setEditReleaseFor(rel); }}
+                    style={{ background: 'none', border: '1px solid var(--indigo-6)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', color: 'var(--indigo-11)', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, flexShrink: 0 }}
+                  >
+                    <Edit2 size={11} /> Editar
+                  </button>
+                )}
                 <button
                   type="button"
                   title="Adicionar janela/CAB"
@@ -667,6 +680,12 @@ export default function GestaoReleaseTab({ tickets = [] }) {
 
       {/* ── Modals ── */}
       {showNewRelease && <NewReleaseModal onClose={() => setShowNewRelease(false)} />}
+      {editReleaseFor && (
+        <EditReleaseModal
+          release={editReleaseFor}
+          onClose={() => setEditReleaseFor(null)}
+        />
+      )}
       {addJanelaFor && (
         <AddJanelaModal
           release={addJanelaFor}

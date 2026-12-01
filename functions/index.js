@@ -846,6 +846,59 @@ exports.getOperacaoStats = onCall({
 });
 
 /**
+ * Atualização de tickets existentes via JQL de recência (sem restrição de grupo/fila).
+ * Busca tickets modificados recentemente no Jira e atualiza o Firestore preservando
+ * o escopo/syncBatch já gravado (evita reclassificação indevida).
+ *
+ * Parâmetros:
+ *   jql           {string}  JQL a executar (ex: "project = SERVICE AND updated >= -7d ORDER BY key")
+ *   nextPageToken {string?} Token de paginação cursor-based
+ *   maxResults    {number?} Máximo de tickets por chamada (padrão 50, máximo 100)
+ */
+/**
+ * Atualiza APENAS status e grupos de uma lista de issueKeys existentes no SGT.
+ * Parâmetros: { issueKeys: string[] }
+ */
+exports.refreshTicketsStatus = onCall(OPERACAO_SYNC_OPTIONS, async (request) => {
+    await assertOperacaoAdmin(request);
+    const { issueKeys } = request.data || {};
+    if (!Array.isArray(issueKeys) || issueKeys.length === 0) {
+        throw new HttpsError("invalid-argument", "issueKeys deve ser um array não-vazio.");
+    }
+    if (issueKeys.length > 100) {
+        throw new HttpsError("invalid-argument", "Máximo de 100 issueKeys por chamada.");
+    }
+    try {
+        return await jiraGlobalSync.refreshTicketsByKeys({ issueKeys });
+    } catch (error) {
+        console.error("Erro ao atualizar tickets (refresh):", error);
+        throw new HttpsError("internal", error.message);
+    }
+});
+
+/**
+ * Lista issueKeys de tickets_global para paginação pelo frontend.
+ * Parâmetros: { lastDocId?: string, limit?: number, onlyOpen?: boolean }
+ */
+exports.listTicketKeysForRefresh = onCall({
+    maxInstances: 5, timeoutSeconds: 60, memory: "256MiB",
+}, async (request) => {
+    await assertOperacaoAdmin(request);
+    const { lastDocId, limit, onlyOpen, escopo } = request.data || {};
+    try {
+        return await jiraGlobalSync.listTicketKeys({
+            lastDocId: lastDocId || null,
+            limit: Math.min(Number(limit) || 50, 200),
+            onlyOpen: !!onlyOpen,
+            escopo: escopo || null,
+        });
+    } catch (error) {
+        console.error("Erro ao listar ticket keys:", error);
+        throw new HttpsError("internal", error.message);
+    }
+});
+
+/**
  * Cloud Function HTTP: List all JQL configurations
  * Requer autenticação de admin
  */

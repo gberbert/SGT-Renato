@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import CapacityPlanning from './CapacityPlanning';
 import PlanejamentoCiclo from './PlanejamentoCiclo';
+import AdocaoIaPage from './AdocaoIaPage';
 
 const TABS = [
   { id: 'ciclos', label: 'Ciclos' },
+  { id: 'adocao-ia', label: '🤖 Adoção de IA' },
   { id: 'capacidade', label: 'Capacidade' },
 ];
 
@@ -45,10 +47,17 @@ export default function PlanejamentoLayout({ userRole }) {
         ))}
       </div>
 
-      {/* Tab content */}
-      <div style={{ flex: 1, overflow: 'auto' }}>
-        {activeTab === 'capacidade' && <CapacityPlanning userRole={userRole} />}
-        {activeTab === 'ciclos' && <PlanejamentoCiclo />}
+      {/* Tab content — all tabs stay mounted; CSS hides inactive ones to avoid remount/reload */}
+      <div style={{ flex: 1, overflow: 'auto', position: 'relative' }}>
+        <div style={{ display: activeTab === 'ciclos' ? 'block' : 'none' }}>
+          <PlanejamentoCiclo />
+        </div>
+        <div style={{ display: activeTab === 'capacidade' ? 'block' : 'none' }}>
+          <CapacityPlanning userRole={userRole} />
+        </div>
+        <div style={{ display: activeTab === 'adocao-ia' ? 'block' : 'none' }}>
+          <AdocaoIaPage />
+        </div>
       </div>
     </div>
   );

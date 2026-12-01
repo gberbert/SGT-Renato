@@ -608,7 +608,7 @@ function fmtDateShort(val) {
   return s;
 }
 
-export function TicketRow({ ticket, cicloId, ciclos, onMoveToCiclo, onMoveToBacklog, onTicketClick, dateField, showEstimativa = true, allTickets = [], level = 0, alwaysExpanded = false, defaultExpanded = false }) {
+export function TicketRow({ ticket, cicloId, ciclos, onMoveToCiclo, onMoveToBacklog, onTicketClick, dateField, showEstimativa = true, allTickets = [], level = 0, alwaysExpanded = false, defaultExpanded = false, showIaMode = false }) {
   const [open, setOpen] = useState(false);
   const [expandChildren, setExpandChildren] = useState(defaultExpanded);
   const em = ESCOPO_META[ticket.escopo] || { color: '#6b7280', short: (ticket.escopo || '?').slice(0, 4) };
@@ -657,7 +657,7 @@ export function TicketRow({ ticket, cicloId, ciclos, onMoveToCiclo, onMoveToBack
         {tkey}
       </button>
       <span style={{ flex: 1, fontSize: 13, color: 'var(--gray-12)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={ticket.summary}>{ticket.summary || '(sem titulo)'}</span>
-      {(() => {
+      {!showIaMode && (() => {
         const pm = getPriorityMeta(ticket.prioridadeInterna);
         if (!pm) return null;
         const Icon = pm.iconType === 'flame' ? Flame : pm.iconType === 'up' ? ArrowUp : pm.iconType === 'minus' ? Minus : ArrowDown;
@@ -680,7 +680,7 @@ export function TicketRow({ ticket, cicloId, ciclos, onMoveToCiclo, onMoveToBack
           <Link2 size={13} />
         </span>
       )}
-      {ticket.pacote && String(ticket.pacote).trim() !== '' && (
+      {!showIaMode && ticket.pacote && String(ticket.pacote).trim() !== '' && (
         <span
           title={`Pacote (Release): ${ticket.pacote}`}
           style={{ fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 6, background: 'rgba(99,102,241,0.15)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.4)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}
@@ -689,7 +689,7 @@ export function TicketRow({ ticket, cicloId, ciclos, onMoveToCiclo, onMoveToBack
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(ticket.pacote).replace(/Pacote\s+/i, '')}</span>
         </span>
       )}
-      {(() => {
+      {!showIaMode && (() => {
         const pct = ticket.percentualConclusao != null && ticket.percentualConclusao !== ''
           ? Math.min(100, Math.max(0, Number(ticket.percentualConclusao)))
           : 0;
@@ -710,7 +710,7 @@ export function TicketRow({ ticket, cicloId, ciclos, onMoveToCiclo, onMoveToBack
           </span>
         );
       })()}
-      {ticket.percentualConclusaoTesteInterno != null && ticket.percentualConclusaoTesteInterno !== '' && (() => {
+      {!showIaMode && ticket.percentualConclusaoTesteInterno != null && ticket.percentualConclusaoTesteInterno !== '' && (() => {
         const pT = Math.min(100, Math.max(0, Number(ticket.percentualConclusaoTesteInterno)));
         const cT = pT >= 100 ? '#4ade80' : pT >= 75 ? '#22d3ee' : pT >= 40 ? '#fbbf24' : '#f87171';
         return (
@@ -739,9 +739,33 @@ export function TicketRow({ ticket, cicloId, ciclos, onMoveToCiclo, onMoveToBack
           </span>
         );
       })()}
-      {showEstimativa && ticket.estimativaInterna && (
+      {showIaMode && ticket.iaAnaliseIA && (
+        <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 12, background: 'rgba(99,102,241,0.18)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.4)', flexShrink: 0, whiteSpace: 'nowrap' }} title={'Analise IA: ' + ticket.iaAnaliseIA}>
+          🤖 {ticket.iaAnaliseIA}
+        </span>
+      )}
+      {showIaMode && ticket.estimativaInterna != null && (
+        <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 12, background: 'rgba(107,114,128,0.18)', color: '#d1d5db', border: '1px solid rgba(107,114,128,0.4)', flexShrink: 0, whiteSpace: 'nowrap' }} title={'Esforco Manual: ' + ticket.estimativaInterna + 'h'}>
+          ⚒ {ticket.estimativaInterna}h
+        </span>
+      )}
+      {showIaMode && ticket.iaEsforcoComIA != null && (
+        <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 12, background: 'rgba(74,222,128,0.18)', color: '#4ade80', border: '1px solid rgba(74,222,128,0.4)', flexShrink: 0, whiteSpace: 'nowrap' }} title={'Esforco IA: ' + ticket.iaEsforcoComIA + 'h'}>
+          🧠 {ticket.iaEsforcoComIA}h
+        </span>
+      )}
+      {showIaMode && Number(ticket.estimativaInterna) > 0 && ticket.iaEsforcoComIA != null && (() => {
+        const ef = ((Number(ticket.estimativaInterna) - Number(ticket.iaEsforcoComIA)) / Number(ticket.estimativaInterna)) * 100;
+        const efColor = ef >= 50 ? '#4ade80' : ef >= 20 ? '#fbbf24' : '#f87171';
+        return (
+          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 12, background: efColor + '22', color: efColor, border: '1px solid ' + efColor + '55', flexShrink: 0, whiteSpace: 'nowrap' }} title={'Eficiencia: ' + ef.toFixed(1) + '%'}>
+            ⚡ {ef.toFixed(0)}%
+          </span>
+        );
+      })()}
+      {!showIaMode && showEstimativa && ticket.estimativaInterna && (
         <span
-          title={`Estimativa interna: ${ticket.estimativaInterna}`}
+          title={'Estimativa interna: ' + ticket.estimativaInterna}
           style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 12, background: 'rgba(99,102,241,0.15)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.35)', flexShrink: 0, whiteSpace: 'nowrap' }}
         >
           ⏱ {ticket.estimativaInterna}
@@ -824,6 +848,7 @@ export function TicketRow({ ticket, cicloId, ciclos, onMoveToCiclo, onMoveToBack
               level={level + 1}
               alwaysExpanded={alwaysExpanded}
               defaultExpanded={defaultExpanded}
+              showIaMode={showIaMode}
             />
           ))}
         </div>
@@ -920,7 +945,7 @@ function getWorkflowStatusOrder(escopos) {
 /**
  * WorkflowStatusSection — mirrors CicloSection but groups by a status value
  */
-export function WorkflowStatusSection({ statusName, tickets, onTicketClick, dateField, showEstimativa = true, allTickets = [] }) {
+export function WorkflowStatusSection({ statusName, tickets, onTicketClick, dateField, showEstimativa = true, allTickets = [], showIaMode = false }) {
   const [collapsed, setCollapsed] = useState(false);
   const sc = getStatusColor(statusName);
 
@@ -975,6 +1000,7 @@ export function WorkflowStatusSection({ statusName, tickets, onTicketClick, date
                 showEstimativa={showEstimativa}
                 allTickets={tickets}
                 level={0}
+                showIaMode={showIaMode}
               />
             ));
           })()}
@@ -988,37 +1014,88 @@ export function WorkflowStatusSection({ statusName, tickets, onTicketClick, date
  * WorkflowTab — renders all filteredTickets grouped by status following workflow order.
  * When no escopo is selected, shows a single BACKLOG group.
  */
-export function WorkflowTab({ filteredTickets, escopoFilter, onTicketClick, dateField, showEstimativa = true }) {
+export function WorkflowTab({ filteredTickets, escopoFilter, onTicketClick, dateField, showEstimativa = true, showIaStats = false, showIaMode = false, onToggleIaMode }) {
+  const [internalIaMode, setInternalIaMode] = useState(false);
+  const [iaFilter, setIaFilter] = useState(null);
+  const iaMode = onToggleIaMode !== undefined ? showIaMode : internalIaMode;
+  const toggleIaMode = onToggleIaMode || (() => setInternalIaMode(v => !v));
   const hasEscopoFilter = escopoFilter && escopoFilter.size > 0;
 
+  const hasEstimativaInterna = (t) => {
+    const v = t.estimativaInterna;
+    return v !== null && v !== undefined && String(v).trim() !== '';
+  };
+  const hasEsforcoComIA = (t) => {
+    const v = t.iaEsforcoComIA;
+    return v !== null && v !== undefined && String(v).trim() !== '';
+  };
+  const hasSubStatusMatch = (t, fieldKey, val) => {
+    const v = t[fieldKey];
+    if (val === null) return !v || String(v).trim() === '';
+    return String(v ? v : '') === val;
+  };
+
+  const filteredByIa = useMemo(() => {
+    if (!iaFilter) return filteredTickets;
+    const src = filteredTickets;
+    if (iaFilter.type === 'kpi') {
+      if (iaFilter.kind === 'esforcoManual') return src.filter(hasEstimativaInterna);
+      if (iaFilter.kind === 'esforcoIA') return src.filter(hasEsforcoComIA);
+    }
+    if (iaFilter.type === 'subStatus') {
+      return src.filter(t => hasSubStatusMatch(t, iaFilter.key, iaFilter.val));
+    }
+    return src;
+  }, [filteredTickets, iaFilter]);
+
+  const toggleIaFilter = (newFilter) => {
+    setIaFilter(prev => {
+      if (!newFilter) return null;
+      if (prev && prev.type === newFilter.type) {
+        const same = prev.type === 'kpi'
+          ? prev.kind === newFilter.kind
+          : prev.key === newFilter.key && prev.val === newFilter.val;
+        if (same) return null;
+      }
+      return newFilter;
+    });
+  };
+  const isKpiActive = (kind) => !!(iaFilter && iaFilter.type === 'kpi' && iaFilter.kind === kind);
+  const isSubActive = (k, v) => !!(iaFilter && iaFilter.type === 'subStatus' && iaFilter.key === k && iaFilter.val === v);
+  const countComEstimativa = filteredTickets.filter(hasEstimativaInterna).length;
+  const countComEsforcoIA = filteredTickets.filter(hasEsforcoComIA).length;
+
   const groups = useMemo(() => {
+    const src = filteredByIa;
     if (!hasEscopoFilter) {
-      return [{ statusName: 'BACKLOG', tickets: filteredTickets }];
+      return [{ statusName: 'BACKLOG', tickets: src }];
     }
     const order = getWorkflowStatusOrder(escopoFilter);
-    // Build accent-insensitive index
     const orderIndex = {};
     order.forEach((s, i) => { orderIndex[normStatus(s)] = i; });
-
-    // Group tickets by status
     const map = new Map();
-    filteredTickets.forEach(t => {
-      const s = t.status || '(sem status)';
+    src.forEach(t => {
+      const s = t.status ? t.status : '(sem status)';
       if (!map.has(s)) map.set(s, []);
       map.get(s).push(t);
     });
-
-    // Sort groups: known statuses first (by workflow order, accent-insensitive), unknown after
-    const entries = [...map.entries()];
-    entries.sort(([a], [b]) => {
-      const ia = orderIndex[normStatus(a)] ?? order.length;
-      const ib = orderIndex[normStatus(b)] ?? order.length;
-      if (ia !== ib) return ia - ib;
+    const entries2 = [...map.entries()];
+    entries2.sort(([a], [b]) => {
+      const oa = orderIndex[normStatus(a)] !== undefined ? orderIndex[normStatus(a)] : order.length;
+      const ob = orderIndex[normStatus(b)] !== undefined ? orderIndex[normStatus(b)] : order.length;
+      if (oa !== ob) return oa - ob;
       return a.localeCompare(b, 'pt-BR');
     });
+    return entries2.map(([statusName, tickets]) => ({ statusName, tickets }));
+  }, [filteredByIa, escopoFilter, hasEscopoFilter]);
 
-    return entries.map(([statusName, tickets]) => ({ statusName, tickets }));
-  }, [filteredTickets, escopoFilter, hasEscopoFilter]);
+  const iaSubFields = [
+    { key: 'iaStatusAdocao', label: 'Status Adocao IA', color: '#a5b4fc' },
+    { key: 'iaAnaliseIA',    label: 'Analise IA',       color: '#38bdf8' },
+    { key: 'iaAnaliseHumana',label: 'Analise Humana',   color: '#fbbf24' },
+    { key: 'iaDeployQa',     label: 'Deploy QA',        color: '#fb923c' },
+    { key: 'iaDeployPrd',    label: 'Deploy PRD',       color: '#4ade80' },
+  ];
 
   if (filteredTickets.length === 0) {
     return (
@@ -1028,8 +1105,121 @@ export function WorkflowTab({ filteredTickets, escopoFilter, onTicketClick, date
     );
   }
 
+  const totalEsforcoManual = filteredTickets.reduce((a, t) => a + (Number(t.estimativaInterna) || 0), 0);
+  const totalEsforcoIA = filteredTickets.reduce((a, t) => a + (Number(t.iaEsforcoComIA) || 0), 0);
+  const eficienciaGlobal = totalEsforcoManual > 0 ? ((totalEsforcoManual - totalEsforcoIA) / totalEsforcoManual * 100) : null;
+
   return (
     <div>
+      {/* ── IA stats header ── */}
+      {showIaStats && (
+        <div style={{ marginBottom: 18 }}>
+          {/* Toolbar with IA mode toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={toggleIaMode}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 6,
+                padding: '5px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700,
+                letterSpacing: '0.04em', cursor: 'pointer', transition: 'all 0.15s',
+                border: iaMode ? '2px solid #a5b4fc' : '1px solid var(--gray-5)',
+                background: iaMode ? 'rgba(99,102,241,0.15)' : 'var(--gray-2)',
+                color: iaMode ? '#a5b4fc' : 'var(--gray-10)',
+              }}
+            >
+              🤖 {iaMode ? 'Modo IA ativo' : 'Modo IA'}
+            </button>
+            {iaMode && (
+              <span style={{ fontSize: 11, color: 'var(--gray-8)', fontStyle: 'italic' }}>
+                Exibindo: Analise IA, Esforco Manual, Esforco IA, Eficiencia — ocultando: Prioridade, Pacote, % Conclusao, % Teste Interno
+              </span>
+            )}
+          </div>
+          {/* Filter active indicator */}
+          {iaFilter && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, padding: '6px 12px', borderRadius: 8, background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.3)' }}>
+              <span style={{ fontSize: 12, color: 'var(--indigo-11)', fontWeight: 700 }}>Filtro IA:</span>
+              <span style={{ fontSize: 12, color: 'var(--gray-12)' }}>{filteredByIa.length} de {filteredTickets.length} tickets</span>
+              <button type="button" onClick={() => setIaFilter(null)} style={{ marginLeft: 'auto', fontSize: 11, padding: '2px 8px', borderRadius: 6, border: '1px solid rgba(239,68,68,0.5)', background: 'rgba(239,68,68,0.12)', color: '#f87171', cursor: 'pointer', fontWeight: 600 }}>Limpar</button>
+            </div>
+          )}
+          {/* Big number KPI row */}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            {/* Total tickets — clicavel, limpa filtro */}
+            <div onClick={() => setIaFilter(null)} style={{ padding: '12px 18px', borderRadius: 10, background: 'var(--gray-2)', border: !iaFilter ? '2px solid #a5b4fc' : '1px solid var(--gray-5)', minWidth: 110, cursor: 'pointer', transition: 'all 0.15s' }}>
+              <div style={{ fontSize: 36, fontWeight: 900, lineHeight: 1, color: 'var(--gray-12)' }}>{filteredTickets.length}</div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Total Tickets</div>
+            </div>
+            {/* Com Esforco Manual — clicavel */}
+            <div onClick={() => toggleIaFilter({ type: 'kpi', kind: 'esforcoManual' })} style={{ padding: '12px 18px', borderRadius: 10, background: 'rgba(107,114,128,0.1)', border: isKpiActive('esforcoManual') ? '2px solid #d1d5db' : '1px solid rgba(107,114,128,0.3)', minWidth: 110, cursor: 'pointer', transition: 'all 0.15s' }}>
+              <div style={{ fontSize: 36, fontWeight: 900, lineHeight: 1, color: '#d1d5db' }}>{countComEstimativa}</div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Com Esforco Manual</div>
+            </div>
+            {/* Com Esforco IA — clicavel */}
+            <div onClick={() => toggleIaFilter({ type: 'kpi', kind: 'esforcoIA' })} style={{ padding: '12px 18px', borderRadius: 10, background: 'rgba(74,222,128,0.1)', border: isKpiActive('esforcoIA') ? '2px solid #4ade80' : '1px solid rgba(74,222,128,0.3)', minWidth: 110, cursor: 'pointer', transition: 'all 0.15s' }}>
+              <div style={{ fontSize: 36, fontWeight: 900, lineHeight: 1, color: '#4ade80' }}>{countComEsforcoIA}</div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Com Esforco IA</div>
+            </div>
+            {/* Totais de horas (nao clicavel) */}
+            <div style={{ padding: '12px 18px', borderRadius: 10, background: 'rgba(107,114,128,0.07)', border: '1px solid rgba(107,114,128,0.2)', minWidth: 110 }}>
+              <div style={{ fontSize: 36, fontWeight: 900, lineHeight: 1, color: '#d1d5db' }}>{totalEsforcoManual ? totalEsforcoManual : '—'}</div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Esforco Manual (h)</div>
+            </div>
+            <div style={{ padding: '12px 18px', borderRadius: 10, background: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.2)', minWidth: 110 }}>
+              <div style={{ fontSize: 36, fontWeight: 900, lineHeight: 1, color: '#4ade80' }}>{totalEsforcoIA ? totalEsforcoIA : '—'}</div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Esforco IA (h)</div>
+            </div>
+            {/* Eficiencia global */}
+            {eficienciaGlobal != null && (
+              <div style={{ padding: '12px 18px', borderRadius: 10, background: eficienciaGlobal >= 50 ? 'rgba(74,222,128,0.1)' : 'rgba(251,191,36,0.1)', border: '1px solid ' + (eficienciaGlobal >= 50 ? 'rgba(74,222,128,0.3)' : 'rgba(251,191,36,0.3)'), minWidth: 110 }}>
+                <div style={{ fontSize: 36, fontWeight: 900, lineHeight: 1, color: eficienciaGlobal >= 50 ? '#4ade80' : '#fbbf24' }}>{eficienciaGlobal.toFixed(0)}%</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Eficiencia</div>
+              </div>
+            )}
+          </div>
+          {/* Sub-status breakdown — clicavel */}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {iaSubFields.map(({ key, label, color }) => {
+              const rawCounts = filteredTickets.reduce((acc, t) => {
+                const v = t[key] ? String(t[key]) : null;
+                if (v) acc[v] = (acc[v] || 0) + 1;
+                return acc;
+              }, {});
+              const entries = Object.entries(rawCounts).sort((a, b) => b[1] - a[1]);
+              const total = filteredTickets.length;
+              const naoInformadoCnt = filteredTickets.filter(t => !t[key] || String(t[key]).trim() === '').length;
+              const isCardActive = !!(iaFilter && iaFilter.type === 'subStatus' && iaFilter.key === key);
+              return (
+                <div key={key} style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--gray-2)', border: isCardActive ? '2px solid ' + color : '1px solid var(--gray-5)', minWidth: 150 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>{label}</div>
+                  {entries.length === 0 && naoInformadoCnt === total
+                    ? <div style={{ fontSize: 12, color: 'var(--gray-7)' }}>Sem dados</div>
+                    : entries.map(([val, cnt]) => {
+                        const active = isSubActive(key, val);
+                        return (
+                          <div key={val} onClick={() => toggleIaFilter({ type: 'subStatus', key, val })} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, cursor: 'pointer', padding: '2px 4px', borderRadius: 4, background: active ? color + '22' : 'transparent', outline: active ? '1px solid ' + color + '55' : 'none' }}>
+                            <div style={{ flex: 1, fontSize: 11, color: active ? 'var(--gray-12)' : 'var(--gray-10)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: active ? 700 : 400 }}>{val}</div>
+                            <span style={{ fontSize: 12, fontWeight: 700, color, flexShrink: 0 }}>{cnt}</span>
+                            <span style={{ fontSize: 10, color: 'var(--gray-8)', flexShrink: 0 }}>({Math.round(cnt * 100 / total)}%)</span>
+                          </div>
+                        );
+                      })
+                  }
+                  {naoInformadoCnt > 0 && (
+                    <div onClick={() => toggleIaFilter({ type: 'subStatus', key, val: null })} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, paddingTop: 4, borderTop: '1px dashed var(--gray-5)', cursor: 'pointer', padding: '2px 4px', borderRadius: 4, background: isSubActive(key, null) ? 'rgba(107,114,128,0.15)' : 'transparent' }}>
+                      <div style={{ flex: 1, fontSize: 11, color: 'var(--gray-8)', fontStyle: 'italic', fontWeight: isSubActive(key, null) ? 700 : 400 }}>Nao informado</div>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-9)', flexShrink: 0 }}>{naoInformadoCnt}</span>
+                      <span style={{ fontSize: 10, color: 'var(--gray-8)', flexShrink: 0 }}>({Math.round(naoInformadoCnt * 100 / total)}%)</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {groups.map(g => (
         <WorkflowStatusSection
           key={g.statusName}
@@ -1038,12 +1228,14 @@ export function WorkflowTab({ filteredTickets, escopoFilter, onTicketClick, date
           onTicketClick={onTicketClick}
           dateField={dateField}
           showEstimativa={showEstimativa}
-          allTickets={filteredTickets}
+          allTickets={filteredByIa}
+          showIaMode={iaMode}
         />
       ))}
     </div>
   );
 }
+
 
 export function CicloSection({ ciclo, tickets, allCiclos, allTickets = [], onMoveToCiclo, onMoveToBacklog, onTicketClick, dateField, showEstimativa = true }) {
   const [collapsed, setCollapsed] = useState(false);

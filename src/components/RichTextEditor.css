@@ -1,5 +1,23 @@
 .tiptap-content .ProseMirror {
+outline: none !important;
+}
+
+.editor-content-wrapper .ProseMirror {
+  font-size: inherit;
+  line-height: 1.6;
   outline: none !important;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.editor-content-wrapper .ProseMirror p {
+  font-size: inherit;
+  margin: 0 0 0.4em 0;
+}
+
+.editor-content-wrapper .ProseMirror > *:last-child {
+  margin-bottom: 0;
 }
 
 .tiptap-content .ProseMirror > * + * {

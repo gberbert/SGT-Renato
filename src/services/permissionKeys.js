@@ -37,6 +37,7 @@ export const PermissionFunctionKeys = {
 
   // Financeiro
   FINANCEIRO_VIEW: "FINANCEIRO_VIEW",
+  FINANCEIRO_LOG_VIEW: "FINANCEIRO_LOG_VIEW",
 
   // Administração
   ADMIN_ALL: "ADMIN_ALL",

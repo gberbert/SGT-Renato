@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { Box, Flex, Text, Card, Button, Progress, Callout, Badge, Table, Grid } from '@radix-ui/themes';
 import { Database, Play, Search, Square, AlertTriangle, CheckCircle2, Loader2, Clock } from 'lucide-react';
-import { previewJiraGlobalCarga, runJiraGlobalCarga } from '../../services/operacaoSyncService';
+import { previewJiraGlobalCarga, runJiraGlobalCarga, runRefreshExistingTickets } from '../../services/operacaoSyncService';
 import { logSyncAction } from '../../services/auditService';
 import { auth } from '../../firebase';
 import { formatCallableError } from '../../utils/callableError';
@@ -18,6 +18,7 @@ import {
 
 // AbortController persistido fora do componente para sobreviver a navegações
 let _activeAbortController = null;
+let _activeRefreshAbortController = null;
 
 const formatNumber = (value) => {
   if (value == null || Number.isNaN(Number(value))) return '—';
@@ -184,6 +185,25 @@ const OperacaoCarga = ({ userRole, embedded = false }) => {
   const [lastSyncAt, setLastSyncAt] = useState(null);
   const [lastSyncTickets, setLastSyncTickets] = useState(null);
   const isAdmin = userRole === 'admin';
+  // Atualização de tickets existentes
+  const [refreshMode, setRefreshMode] = useState('open'); // 'open' | 'all' | 'escopo'
+  const [selectedEscopos, setSelectedEscopos] = useState([]);
+  const [escopoStats, setEscopoStats] = useState({}); // escopo → count from operacao_stats
+  const [refreshRun, setRefreshRun] = useState(null);
+  const [refreshLoading, setRefreshLoading] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
+  const [showChanges, setShowChanges] = useState(false);
+  const [jiraDomain] = useState('jiracpfl.atlassian.net');
+
+  const ESCOPO_LIST = [
+    { key: 'PROBLEMAS', color: '#f87171' },
+    { key: 'DEMANDA FAST', color: '#fb923c' },
+    { key: 'DEMANDA', color: '#facc15' },
+    { key: 'INCIDENTE', color: '#4ade80' },
+    { key: 'SOLICITACAO', color: '#22d3ee' },
+    { key: 'CATALOGO', color: '#a78bfa' },
+    { key: 'PRECIFICACAO DEMANDAS', color: '#f472b6' },
+  ];
 
   // Estado da carga vem do store global (persiste entre navegações)
   const { syncRun, syncLoading, syncError } = useSyncStoreState();
@@ -213,6 +233,17 @@ const OperacaoCarga = ({ userRole, embedded = false }) => {
       setPreviewLoading(false);
     }
   }, []);
+
+  // Load escopo counts from operacao_stats/summary
+  useEffect(() => {
+    if (!isAdmin) return;
+    getDoc(doc(db, 'operacao_stats', 'summary')).then(snap => {
+      if (snap.exists()) {
+        const byEscopo = snap.data()?.byEscopo || {};
+        setEscopoStats(byEscopo);
+      }
+    }).catch(() => {});
+  }, [isAdmin]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -278,6 +309,45 @@ const OperacaoCarga = ({ userRole, embedded = false }) => {
       ''
     );
     _activeAbortController = null;
+  };
+
+  const handleStartRefresh = async () => {
+    if (refreshMode === 'escopo' && selectedEscopos.length === 0) {
+      setRefreshError('Selecione pelo menos um escopo.');
+      return;
+    }
+    setRefreshError('');
+    setRefreshLoading(true);
+    setRefreshRun({ status: 'running', percent: 0, message: 'Iniciando…', ticketsRefreshed: 0, ticketsChanged: 0 });
+    const controller = new AbortController();
+    _activeRefreshAbortController = controller;
+    try {
+      const opts = refreshMode === 'escopo'
+        ? { escopos: selectedEscopos }
+        : { onlyOpen: refreshMode === 'open' };
+      const finalRun = await runRefreshExistingTickets({
+        ...opts,
+        onProgress: (run) => setRefreshRun({ ...run }),
+        signal: controller.signal,
+      });
+      setRefreshRun(finalRun);
+      if ((finalRun.allChanges || []).length > 0) setShowChanges(true);
+      await refreshRadar();
+    } catch (err) {
+      const msg = err.message || String(err);
+      setRefreshRun((prev) => ({ ...(prev || {}), status: 'error', message: msg }));
+      setRefreshError(msg);
+    } finally {
+      setRefreshLoading(false);
+      _activeRefreshAbortController = null;
+    }
+  };
+
+  const handleCancelRefresh = () => {
+    _activeRefreshAbortController?.abort();
+    setRefreshRun((prev) => prev ? { ...prev, status: 'error', message: 'Atualização cancelada.' } : null);
+    setRefreshLoading(false);
+    _activeRefreshAbortController = null;
   };
 
   const boxPadding = embedded ? '0' : '5';
@@ -369,6 +439,212 @@ const OperacaoCarga = ({ userRole, embedded = false }) => {
         </Callout.Root>
       )}
 
+      {/* ── SEÇÃO 2: ATUALIZAÇÃO DE TICKETS EXISTENTES ── */}
+      <Card className="glass-panel" style={{ border: '1px solid rgba(99,102,241,0.3)', marginBottom: '1rem' }}>
+        <Flex direction="column" gap="3" p="4">
+          <Flex align="center" gap="2">
+            <span style={{ fontSize: 20 }}>🔄</span>
+            <Text size="5" weight="bold">Atualização de Tickets Existentes</Text>
+          </Flex>
+          <Text size="2" color="gray">
+            Busca tickets no Jira por <strong>data de atualização</strong> (sem restrição de fila/grupo)
+            e atualiza os dados no SGT — preservando o escopo já gravado. Corrige tickets que tiveram
+            seu grupo solucionador alterado fora da fila monitorada pelo JQL de carga.
+          </Text>
+
+          <Flex direction="column" gap="3">
+            <Flex gap="2" wrap="wrap">
+              {[
+                { id: 'open', label: '🔓 Apenas em aberto', desc: 'statusCategory = new ou indeterminate' },
+                { id: 'all', label: '📦 Todos os tickets', desc: 'Todos os tickets importados (lento)' },
+                { id: 'escopo', label: '🗂️ Por Escopo', desc: 'Selecionar escopos específicos' },
+              ].map(m => (
+                <button key={m.id} type="button" onClick={() => setRefreshMode(m.id)}
+                  style={{ padding: '4px 14px', borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                    border: refreshMode === m.id ? '1px solid var(--indigo-9)' : '1px solid var(--gray-6)',
+                    background: refreshMode === m.id ? 'var(--indigo-3)' : 'transparent',
+                    color: refreshMode === m.id ? 'var(--indigo-11)' : 'var(--gray-11)' }}>
+                  {m.label}
+                </button>
+              ))}
+            </Flex>
+
+            {refreshMode === 'escopo' && (
+              <Flex direction="column" gap="2">
+                <Flex align="center" justify="between">
+                  <Text size="2" weight="bold" color="gray">Escopos</Text>
+                  <Flex gap="2">
+                    <button type="button" onClick={() => setSelectedEscopos(ESCOPO_LIST.map(e => e.key))}
+                      style={{ fontSize: 11, fontWeight: 600, color: 'var(--indigo-11)', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 6px' }}>
+                      Todos
+                    </button>
+                    <button type="button" onClick={() => setSelectedEscopos([])}
+                      style={{ fontSize: 11, fontWeight: 600, color: 'var(--gray-10)', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 6px' }}>
+                      Nenhum
+                    </button>
+                  </Flex>
+                </Flex>
+                <Flex direction="column" gap="1">
+                  {ESCOPO_LIST.map(e => {
+                    const total = Number(escopoStats[e.key]) || 0;
+                    const prog = refreshRun?.escopoProgress?.find(p => p.escopo === e.key);
+                    const processed = prog?.processed || 0;
+                    const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : (prog?.done ? 100 : 0);
+                    const isSelected = selectedEscopos.includes(e.key);
+                    const isDone = prog?.done || false;
+                    return (
+                      <button key={e.key} type="button"
+                        onClick={() => !refreshLoading && setSelectedEscopos(prev =>
+                          prev.includes(e.key) ? prev.filter(x => x !== e.key) : [...prev, e.key]
+                        )}
+                        style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '8px 12px', borderRadius: 8, cursor: refreshLoading ? 'default' : 'pointer',
+                          border: isSelected ? `1.5px solid ${e.color}88` : '1px solid var(--gray-4)',
+                          background: isSelected ? `${e.color}12` : 'var(--gray-1)',
+                          transition: 'all 0.12s', textAlign: 'left', width: '100%' }}>
+                        <Flex align="center" justify="between">
+                          <Flex align="center" gap="2">
+                            <span style={{ width: 10, height: 10, borderRadius: '50%', background: e.color, flexShrink: 0, display: 'inline-block' }} />
+                            <Text size="2" weight="bold" style={{ color: isSelected ? e.color : 'var(--gray-11)' }}>{e.key}</Text>
+                          </Flex>
+                          <Text size="1" color="gray" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {processed > 0 ? `${processed.toLocaleString('pt-BR')} / ` : ''}{total > 0 ? total.toLocaleString('pt-BR') : '—'}
+                            {isDone && <span style={{ marginLeft: 6, color: '#4ade80' }}>✓</span>}
+                          </Text>
+                        </Flex>
+                        {total > 0 && (
+                          <div style={{ height: 4, borderRadius: 2, background: 'var(--gray-4)', overflow: 'hidden' }}>
+                            <div style={{ height: '100%', width: `${pct}%`, background: isDone ? '#4ade80' : e.color, transition: 'width 0.3s' }} />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </Flex>
+                {selectedEscopos.length > 0 && (
+                  <Text size="1" color="gray">{selectedEscopos.length} escopo(s) selecionado(s)</Text>
+                )}
+              </Flex>
+            )}
+
+            {refreshMode !== 'escopo' && (
+              <Text size="1" color="gray">
+                {refreshMode === 'open' ? 'Atualiza apenas tickets com statusCategoryKey = new ou indeterminate (em andamento).' : 'Atualiza TODOS os tickets importados no SGT (pode levar vários minutos).'}
+              </Text>
+            )}
+          </Flex>
+
+          <Flex gap="3" wrap="wrap">
+            <Button
+              color="indigo"
+              onClick={handleStartRefresh}
+              disabled={refreshLoading}
+            >
+              <Play size={16} />
+              {refreshLoading ? 'Atualizando…' : 'Iniciar Atualização'}
+            </Button>
+            {refreshLoading && (
+              <Button variant="soft" color="red" onClick={handleCancelRefresh}>
+                <Square size={16} /> Parar
+              </Button>
+            )}
+          </Flex>
+
+          {refreshRun && (
+            <Card style={{ border: `1px solid ${refreshRun.status === 'success' ? 'rgba(34,197,94,0.3)' : refreshRun.status === 'error' ? 'rgba(248,113,113,0.3)' : 'var(--glass-border)'}`, padding: '1rem' }}>
+              <Flex direction="column" gap="3">
+                <Flex align="center" justify="between">
+                  <Flex align="center" gap="2">
+                    {refreshRun.status === 'success' ? <CheckCircle2 size={18} color="var(--success, #22c55e)" /> :
+                     refreshRun.status === 'error' ? <AlertTriangle size={18} color="var(--red-9)" /> :
+                     <Loader2 size={18} color="var(--info)" className="spin-icon" />}
+                    <Text size="3" weight="bold">
+                      {refreshRun.status === 'success' ? 'Concluído' : refreshRun.status === 'error' ? 'Erro' : 'Em andamento'}
+                    </Text>
+                  </Flex>
+                  <Badge color={refreshRun.status === 'success' ? 'green' : refreshRun.status === 'error' ? 'red' : 'amber'}>
+                    {refreshRun.ticketsRefreshed?.toLocaleString('pt-BR') || '0'} atualizados
+                  </Badge>
+                </Flex>
+                <Progress value={refreshRun.percent || 0} size="2" color={refreshRun.status === 'error' ? 'red' : refreshRun.status === 'success' ? 'green' : 'blue'} />
+                <Flex gap="4" wrap="wrap" align="center">
+                  {refreshRun.ticketsRefreshed > 0 && <Text size="2" color="gray">Verificados: <strong>{refreshRun.ticketsRefreshed?.toLocaleString('pt-BR')}</strong></Text>}
+                  {(refreshRun.ticketsChanged > 0 || (refreshRun.allChanges || []).length > 0) && (
+                    <button type="button" onClick={() => setShowChanges(v => !v)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Text size="2" style={{ color: 'var(--cyan-11)', textDecoration: 'underline', textDecorationStyle: 'dotted', fontWeight: 700 }}>
+                        Alterados: {(refreshRun.allChanges || []).length || refreshRun.ticketsChanged || 0}
+                      </Text>
+                      <span style={{ fontSize: 11, color: 'var(--cyan-11)' }}>{showChanges ? '▲' : '▼'}</span>
+                    </button>
+                  )}
+                </Flex>
+                <Text size="2" color="gray">{refreshRun.message}</Text>
+                {showChanges && (refreshRun.allChanges || []).length > 0 && (
+                  <Box style={{ maxHeight: 320, overflowY: 'auto', borderRadius: 8, border: '1px solid var(--gray-4)', background: 'var(--gray-1)' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                      <thead>
+                        <tr style={{ background: 'var(--gray-3)', position: 'sticky', top: 0 }}>
+                          <th style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 700, color: 'var(--gray-11)', whiteSpace: 'nowrap' }}>Ticket</th>
+                          <th style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 700, color: 'var(--gray-11)' }}>Status</th>
+                          <th style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 700, color: 'var(--gray-11)' }}>Grupo Solucionador</th>
+                          <th style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 700, color: 'var(--gray-11)' }}>Grupo Suporte</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(refreshRun.allChanges || []).map((c, idx) => (
+                          <tr key={c.issueKey} style={{ borderTop: '1px solid var(--gray-3)', background: idx % 2 === 0 ? undefined : 'var(--gray-2)' }}>
+                            <td style={{ padding: '5px 10px', whiteSpace: 'nowrap' }}>
+                              <a href={`https://${jiraDomain}/browse/${c.issueKey}`} target="_blank" rel="noopener noreferrer"
+                                style={{ color: 'var(--blue-11)', fontWeight: 700, textDecoration: 'none', fontFamily: 'monospace' }}>
+                                {c.issueKey}
+                              </a>
+                            </td>
+                            <td style={{ padding: '5px 10px' }}>
+                              {c.oldStatus !== c.newStatus ? (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                  <span style={{ color: 'var(--gray-10)', fontSize: 11 }}>{c.oldStatus || '—'}</span>
+                                  <span style={{ color: 'var(--gray-7)' }}>→</span>
+                                  <span style={{ color: '#4ade80', fontWeight: 600 }}>{c.newStatus || '—'}</span>
+                                </span>
+                              ) : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                            </td>
+                            <td style={{ padding: '5px 10px' }}>
+                              {c.oldGrupoSolucionador !== c.newGrupoSolucionador ? (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                                  <span style={{ color: 'var(--gray-10)', fontSize: 11 }}>{c.oldGrupoSolucionador || '—'}</span>
+                                  <span style={{ color: 'var(--gray-7)' }}>→</span>
+                                  <span style={{ color: '#fbbf24', fontWeight: 600 }}>{c.newGrupoSolucionador || '—'}</span>
+                                </span>
+                              ) : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                            </td>
+                            <td style={{ padding: '5px 10px' }}>
+                              {c.oldGrupoSuporte !== c.newGrupoSuporte ? (
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                                  <span style={{ color: 'var(--gray-10)', fontSize: 11 }}>{c.oldGrupoSuporte || '—'}</span>
+                                  <span style={{ color: 'var(--gray-7)' }}>→</span>
+                                  <span style={{ color: '#fbbf24', fontWeight: 600 }}>{c.newGrupoSuporte || '—'}</span>
+                                </span>
+                              ) : <span style={{ color: 'var(--gray-7)', fontSize: 11 }}>—</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </Box>
+                )}
+              </Flex>
+            </Card>
+          )}
+
+          {refreshError && !refreshLoading && (
+            <Callout.Root color="red">
+              <Callout.Text>{refreshError}</Callout.Text>
+            </Callout.Root>
+          )}
+        </Flex>
+      </Card>
+
+      {/* ── SEÇÃO 1: NOVA CARGA ── */}
       {preview && (
         <Card className="glass-panel" style={{ border: '1px solid var(--glass-border)' }}>
           <Flex direction="column" gap="3" p="4">

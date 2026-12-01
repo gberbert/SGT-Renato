@@ -16,7 +16,7 @@ export const FIELDS = {
     {row:[["shortName","NOME RESUMIDO"],["email","EMAIL"],["contato","CONTATO"]],cols:"1fr 1fr 1fr"},
     {row:[["cidade","CIDADE"],["uf","UF"],["dataNascimento","NASCIMENTO"]],cols:"1fr 80px 1fr"},
   ],
-  "CONTRATAÇÃO":[["dataInicio","INÍCIO NTT"],["contract","CONTRATO"],["foundation","FOUNDATION"],["perfilNTT","CARGO"],["seniority","SENIORIDADE"],["squadRole","PAPEL NA SQUAD"],["csr","CSR"]],
+  "CONTRATAÇÃO":[{row:[["dataInicio","INÍCIO CONTRATO"],["dataFimContrato","FIM CONTRATO"]],cols:"1fr 1fr"},["contract","CONTRATO"],["foundation","FOUNDATION"],["perfilNTT","CARGO"],["seniority","SENIORIDADE"],["squadRole","PAPEL NA SQUAD"],["csr","CSR"]],
   "RATECARD":[["perfilRatecard","PERFIL RATECARD"],["rcSeniority","SENIORIDADE RATECARD"],["rc","RATE CARD"]],
   "DADOS CLIENTE":[["clienteId","ID CLIENTE"],["clienteEmail","EMAIL CLIENTE"]],
   "CONTROLE DE JORNADA":[],
@@ -31,7 +31,8 @@ export const TIPO_CLR = {
 };
 
 /* ── helpers ── */
-export const isDateF = k => ["dataNascimento","dataInicio"].includes(k);
+export const isDateF = k => ["dataNascimento","dataInicio","dataFimContrato"].includes(k);
+export const isNumberF = k => ["saldoTotalContrato","saldoUtilizado"].includes(k);
 export const toInputDate = v => {
   try {
     if (!v) return "";
@@ -47,6 +48,11 @@ export const fromInputDate = v => {
   return isNaN(d.getTime()) ? null : d;
 };
 export const persistVal = (key, value) => {
+  if (isNumberF(key)) {
+    if (value === "" || value == null) return null;
+    const n = typeof value === "string" ? parseFloat(value.replace(/\./g,"").replace(",",".")) : parseFloat(value);
+    return isNaN(n) ? null : n;
+  }
   if (isDateF(key)) {
     if (typeof value === "string") return fromInputDate(value);
     if (!value) return null;

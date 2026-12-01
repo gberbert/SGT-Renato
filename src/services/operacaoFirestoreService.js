@@ -104,6 +104,13 @@ export async function writeTicketsGlobalBatch(tickets) {
   let batch = writeBatch(db);
   let ops = 0;
 
+  // Campos que SEMPRE devem ser escritos no Firestore, mesmo quando null —
+  // nunca devem ser preservados com o valor antigo via merge:true.
+  const ALWAYS_WRITE_FIELDS = new Set([
+    'status', 'statusCategory', 'statusCategoryKey',
+    'resolution', 'resolvedAt', 'updatedAt',
+  ]);
+
   for (const ticket of tickets) {
     if (!ticket.issueKey) continue;
 
@@ -114,12 +121,17 @@ export async function writeTicketsGlobalBatch(tickets) {
     for (const field of SGT_MANAGED_FIELDS) {
       delete payload[field];
     }
+
+    // Nunca sobrescreve statusHistory com array vazio quando a carga não usa
+    // expand=changelog (carga frontend). Preserva o histórico existente no Firestore.
+    if (!Array.isArray(payload.statusHistory) || payload.statusHistory.length === 0) {
+      delete payload.statusHistory;
+    }
+
     // Remove campos com valor null/undefined para preservar valores existentes no Firestore
-    // quando o Jira não retorna dados para o campo (ex: naturezaIniciativa não resolvido).
-    // Campos com null real (ex: resolution) devem ser explicitamente incluídos apenas se
-    // o ticket já foi processado pelo backend (que usa expand:changelog).
+    // EXCETO campos de status — esses sempre devem refletir o valor atual do Jira.
     for (const key of Object.keys(payload)) {
-      if (key !== 'syncedAt' && (payload[key] === null || payload[key] === undefined)) {
+      if (key !== 'syncedAt' && !ALWAYS_WRITE_FIELDS.has(key) && (payload[key] === null || payload[key] === undefined)) {
         delete payload[key];
       }
     }

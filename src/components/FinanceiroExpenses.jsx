@@ -24,12 +24,14 @@ function numVal(s) { return parseFloat(String(s || "0").replace(",", ".")) || 0;
 
 export default function FinanceiroExpenses({ projectCodes, months, readOnly = false, mode = "estimativa" }) {
   const isEstab = mode === "estabilizacao";
+  const isComp = mode === "comparativo";
   const [selectedCode, setSelectedCode] = useState("__TODOS__");
   const [data, setData] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [collapsed, setCollapsed] = useState({});
   const [allData, setAllData] = useState({});
+  const [allDataEstab, setAllDataEstab] = useState({});
 
   // Subscribe to all codes for TODOS view
   useEffect(() => {
@@ -42,6 +44,17 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
     );
     return () => unsubs.forEach((u) => u && u());
   }, [projectCodes?.join(","), months.map((m) => m.ps).join(","), isEstab]);
+
+  // For comparativo: also subscribe to estab data
+  useEffect(() => {
+    if (!isComp || !projectCodes?.length) return;
+    const unsubs = projectCodes.map((code) =>
+      subscribeToExpensesEstab(code, (saved) => {
+        setAllDataEstab((prev) => ({ ...prev, [code]: mergeWithDefaults(saved, code, months) }));
+      })
+    );
+    return () => unsubs.forEach((u) => u && u());
+  }, [isComp, projectCodes?.join(","), months.map((m) => m.ps).join(",")]);
 
   // Subscribe to individual code for editing
   useEffect(() => {
@@ -106,6 +119,143 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
     return (
       <div style={{ padding: 40, textAlign: "center", color: "var(--gray-8)", fontSize: 14 }}>
         Nenhum código de projeto encontrado. Configure os projetos nos dados dos membros do time.
+      </div>
+    );
+  }
+
+  // ── COMPARATIVO MODE ───────────────────────────────────────────────────────
+  const [compObs, setCompObs] = useState({});
+  const [savedCompObs, setSavedCompObs] = useState({});
+  const [savingObs, setSavingObs] = useState({});
+
+  const handleSaveObsExpenses = async (obsKey) => {
+    const obs = compObs[obsKey] || "";
+    setSavingObs(prev => ({ ...prev, [obsKey]: true }));
+    try {
+      const targetCodes = selectedCode === "__TODOS__" ? projectCodes : [selectedCode];
+      for (const code of targetCodes) {
+        const d = allData[code];
+        if (!d) continue;
+        const updated = { ...d, compObservations: { ...(d.compObservations || {}), [obsKey]: obs } };
+        await saveExpenses(code, updated);
+      }
+      setSavedCompObs(prev => ({ ...prev, [obsKey]: obs }));
+    } catch (e) { console.error(e); }
+    finally { setSavingObs(prev => ({ ...prev, [obsKey]: false })); }
+  };
+
+  if (isComp) {
+    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const mo0 = months[0];
+    const mk0 = mo0.ps.slice(0, 7);
+    const getCatFieldTotal = (catName, fKey, mk, dataMap) =>
+      projectCodes.reduce((sum, code) => {
+        const d = dataMap[code];
+        return sum + numVal(d?.categories?.[catName]?.[fKey]?.values?.[mk]);
+      }, 0);
+    const getCatTotal = (catName, mk, dataMap) =>
+      (DEFAULT_CATEGORIES.find(c => c.name === catName)?.fields || []).reduce(
+        (sum, f) => sum + getCatFieldTotal(catName, f.key, mk, dataMap), 0
+      );
+    const getLabel = (catName, fKey) => {
+      for (const code of projectCodes) {
+        const lbl = allData[code]?.categories?.[catName]?.[fKey]?.label;
+        if (lbl) return lbl;
+      }
+      return DEFAULT_CATEGORIES.find(c => c.name === catName)?.fields.find(f => f.key === fKey)?.defaultLabel || fKey;
+    };
+
+    // Filter by selected project code
+    const filteredCodes = selectedCode === "__TODOS__" ? projectCodes : (projectCodes.includes(selectedCode) ? [selectedCode] : projectCodes);
+
+    // Build flat rows list across all categories
+    const allRows = [];
+    for (const cat of DEFAULT_CATEGORIES) {
+      for (const f of cat.fields) {
+        const estima = r2(filteredCodes.reduce((s, code) => s + numVal(allData[code]?.categories?.[cat.name]?.[f.key]?.values?.[mk0]), 0));
+        const estab = r2(filteredCodes.reduce((s, code) => s + numVal(allDataEstab[code]?.categories?.[cat.name]?.[f.key]?.values?.[mk0]), 0));
+        if (estima === 0 && estab === 0) continue;
+        allRows.push({ cat, f, estima, estab });
+      }
+    }
+    const grandEstima = r2(allRows.reduce((s, r) => s + r.estima, 0));
+    const grandEstab = r2(allRows.reduce((s, r) => s + r.estab, 0));
+    const grandDiff = r2(grandEstab - grandEstima);
+    const grandDiffColor = Math.abs(grandDiff) < 0.01 ? "var(--gray-7)" : grandDiff > 0 ? "var(--green-11)" : "var(--red-11)";
+
+    const B2 = { padding: "6px 8px", fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "var(--gray-9)", borderBottom: "2px solid var(--gray-4)", whiteSpace: "nowrap", background: "var(--gray-2)", position: "sticky", top: 0, zIndex: 2 };
+    const D2 = { padding: "6px 8px", fontSize: 12, borderBottom: "1px solid var(--gray-3)", whiteSpace: "nowrap", verticalAlign: "middle" };
+
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {/* Project selector */}
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <label style={{ fontSize: 11, fontWeight: 600, color: "var(--gray-10)", whiteSpace: "nowrap" }}>Projeto:</label>
+          <button type="button" onClick={() => setSelectedCode("__TODOS__")} style={{ padding: "3px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer", border: selectedCode === "__TODOS__" ? "1px solid var(--indigo-7)" : "1px solid var(--gray-6)", background: selectedCode === "__TODOS__" ? "var(--indigo-3)" : "var(--gray-2)", color: selectedCode === "__TODOS__" ? "var(--indigo-11)" : "var(--gray-10)", transition: "all 0.15s" }}>TODOS</button>
+          {projectCodes.map((code) => (
+            <button key={code} type="button" onClick={() => setSelectedCode(code)} style={{ padding: "3px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer", border: selectedCode === code ? "1px solid var(--amber-7)" : "1px solid var(--gray-6)", background: selectedCode === code ? "var(--amber-3)" : "var(--gray-2)", color: selectedCode === code ? "var(--amber-11)" : "var(--gray-10)", transition: "all 0.15s" }}>{code}</button>
+          ))}
+        </div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: "#818cf8", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          ⚖️ COMPARATIVO EXPENSES — {mo0.label.toUpperCase()}
+          <span style={{ fontSize: 10, fontWeight: 400, color: "var(--gray-7)", textTransform: "none", letterSpacing: 0, marginLeft: 8 }}>{allRows.length} linhas</span>
+        </div>
+        <div style={{ overflowX: "auto", borderRadius: 10, border: "1px solid rgba(99,102,241,0.3)" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 700 }}>
+            <thead>
+              <tr style={{ background: "rgba(99,102,241,0.08)" }}>
+                <th style={{ ...B2, textAlign: "left" }}>CATEGORIA</th>
+                <th style={{ ...B2, textAlign: "left" }}>DESCRIÇÃO</th>
+                <th style={{ ...B2, textAlign: "right", color: "var(--indigo-11)", lineHeight: 1.3 }}>
+                  <div>ESTIMATIVA</div>
+                  {allRows.length > 0 && <div style={{ fontSize: 11, fontWeight: 600, marginTop: 2 }}>{fmtCurrency(grandEstima)}</div>}
+                </th>
+                <th style={{ ...B2, textAlign: "right", color: "#34d399", lineHeight: 1.3 }}>
+                  <div>ESTABILIZAÇÃO</div>
+                  {allRows.length > 0 && <div style={{ fontSize: 11, fontWeight: 600, marginTop: 2 }}>{fmtCurrency(grandEstab)}</div>}
+                </th>
+                <th style={{ ...B2, textAlign: "right", color: "#818cf8", lineHeight: 1.3 }}>
+                  <div>DIFERENÇA</div>
+                  {allRows.length > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: grandDiffColor, marginTop: 2 }}>{Math.abs(grandDiff) < 0.01 ? "=" : grandDiff > 0 ? `+${fmtCurrency(grandDiff)}` : fmtCurrency(grandDiff)}</div>}
+                </th>
+                <th style={{ ...B2, textAlign: "left", color: "var(--gray-10)", minWidth: 200 }}>OBSERVAÇÃO</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allRows.map(({ cat, f, estima, estab }, i) => {
+                const colors = CAT_COLORS[cat.name] || CAT_COLORS["Internal Charges Cost"];
+                const diff = r2(estab - estima);
+                const diffColor = Math.abs(diff) < 0.01 ? "var(--gray-7)" : diff > 0 ? "var(--green-11)" : "var(--red-11)";
+                return (
+                  <tr key={`${cat.name}-${f.key}`} style={{ background: i % 2 === 0 ? undefined : "var(--gray-1)" }}>
+                    <td style={{ ...D2, textAlign: "left" }}>
+                      <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: `${colors.hdr}`, border: `1px solid ${colors.border}`, color: colors.text, whiteSpace: "nowrap" }}>{cat.name.replace(" Cost", "")}</span>
+                    </td>
+                    <td style={{ ...D2, textAlign: "left", fontWeight: 500, color: "var(--gray-12)" }}>{getLabel(cat.name, f.key)}</td>
+                    <td style={{ ...D2, textAlign: "right", fontWeight: 600, color: estima !== 0 ? "var(--indigo-11)" : "var(--gray-7)", fontVariantNumeric: "tabular-nums" }}>{estima !== 0 ? fmtCurrency(estima) : "—"}</td>
+                    <td style={{ ...D2, textAlign: "right", fontWeight: 600, color: estab !== 0 ? "#34d399" : "var(--gray-7)", fontVariantNumeric: "tabular-nums" }}>{estab !== 0 ? fmtCurrency(estab) : "—"}</td>
+                    <td style={{ ...D2, textAlign: "right", fontWeight: 700, color: diffColor, fontVariantNumeric: "tabular-nums" }}>{Math.abs(diff) < 0.01 ? "=" : diff > 0 ? `+${fmtCurrency(diff)}` : fmtCurrency(diff)}</td>
+                    <td style={{ ...D2, textAlign: "left", padding: "3px 6px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <input type="text" value={compObs[`${cat.name}-${f.key}`] || ""} placeholder="Observação…"
+                          onChange={e => setCompObs(prev => ({ ...prev, [`${cat.name}-${f.key}`]: e.target.value }))}
+                          style={{ flex: 1, minWidth: 140, padding: "3px 7px", fontSize: 11, borderRadius: 5, border: compObs[`${cat.name}-${f.key}`] ? "1px solid rgba(99,102,241,0.6)" : "1px solid var(--gray-5)", background: compObs[`${cat.name}-${f.key}`] ? "rgba(99,102,241,0.06)" : "transparent", color: "var(--gray-12)", outline: "none" }}
+                        />
+                        {compObs[`${cat.name}-${f.key}`] && (
+                          <button type="button" onClick={() => handleSaveObsExpenses(`${cat.name}-${f.key}`)} disabled={!!savingObs[`${cat.name}-${f.key}`]}
+                            title={savedCompObs[`${cat.name}-${f.key}`] === compObs[`${cat.name}-${f.key}`] ? "Observação salva ✓" : "Salvar observação"}
+                            style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 6, border: "none", background: savingObs[`${cat.name}-${f.key}`] ? "var(--gray-6)" : savedCompObs[`${cat.name}-${f.key}`] === compObs[`${cat.name}-${f.key}`] ? "#16a34a" : "#4f46e5", color: "white", cursor: savingObs[`${cat.name}-${f.key}`] ? "not-allowed" : "pointer", flexShrink: 0, transition: "all 0.15s" }}>
+                            <Save size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   }
@@ -181,12 +331,12 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
                     {catMonthTotals.map((v, i) => (
                       <div key={i} style={{ textAlign: "center", minWidth: 70 }}>
                         <div style={{ fontSize: 9, fontWeight: 600, color: colors.text, opacity: 0.7 }}>{months[i].label.toUpperCase()}</div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: v > 0 ? colors.text : "var(--gray-7)" }}>{v > 0 ? fmtCurrency(v) : "—"}</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: v !== 0 ? (v > 0 ? colors.text : "var(--red-11)") : "var(--gray-7)" }}>{v !== 0 ? fmtCurrency(v) : "—"}</div>
                       </div>
                     ))}
                     <div style={{ textAlign: "center", minWidth: 70, borderLeft: `1px solid ${colors.border}`, paddingLeft: 8 }}>
                       <div style={{ fontSize: 9, fontWeight: 600, color: colors.text, opacity: 0.7 }}>TOTAL</div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: catTotal > 0 ? colors.text : "var(--gray-7)" }}>{catTotal > 0 ? fmtCurrency(catTotal) : "—"}</div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: catTotal !== 0 ? (catTotal > 0 ? colors.text : "var(--red-11)") : "var(--gray-7)" }}>{catTotal !== 0 ? fmtCurrency(catTotal) : "—"}</div>
                     </div>
                   </div>
                 </div>
@@ -206,8 +356,8 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
               return (
                 <div key={mo.ps} style={{ textAlign: "center", minWidth: 80 }}>
                   <div style={{ fontSize: 10, color: "var(--gray-9)", fontWeight: 600 }}>{mo.label.toUpperCase()}</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: tot > 0 ? "var(--indigo-11)" : "var(--gray-7)" }}>
-                    {tot > 0 ? fmtCurrency(tot) : "—"}
+                  <div style={{ fontSize: 13, fontWeight: 700, color: tot !== 0 ? (tot > 0 ? "var(--indigo-11)" : "var(--red-11)") : "var(--gray-7)" }}>
+                    {tot !== 0 ? fmtCurrency(tot) : "—"}
                   </div>
                 </div>
               );
@@ -238,8 +388,8 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
                     {months.map((mo, i) => (
                       <div key={mo.ps} style={{ textAlign: "center", minWidth: 70 }}>
                         <div style={{ fontSize: 9, fontWeight: 600, color: colors.text, opacity: 0.7 }}>{mo.label.toUpperCase()}</div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: monthTots[i] > 0 ? colors.text : "var(--gray-7)" }}>
-                          {monthTots[i] > 0 ? fmtCurrency(monthTots[i]) : "—"}
+                        <div style={{ fontSize: 12, fontWeight: 700, color: monthTots[i] !== 0 ? (monthTots[i] > 0 ? colors.text : "var(--red-11)") : "var(--gray-7)" }}>
+                          {monthTots[i] !== 0 ? fmtCurrency(monthTots[i]) : "—"}
                         </div>
                       </div>
                     ))}

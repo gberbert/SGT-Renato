@@ -18,6 +18,8 @@ import {
 export { fetchOperacaoStatsLocal };
 
 const searchJira = httpsCallable(functions, 'searchJiraTickets');
+const refreshTicketsStatusFn = httpsCallable(functions, 'refreshTicketsStatus', { timeout: 540000 });
+const listTicketKeysForRefreshFn = httpsCallable(functions, 'listTicketKeysForRefresh', { timeout: 60000 });
 
 async function loadJqlOverrides() {
   try {
@@ -335,4 +337,126 @@ function formatProgressCount(done, total) {
     return `${done.toLocaleString('pt-BR')} / ${total.toLocaleString('pt-BR')}`;
   }
   return done.toLocaleString('pt-BR');
+}
+
+/**
+ * Atualiza APENAS status e grupoSolucionador/grupoSuporte dos tickets existentes no SGT.
+ * Lê os issueKeys do Firestore (tickets_global) e os envia em batches de 50 para o Jira.
+ * Sem JQL manual — usa todos os issueKeys já importados.
+ *
+ * @param {{ onlyOpen?: boolean, onProgress?: function, signal?: AbortSignal }} options
+ */
+/**
+ * Lê e processa um único escopo (ou modo sem escopo) em páginas de 50.
+ * Retorna { processed, changed }.
+ */
+async function _processRefreshBatch({ escopo, onlyOpen, onProgress, signal, totalProcessed, totalChanged, totalChanges, pageOffset, escopoProgress }) {
+  let lastDocId = null;
+  let hasMore = true;
+  let localProcessed = 0;
+  let localChanged = 0;
+  const localChanges = [];
+
+  while (hasMore) {
+    if (signal?.aborted) throw new Error('Atualização cancelada pelo usuário.');
+
+    const listResult = await listTicketKeysForRefreshFn({ lastDocId, limit: 50, onlyOpen, escopo: escopo || null });
+    const listData = listResult.data || {};
+    const issueKeys = listData.issueKeys || [];
+    lastDocId = listData.lastDocId || null;
+    hasMore = !!listData.hasMore && issueKeys.length > 0;
+
+    if (issueKeys.length === 0) break;
+
+    if (signal?.aborted) throw new Error('Atualização cancelada pelo usuário.');
+
+    const refreshResult = await refreshTicketsStatusFn({ issueKeys });
+    const refreshData = refreshResult.data || {};
+    const batchChanges = refreshData.changes || [];
+    localProcessed += refreshData.refreshed || 0;
+    localChanged += batchChanges.length;
+    localChanges.push(...batchChanges);
+
+    const cumProcessed = totalProcessed + localProcessed;
+    const cumChanged = totalChanged + localChanged;
+    const allChanges = [...totalChanges, ...localChanges];
+    const page = pageOffset + Math.ceil(localProcessed / 50);
+    const percent = Math.min(95, page * 2);
+
+    const updatedEscopoProgress = escopoProgress
+      ? escopoProgress.map(ep => ep.escopo === escopo ? { ...ep, processed: localProcessed, changed: localChanged } : ep)
+      : null;
+
+    onProgress?.({
+      status: 'running',
+      percent,
+      message: escopo
+        ? `${escopo}: ${localProcessed.toLocaleString('pt-BR')} verificados, ${localChanged} alterados…`
+        : `${cumProcessed.toLocaleString('pt-BR')} verificados, ${cumChanged} alterados…`,
+      ticketsRefreshed: cumProcessed,
+      ticketsChanged: cumChanged,
+      allChanges,
+      currentEscopo: escopo || null,
+      escopoProgress: updatedEscopoProgress,
+    });
+  }
+
+  return { processed: localProcessed, changed: localChanged, changes: localChanges };
+}
+
+export async function runRefreshExistingTickets({ onlyOpen = false, escopos = null, onProgress, signal } = {}) {
+  let totalProcessed = 0;
+  let totalChanged = 0;
+
+  // Mode: Por Escopo — iterate each selected escopo one by one
+  let allChanges = [];
+
+  if (Array.isArray(escopos) && escopos.length > 0) {
+    const escopoProgress = escopos.map(e => ({ escopo: e, processed: 0, changed: 0, done: false }));
+
+    onProgress?.({ status: 'running', percent: 0, message: 'Iniciando por escopo…', ticketsRefreshed: 0, ticketsChanged: 0, allChanges: [], escopoProgress });
+
+    for (let i = 0; i < escopos.length; i++) {
+      const esc = escopos[i];
+      if (signal?.aborted) throw new Error('Atualização cancelada pelo usuário.');
+
+      const { processed, changed, changes } = await _processRefreshBatch({
+        escopo: esc, onlyOpen: false, onProgress, signal,
+        totalProcessed, totalChanged, totalChanges: allChanges,
+        pageOffset: Math.ceil(totalProcessed / 50),
+        escopoProgress,
+      });
+
+      totalProcessed += processed;
+      totalChanged += changed;
+      allChanges = [...allChanges, ...changes];
+      escopoProgress[i] = { escopo: esc, processed, changed, done: true };
+
+      const percent = Math.min(95, Math.round(((i + 1) / escopos.length) * 95));
+      onProgress?.({
+        status: 'running',
+        percent,
+        message: `${esc} concluído (${i + 1}/${escopos.length}). Total: ${totalProcessed.toLocaleString('pt-BR')} verificados.`,
+        ticketsRefreshed: totalProcessed,
+        ticketsChanged: totalChanged,
+        allChanges,
+        currentEscopo: escopos[i + 1] || null,
+        escopoProgress: [...escopoProgress],
+      });
+    }
+  } else {
+    onProgress?.({ status: 'running', percent: 0, message: 'Lendo tickets do SGT…', ticketsRefreshed: 0, ticketsChanged: 0, allChanges: [] });
+    const { processed, changed, changes } = await _processRefreshBatch({
+      escopo: null, onlyOpen, onProgress, signal,
+      totalProcessed: 0, totalChanged: 0, totalChanges: [], pageOffset: 0, escopoProgress: null,
+    });
+    totalProcessed = processed;
+    totalChanged = changed;
+    allChanges = changes;
+  }
+
+  const finalMsg = `Concluído: ${totalProcessed.toLocaleString('pt-BR')} verificados, ${totalChanged} atualizados.`;
+  onProgress?.({ status: 'success', percent: 100, message: finalMsg, ticketsRefreshed: totalProcessed, ticketsChanged: totalChanged, allChanges });
+
+  return { status: 'success', percent: 100, message: finalMsg, ticketsRefreshed: totalProcessed, ticketsChanged: totalChanged, allChanges };
 }

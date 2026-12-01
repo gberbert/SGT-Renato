@@ -1205,8 +1205,10 @@ async function writeTicketsGlobal(tickets) {
       }
       // Remove campos com valor null/undefined para preservar valores existentes no Firestore
       // quando o Jira não retorna/resolve o campo (ex: naturezaIniciativa não mapeado).
+      // EXCEÇÃO: campos de status nunca são removidos — devem sempre refletir o valor atual do Jira.
+      const ALWAYS_WRITE_FIELDS = new Set(['status', 'statusCategory', 'statusCategoryKey', 'resolution', 'resolvedAt', 'updatedAt']);
       for (const key of Object.keys(payload)) {
-        if (key !== 'syncedAt' && (payload[key] === null || payload[key] === undefined)) {
+        if (key !== 'syncedAt' && !ALWAYS_WRITE_FIELDS.has(key) && (payload[key] === null || payload[key] === undefined)) {
           delete payload[key];
         }
       }
@@ -1216,6 +1218,46 @@ async function writeTicketsGlobal(tickets) {
       // Após isso fica protegido pelo SGT_MANAGED_FIELDS e só muda via UI.
       if (isNew && ticket.priority) {
         payload.prioridadeInterna = ticket.priority;
+      }
+
+      // ── Enriquecimento de statusHistory com transição detectada pelo SGT ──────
+      // Quando o status no Firestore (SGT) difere do novo status do Jira, registra
+      // a transição em statusHistory ANTES de o campo ser sobrescrito.
+      // Isso garante rastreabilidade mesmo quando o changelog do Jira não capturou
+      // a mudança (ex: ticket estava sem re-carga desde a última transição).
+      if (!isNew) {
+        const existingSnapForTicket = snaps.find(s => s.id === ticket.issueKey);
+        const existingStatusInSGT = existingSnapForTicket?.exists
+          ? (existingSnapForTicket.data()?.status ?? null)
+          : null;
+        const newStatusFromJira = ticket.status ?? null;
+        // Log sempre que houver atualização de status para diagnóstico
+        if (existingStatusInSGT !== newStatusFromJira) {
+          console.log(`[writeTicketsGlobal v1.0.1] STATUS UPDATE ${ticket.issueKey}: "${existingStatusInSGT}" → "${newStatusFromJira}"`);
+        }
+        if (existingStatusInSGT && newStatusFromJira && existingStatusInSGT !== newStatusFromJira) {
+          const jiraHistory = Array.isArray(payload.statusHistory) ? payload.statusHistory : [];
+          // Só adiciona se a transição ainda não está registrada no changelog do Jira
+          const alreadyInHistory = jiraHistory.some(
+            h => h.fromStatus === existingStatusInSGT && h.toStatus === newStatusFromJira
+          );
+          if (!alreadyInHistory) {
+            const enriched = [
+              ...jiraHistory,
+              {
+                date: new Date().toISOString(),
+                fromStatus: existingStatusInSGT,
+                toStatus: newStatusFromJira,
+                source: 'sgt_sync',
+              }
+            ];
+            // Respeita o limite máximo de entradas
+            payload.statusHistory = enriched.length > MAX_STATUS_HISTORY
+              ? enriched.slice(enriched.length - MAX_STATUS_HISTORY)
+              : enriched;
+            console.log(`[writeTicketsGlobal v1.0.1] statusHistory enriquecido para ${ticket.issueKey}: ${jiraHistory.length} → ${payload.statusHistory.length} entradas`);
+          }
+        }
       }
 
       batch.set(ref, payload, { merge: true });
@@ -1517,6 +1559,161 @@ async function getOperacaoStats() {
   };
 }
 
+/**
+ * Atualiza APENAS status e grupos de uma lista de issueKeys existentes no SGT.
+ * Usa JQL `issueKey in (...)` para buscar no Jira sem restrição de fila/grupo.
+ * Faz um patch cirúrgico no Firestore — não sobrescreve outros campos.
+ *
+ * @param {{ issueKeys: string[] }} params  Array de issueKeys (máx 100)
+ * @returns {{ refreshed: number, changes: Array<{issueKey, oldStatus, newStatus, oldGrupo, newGrupo}> }}
+ */
+async function refreshTicketsByKeys({ issueKeys }) {
+  if (!issueKeys || issueKeys.length === 0) return { refreshed: 0, changes: [] };
+
+  const fieldIds = await resolveTicketFieldIds();
+  const db = getDb();
+
+  // JQL: busca pelos keys específicos (sem filtro de grupo)
+  const jql = `issueKey in (${issueKeys.map(k => `"${k}"`).join(', ')}) ORDER BY key ASC`;
+
+  // Busca no Jira apenas campos necessários (sem changelog — mais rápido)
+  const grupoSolucionadorId = fieldIds.grupo_solucionador || null;
+  const grupoSuporteId = fieldIds.grupo_suporte || null;
+  const fields = ['status', 'issuetype'];
+  if (grupoSolucionadorId) fields.push(grupoSolucionadorId);
+  if (grupoSuporteId) fields.push(grupoSuporteId);
+
+  const body = { jql, maxResults: issueKeys.length, fields };
+  const data = await jiraFetch('/rest/api/3/search/jql', { method: 'POST', body });
+  const rawIssues = data.issues || [];
+
+  if (!rawIssues.length) return { refreshed: 0, changes: [] };
+
+  // Lê docs existentes para registrar as mudanças
+  const refs = issueKeys.map(k => db.collection(TICKETS_GLOBAL).doc(k));
+  const snaps = await db.getAll(...refs);
+  const existingMap = {};
+  for (const snap of snaps) {
+    if (snap.exists) existingMap[snap.id] = snap.data();
+  }
+
+  const changes = [];
+  let batch = db.batch();
+  let ops = 0;
+
+  for (const issue of rawIssues) {
+    const statusObj = issue.fields?.status || {};
+    const statusCategory = statusObj.statusCategory || {};
+    const newStatus = statusObj.name || null;
+    const newStatusCategory = statusCategory.name || null;
+    const newStatusCategoryKey = statusCategory.key || null;
+
+    const newGrupoSolucionador = grupoSolucionadorId
+      ? extractFieldValue(issue.fields?.[grupoSolucionadorId]) : null;
+    const newGrupoSuporte = grupoSuporteId
+      ? extractFieldValue(issue.fields?.[grupoSuporteId]) : null;
+
+    const existingDoc = existingMap[issue.key];
+    const oldStatus = existingDoc?.status ?? null;
+    const oldGrupoSolucionador = existingDoc?.grupoSolucionador ?? null;
+    const oldGrupoSuporte = existingDoc?.grupoSuporte ?? null;
+
+    const patch = {
+      status: newStatus,
+      statusCategory: newStatusCategory,
+      statusCategoryKey: newStatusCategoryKey,
+      statusRefreshedAt: FieldValue.serverTimestamp(),
+    };
+    // Só atualiza grupos se o Jira retornou um valor não-nulo
+    if (newGrupoSolucionador !== null) patch.grupoSolucionador = newGrupoSolucionador;
+    if (newGrupoSuporte !== null) patch.grupoSuporte = newGrupoSuporte;
+
+    // Registra mudança se houve alteração de status ou grupo
+    const statusChanged = oldStatus !== newStatus;
+    const grupoChanged =
+      (newGrupoSolucionador !== null && oldGrupoSolucionador !== newGrupoSolucionador) ||
+      (newGrupoSuporte !== null && oldGrupoSuporte !== newGrupoSuporte);
+
+    if (statusChanged || grupoChanged) {
+      changes.push({
+        issueKey: issue.key,
+        oldStatus,
+        newStatus,
+        oldGrupoSolucionador,
+        newGrupoSolucionador,
+        oldGrupoSuporte,
+        newGrupoSuporte,
+      });
+      console.log(`[refreshTicketsByKeys] ${issue.key}: status="${oldStatus}"→"${newStatus}" grupoSol="${oldGrupoSolucionador}"→"${newGrupoSolucionador}"`);
+    }
+
+    const ref = db.collection(TICKETS_GLOBAL).doc(issue.key);
+    batch.update(ref, patch);
+    ops += 1;
+    if (ops >= MAX_WRITE_BATCH) {
+      await batch.commit();
+      batch = db.batch();
+      ops = 0;
+    }
+  }
+  if (ops > 0) await batch.commit();
+
+  // Atualiza grupos no grupo_atendimento
+  const grupoNames = new Set();
+  for (const c of changes) {
+    if (c.newGrupoSolucionador) grupoNames.add(c.newGrupoSolucionador);
+    if (c.newGrupoSuporte) grupoNames.add(c.newGrupoSuporte);
+  }
+  if (grupoNames.size > 0) {
+    const gBatch = db.batch();
+    for (const nome of grupoNames) {
+      const ref = db.collection(GRUPO_ATENDIMENTO).doc(slugify(nome));
+      gBatch.set(ref, { nome, origem: 'jira_refresh', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    }
+    await gBatch.commit();
+  }
+
+  return { refreshed: rawIssues.length, changes };
+}
+
+/**
+ * Lê todos os issueKeys de tickets_global em páginas (Admin SDK — sem ler campos).
+ * Retorna: { issueKeys: string[], lastDocId: string|null, hasMore: boolean }
+ */
+/**
+ * Lê issueKeys de tickets_global em páginas.
+ * - escopo (string): filtra por escopo específico (igualdade)
+ * - onlyOpen (bool): filtra statusCategoryKey in ['new','indeterminate']
+ * - sem filtro: varre todos
+ */
+async function listTicketKeys({ lastDocId, limit = 50, onlyOpen = false, escopo = null }) {
+  const db = getDb();
+  let q;
+
+  if (escopo) {
+    q = db.collection(TICKETS_GLOBAL)
+      .where('escopo', '==', escopo)
+      .limit(limit);
+  } else {
+    // onlyOpen flag foi removido: sempre varre todos os tickets sem filtrar por statusCategory
+    // (o filtro por statusCategoryKey excluía tickets sem o campo populado — comportamento indesejado)
+    q = db.collection(TICKETS_GLOBAL)
+      .orderBy(admin.firestore.FieldPath.documentId())
+      .limit(limit);
+  }
+
+  if (lastDocId) {
+    const lastRef = db.collection(TICKETS_GLOBAL).doc(lastDocId);
+    const lastSnap = await lastRef.get();
+    if (lastSnap.exists) q = q.startAfter(lastSnap);
+  }
+
+  const snap = await q.get();
+  const issueKeys = snap.docs.map(d => d.id);
+  const lastId = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1].id : null;
+  return { issueKeys, lastDocId: lastId, hasMore: snap.docs.length === limit };
+}
+
 module.exports = {
   previewCarga,
   getJqlConfig,
@@ -1529,4 +1726,6 @@ module.exports = {
   searchOperacaoIssues,
   saveJqlConfig,
   listJqlConfigs,
+  refreshTicketsByKeys,
+  listTicketKeys,
 };

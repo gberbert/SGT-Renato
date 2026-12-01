@@ -13,9 +13,13 @@ import FinanceiroResumo from "./FinanceiroResumo";
 import FinanceiroTermos from "./FinanceiroTermos";
 import FinanceiroHorasEvolutivos from "./FinanceiroHorasEvolutivos";
 import FinanceiroAlocacoes from "./FinanceiroAlocacoes";
+import FinanceiroComparativoBI from "./FinanceiroComparativoBI";
 import UserDetailsModal from "./UserDetailsModal";
-import { loadExpenses, mergeWithDefaults, DEFAULT_CATEGORIES, REVENUE_FIELDS, subscribeToRevenue, mergeRevenueWithDefaults, loadExpensesEstab, loadRevenueEstab, subscribeToHoraEstab, saveHoraEstab, subscribeToHoraAdicionais, saveHoraAdicionais, subscribeToHoraComparativo, saveHoraComparativo } from "../services/financeiroExpensesService";
+import { loadExpenses, mergeWithDefaults, DEFAULT_CATEGORIES, REVENUE_FIELDS, subscribeToRevenue, mergeRevenueWithDefaults, loadExpensesEstab, loadRevenueEstab, subscribeToHoraEstab, saveHoraEstab, subscribeToHoraAdicionais, saveHoraAdicionais, subscribeToHoraComparativo, saveHoraComparativo, subscribeToFinanceiroChangelog } from "../services/financeiroExpensesService";
 import { ensureControlDoc, subscribeToControl, validatePassword, closeControl, openControl } from "../services/financeiroControlService";
+import { getPermissionProfile } from "../services/permissionService";
+import { PermissionFunctionKeys } from "../services/permissionKeys";
+import { auth } from "../firebase";
 
 /* ─── date helpers ─────────────────────────────────── */
 function r1(n) { return Math.round((Number(n) || 0) * 10) / 10; }
@@ -175,6 +179,8 @@ export default function Financeiro() {
   const [receitaMode, setReceitaMode] = useState("estimativa");
   // HORA estab: overrides stored per member per month-key
   const [horaEstabOverrides, setHoraEstabOverrides] = useState({}); // { memberId: { YYYY-MM: hours } }
+  const [csrEstabOverrides, setCsrEstabOverrides] = useState({});   // { memberId: csrRate }
+  const [projectCodeEstabOverrides, setProjectCodeEstabOverrides] = useState({}); // { memberId: string }
   const [horaEstabMeta, setHoraEstabMeta] = useState(null); // { savedAt, savedBy }
   const [horaEstabDirty, setHoraEstabDirty] = useState(false);
   const [horaEstabSaving, setHoraEstabSaving] = useState(false);
@@ -190,6 +196,9 @@ export default function Financeiro() {
   const [comparativoDirty, setComparativoDirty] = useState(false);
   const [comparativoSaving, setComparativoSaving] = useState(false);
   const [comparativoDiffFilter, setComparativoDiffFilter] = useState("all"); // "all" | "positive" | "negative" | "changed"
+  const [allowedFunctions, setAllowedFunctions] = useState(null);
+  const [changelogEntries, setChangelogEntries] = useState([]);
+  const [changelogTabFilter, setChangelogTabFilter] = useState(null); // null = todos
   const [isClosed, setIsClosed] = useState(false);
   const [closedMeta, setClosedMeta] = useState(null);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -200,9 +209,39 @@ export default function Financeiro() {
 
   const months = useMemo(() => getMonthsFrom(startMonth, 6), [startMonth]);
 
+  /* load allowed functions from user's permission profile */
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const user = auth?.currentUser;
+        if (!user) { if (!cancelled) setAllowedFunctions([]); return; }
+        // Determine role from Firestore users collection
+        const { getDoc, doc } = await import("firebase/firestore");
+        const snap = await getDoc(doc(db, "users", user.uid));
+        const role = snap.exists() ? (snap.data().role || "") : "";
+        if (!role) { if (!cancelled) setAllowedFunctions([]); return; }
+        const profile = await getPermissionProfile(role);
+        const af = Array.isArray(profile?.allowedFunctions) ? profile.allowedFunctions : [];
+        if (!cancelled) setAllowedFunctions(af);
+      } catch {
+        if (!cancelled) setAllowedFunctions([]);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
+
+  const canViewLog = allowedFunctions === null || allowedFunctions.includes(PermissionFunctionKeys.FINANCEIRO_LOG_VIEW);
+
   /* load data */
   useEffect(() => { const u = subscribeToUsers((d) => { setUsers(d || []); setLoadingUsers(false); }); return () => u(); }, []);
   useEffect(() => { return onSnapshot(query(collection(db, "squads")), (s) => setSquads(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}); }, []);
+
+  /* subscribe to financeiro changelog */
+  useEffect(() => {
+    return subscribeToFinanceiroChangelog({ maxEntries: 200 }, setChangelogEntries);
+  }, []);
 
   /* subscribe to financial control state */
   useEffect(() => {
@@ -258,7 +297,27 @@ export default function Financeiro() {
   const squadById = useMemo(() => { const m = {}; for (const s of squads) m[s.id] = s; return m; }, [squads]);
   const squadsSorted = useMemo(() => [...squads].sort((a, b) => (a?.name || a?.key || "").toString().toUpperCase().localeCompare((b?.name || b?.key || "").toString().toUpperCase(), "pt-BR")), [squads]);
   const usersSorted = useMemo(() => [...users].sort((a, b) => getUserLabel(a).toUpperCase().localeCompare(getUserLabel(b).toUpperCase(), "pt-BR")), [users]);
-  const projectCodeOptions = useMemo(() => { const c = new Set(); for (const u of usersSorted) { if (u?.projectCode) c.add(u.projectCode); } return [...c].sort(); }, [usersSorted]);
+  const [projectCodesFromDB, setProjectCodesFromDB] = useState([]);
+  useEffect(() => {
+    import('firebase/firestore').then(({ getDocs, collection }) => {
+      getDocs(collection(db, 'projects')).then(async snap => {
+        const codeSet = new Set();
+        await Promise.all(snap.docs.map(pd =>
+          getDocs(collection(db, 'projects', pd.id, 'codigosProjeto'))
+            .then(s => s.docs.forEach(d => { const v = d.data().projeto; if (v) codeSet.add(v); }))
+            .catch(() => {})
+        ));
+        setProjectCodesFromDB([...codeSet]);
+      }).catch(() => {});
+    });
+  }, []);
+
+  const projectCodeOptions = useMemo(() => {
+    const c = new Set();
+    for (const u of usersSorted) { if (u?.projectCode) c.add(u.projectCode); }
+    for (const code of projectCodesFromDB) { c.add(code); }
+    return [...c].sort();
+  }, [usersSorted, projectCodesFromDB]);
 
   /* subscribe to HORA comparativo obs */
   useEffect(() => {
@@ -281,8 +340,9 @@ export default function Financeiro() {
   /* subscribe to HORA estab overrides — always loaded so exports always reflect saved values */
   useEffect(() => {
     return subscribeToHoraEstab(startMonth, (data) => {
-      if (data?.overrides) { setHoraEstabOverrides(data.overrides); setHoraEstabMeta({ savedAt: data.savedAt, savedBy: data.savedBy }); }
-      else { setHoraEstabOverrides({}); setHoraEstabMeta(null); }
+      if (data?.overrides) { setHoraEstabOverrides(data.overrides); setHoraEstabMeta({ savedAt: data.savedAt, savedBy: data.savedBy }); setProjectCodeEstabOverrides(data.projectCodeOverrides || {}); }
+      else { setHoraEstabOverrides({}); setHoraEstabMeta(null); setProjectCodeEstabOverrides({}); }
+      setCsrEstabOverrides(data?.csrOverrides || {});
       setHoraEstabDirty(false);
     });
   }, [startMonth]);
@@ -352,17 +412,19 @@ export default function Financeiro() {
       const userSquads = [...(membership.get(id) || new Set())].map((sid) => ({ id: sid, label: squadById[sid]?.name || squadById[sid]?.key || sid }));
       const cl = classificacao(u?.contract);
       const csrRate = parseFloat(String(u?.csr || "0").replace(",", ".")) || 0;
-      const monthHours = months.map(({ year, month, ps, pe }, i) => {
+      const monthHoursRaw = months.map(({ year, month, ps, pe }, i) => {
         const cfg = monthConfigs[i];
         const defAloc = cfg?.baseParams?.alocacao ?? DEFAULT_BASE_PARAMS?.alocacao ?? 100;
         const ov = cfg?.memberOverrides?.[id] || {};
         const aloc = ov.alocacao !== undefined ? ov.alocacao : defAloc;
         const wd = cfg?.workingDays ?? countWeekdays(year, month);
-        const capBruto = r1(wd * 8 * aloc / 100);
+        const capBruto = wd * 8 * aloc / 100;
         const jb = journeyBreakdown(u.journeyPeriods, ps, pe);
-        return r1(capBruto - jb.ferias - jb.folga - jb.atestado + jb.horaExtra);
+        return capBruto - jb.ferias - jb.folga - jb.atestado + jb.horaExtra;
       });
-      const monthValues = monthHours.map((h) => r1(h * csrRate));
+      // Display hours rounded to 1 decimal; values computed from raw hours for precision
+      const monthHours = monthHoursRaw.map((h) => r1(h));
+      const monthValues = monthHoursRaw.map((h) => r2(h * csrRate));
       const total = r1(monthHours.reduce((a, v) => a + v, 0));
       const totalValue = r1(monthValues.reduce((a, v) => a + v, 0));
       return { user: u, id, userSquads, classificacao: cl, monthHours, monthValues, total, totalValue, csrRate };
@@ -373,8 +435,8 @@ export default function Financeiro() {
   const colTotals = useMemo(() => {
     const tots = months.map((_, i) => r1(rows.reduce((a, r) => a + (r.monthHours[i] || 0), 0)));
     const grand = r1(tots.reduce((a, v) => a + v, 0));
-    const totVals = months.map((_, i) => r1(rows.reduce((a, r) => a + (r.monthValues[i] || 0), 0)));
-    const grandVal = r1(totVals.reduce((a, v) => a + v, 0));
+    const totVals = months.map((_, i) => r2(rows.reduce((a, r) => a + (r.monthValues[i] || 0), 0)));
+    const grandVal = r2(totVals.reduce((a, v) => a + v, 0));
     return { tots, grand, totVals, grandVal };
   }, [rows, months]);
 
@@ -391,15 +453,20 @@ export default function Financeiro() {
     const grand = tots.reduce((a, v) => a + v, 0);
     const totVals = months.map((mo, i) => {
       const mk = mo.ps.slice(0, 7);
-      return r1(rows.reduce((acc, r) => {
-        const baseH = horaMode === "estabilizacao" ? (horaEstabOverrides[r.id]?.[mk] ?? r.monthHours[i]) : r.monthHours[i];
-        const h = baseH + (aE[r.id]?.[mk]?.he || 0) + (aE[r.id]?.[mk]?.hn || 0);
-        return acc + r1(h * r.csrRate);
+      // Use pre-computed precise monthValues as base in estimativa mode
+      return r2(rows.reduce((acc, r) => {
+        const heM = aE[r.id]?.[mk]?.he || 0;
+        const hnM = aE[r.id]?.[mk]?.hn || 0;
+        const csr = horaMode === "estabilizacao" ? (csrEstabOverrides[r.id] ?? r.csrRate) : r.csrRate;
+        const baseVal = horaMode === "estabilizacao"
+          ? r2((horaEstabOverrides[r.id]?.[mk] ?? r.monthHours[i]) * csr)
+          : r.monthValues[i];
+        return acc + r2(baseVal + r2((heM + hnM) * csr));
       }, 0));
     });
-    const grandVal = r1(totVals.reduce((a, v) => a + v, 0));
+    const grandVal = r2(totVals.reduce((a, v) => a + v, 0));
     return { tots, grand, totVals, grandVal };
-  }, [rows, months, horaMode, horaEstabOverrides, horaAdicionaisEstima, horaAdicionaisEstab]);
+  }, [rows, months, horaMode, horaEstabOverrides, csrEstabOverrides, horaAdicionaisEstima, horaAdicionaisEstab]);
 
   // Grouped rows: group by projectCode + classificação
   const groupedRows = useMemo(() => {
@@ -420,6 +487,22 @@ export default function Financeiro() {
       return a.classificacao.localeCompare(b.classificacao, "pt-BR");
     });
   }, [rows, months]);
+
+  /* estab rows — always computed as useMemo so RESUMO always reflects saved CSR + hours + projectCode overrides */
+  const rowsEstab = useMemo(() => {
+    return rows.map((r) => {
+      const monthHoursE = months.map((mo, idx) => {
+        const mk = mo.ps.slice(0, 7);
+        return horaEstabOverrides[r.id]?.[mk] ?? r.monthHours[idx];
+      });
+      const effCsr = csrEstabOverrides[r.id] ?? r.csrRate;
+      const monthValuesE = monthHoursE.map(h => Math.round((h * effCsr) * 100) / 100);
+      // Apply project code override for grouping in RESUMO
+      const overridePc = projectCodeEstabOverrides[r.id];
+      const updatedUser = overridePc !== undefined ? { ...r.user, projectCode: overridePc || r.user?.projectCode } : r.user;
+      return { ...r, user: updatedUser, monthHours: monthHoursE, monthValues: monthValuesE, total: Math.round(monthHoursE.reduce((a, v) => a + v, 0) * 10) / 10, totalValue: Math.round(monthValuesE.reduce((a, v) => a + v, 0) * 100) / 100, csrRate: effCsr };
+    });
+  }, [rows, months, horaEstabOverrides, csrEstabOverrides, projectCodeEstabOverrides]);
 
   const hasFilters = searchTerm || selSquads.size > 0 || selStatuses.size > 0 || selContracts.size > 0 || selFoundations.size > 0 || selProjectCodes.size > 0;
   function clearAll() { setSearchTerm(""); setSelSquads(new Set()); setSelStatuses(new Set()); setSelContracts(new Set()); setSelFoundations(new Set()); setSelProjectCodes(new Set()); }
@@ -787,6 +870,7 @@ export default function Financeiro() {
           { id: "expenses", label: "EXPENSES", dot: "var(--red-9)" },
           { id: "receita", label: "RECEITA", dot: "var(--green-9)" },
           { id: "termos", label: "📄 TERMOS", dot: null },
+          ...(canViewLog ? [{ id: "log", label: "📋 LOG", dot: null }] : []),
         ].map((tab) => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ padding: "10px 16px", fontSize: 13, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", background: "transparent", color: activeTab === tab.id ? "var(--indigo-11)" : "var(--gray-10)", border: "none", borderBottom: activeTab === tab.id ? "2px solid var(--indigo-11)" : "2px solid transparent", cursor: "pointer", transition: "all 0.15s", display: "inline-flex", alignItems: "center", gap: 6 }}>
             {tab.dot && <span style={{ width: 7, height: 7, borderRadius: "50%", background: tab.dot, flexShrink: 0 }} />}
@@ -797,30 +881,29 @@ export default function Financeiro() {
 
       {/* ── RESUMO TAB ── */}
       {activeTab === "resumo" && (() => {
-        // Build estab rows: apply horaEstabOverrides to monthHours/monthValues
-        const rowsForResumo = resumoMode === "estabilizacao"
-          ? rows.map(r => {
-              const monthHoursE = months.map((mo, i) => {
-                const mk = mo.ps.slice(0, 7);
-                return horaEstabOverrides[r.id]?.[mk] ?? r.monthHours[i];
-              });
-              const monthValuesE = monthHoursE.map(h => r1(h * r.csrRate));
-              return { ...r, monthHours: monthHoursE, monthValues: monthValuesE, total: r1(monthHoursE.reduce((a, v) => a + v, 0)), totalValue: r1(monthValuesE.reduce((a, v) => a + v, 0)) };
-            })
-          : rows;
+        const rowsForResumo = resumoMode === "estabilizacao" ? rowsEstab : rows;
         return (
           <>
             {/* Mode toggle */}
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Visão:</span>
-              {["estimativa", "estabilizacao"].map(m => (
+              {["estimativa", "estabilizacao", "comparativo"].map(m => (
                 <button key={m} type="button" onClick={() => setResumoMode(m)}
-                  style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${resumoMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: resumoMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : "var(--indigo-2)") : "transparent", color: resumoMode === m ? (m === "estabilizacao" ? "#34d399" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
-                  {m === "estimativa" ? "📋 Estimativa" : "📊 Estabilização"}
+                  style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${resumoMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : m === "comparativo" ? "rgba(99,102,241,0.7)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: resumoMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : m === "comparativo" ? "rgba(99,102,241,0.15)" : "var(--indigo-2)") : "transparent", color: resumoMode === m ? (m === "estabilizacao" ? "#34d399" : m === "comparativo" ? "#818cf8" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
+                  {m === "estimativa" ? "📋 Estimativa" : m === "estabilizacao" ? "📊 Estabilização" : "⚖️ Comparativo"}
                 </button>
               ))}
             </div>
-            <FinanceiroResumo rows={rowsForResumo} months={months} projectCodeOptions={projectCodeOptions} readOnly={isClosed} mode={resumoMode} horaAdicionais={resumoMode === "estabilizacao" ? horaAdicionaisEstab : horaAdicionaisEstima} />
+            <FinanceiroResumo
+              rows={rowsForResumo}
+              rowsEstab={rowsEstab}
+              months={months}
+              projectCodeOptions={projectCodeOptions}
+              readOnly={isClosed}
+              mode={resumoMode}
+              horaAdicionais={resumoMode === "estabilizacao" ? horaAdicionaisEstab : horaAdicionaisEstima}
+              horaAdicionaisEstab={horaAdicionaisEstab}
+            />
           </>
         );
       })()}
@@ -831,10 +914,10 @@ export default function Financeiro() {
           {/* Mode toggle */}
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Visão:</span>
-            {["estimativa", "estabilizacao"].map(m => (
+            {["estimativa", "estabilizacao", "comparativo"].map(m => (
               <button key={m} type="button" onClick={() => setExpensesMode(m)}
-                style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${expensesMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: expensesMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : "var(--indigo-2)") : "transparent", color: expensesMode === m ? (m === "estabilizacao" ? "#34d399" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
-                {m === "estimativa" ? "📋 Estimativa" : "📊 Estabilização"}
+                style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${expensesMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : m === "comparativo" ? "rgba(99,102,241,0.7)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: expensesMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : m === "comparativo" ? "rgba(99,102,241,0.15)" : "var(--indigo-2)") : "transparent", color: expensesMode === m ? (m === "estabilizacao" ? "#34d399" : m === "comparativo" ? "#818cf8" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
+                {m === "estimativa" ? "📋 Estimativa" : m === "estabilizacao" ? "📊 Estabilização" : "⚖️ Comparativo"}
               </button>
             ))}
           </div>
@@ -848,16 +931,117 @@ export default function Financeiro() {
           {/* Mode toggle */}
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Visão:</span>
-            {["estimativa", "estabilizacao"].map(m => (
+            {["estimativa", "estabilizacao", "comparativo"].map(m => (
               <button key={m} type="button" onClick={() => setReceitaMode(m)}
-                style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${receitaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: receitaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : "var(--indigo-2)") : "transparent", color: receitaMode === m ? (m === "estabilizacao" ? "#34d399" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
-                {m === "estimativa" ? "📋 Estimativa" : "📊 Estabilização"}
+                style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${receitaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : m === "comparativo" ? "rgba(99,102,241,0.7)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: receitaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : m === "comparativo" ? "rgba(99,102,241,0.15)" : "var(--indigo-2)") : "transparent", color: receitaMode === m ? (m === "estabilizacao" ? "#34d399" : m === "comparativo" ? "#818cf8" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
+                {m === "estimativa" ? "📋 Estimativa" : m === "estabilizacao" ? "📊 Estabilização" : "⚖️ Comparativo"}
               </button>
             ))}
           </div>
           <FinanceiroReceita projectCodes={projectCodeOptions} months={months} readOnly={isClosed} mode={receitaMode} />
         </>
       )}
+
+      {/* ── LOG TAB ── */}
+      {activeTab === "log" && (() => {
+        const TAB_COLORS = { HORA: "#38bdf8", EXPENSES: "#f97316", RECEITA: "#4ade80" };
+        const ACTION_LABELS = {
+          save_hora_estab: "Estabilização de Horas",
+          save_hora_adicionais: "HE/HN Adicionais",
+          save_hora_comparativo: "Comparativo (Obs.)",
+          save_expenses: "Expenses (Estimativa)",
+          save_expenses_estab: "Expenses (Estabilização)",
+          save_revenue: "Receita (Estimativa)",
+          save_revenue_estab: "Receita (Estabilização)",
+        };
+        const fmtTs = (ts) => {
+          if (!ts) return "—";
+          const d = ts?.toDate ? ts.toDate() : (ts?.seconds ? new Date(ts.seconds * 1000) : new Date(ts));
+          return d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+        };
+        const filtered = changelogTabFilter
+          ? changelogEntries.filter((e) => e.tab === changelogTabFilter)
+          : changelogEntries;
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {/* Header + filters */}
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: "var(--gray-12)" }}>📋 Log de Mudanças — Financeiro</span>
+              <span style={{ fontSize: 11, color: "var(--gray-8)" }}>{filtered.length} registro(s)</span>
+              <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+                {[null, "HORA", "EXPENSES", "RECEITA"].map((tab) => (
+                  <button key={tab ?? "todos"} type="button" onClick={() => setChangelogTabFilter(tab)}
+                    style={{ padding: "4px 12px", borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: "pointer", border: changelogTabFilter === tab ? `1px solid ${TAB_COLORS[tab] || "var(--indigo-7)"}` : "1px solid var(--gray-6)", background: changelogTabFilter === tab ? `${TAB_COLORS[tab] || "var(--indigo-9)"}22` : "transparent", color: changelogTabFilter === tab ? (TAB_COLORS[tab] || "var(--indigo-11)") : "var(--gray-10)", transition: "all 0.15s" }}>
+                    {tab ?? "Todos"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {/* Table */}
+            <div style={{ overflowX: "auto", borderRadius: 10, border: "1px solid var(--gray-4)" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 700 }}>
+                <thead>
+                  <tr>
+                    <th style={{ ...B, textAlign: "left", width: 140 }}>DATA/HORA</th>
+                    <th style={{ ...B, textAlign: "left", width: 90 }}>ABA</th>
+                    <th style={{ ...B, textAlign: "left" }}>AÇÃO</th>
+                    <th style={{ ...B, textAlign: "left", width: 120 }}>CÓD. PROJETO</th>
+                    <th style={{ ...B, textAlign: "left", width: 110 }}>PERÍODO</th>
+                    <th style={{ ...B, textAlign: "left" }}>DETALHES</th>
+                    <th style={{ ...B, textAlign: "left", width: 140 }}>DE</th>
+                    <th style={{ ...B, textAlign: "left", width: 140 }}>PARA</th>
+                    <th style={{ ...B, textAlign: "left", width: 170 }}>USUÁRIO</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.length === 0 && (
+                    <tr><td colSpan={7} style={{ ...TDL, padding: 32, textAlign: "center", color: "var(--gray-7)" }}>Nenhum registro encontrado.</td></tr>
+                  )}
+                  {filtered.map((entry, i) => {
+                    const tabColor = TAB_COLORS[entry.tab] || "var(--gray-9)";
+                    return (
+                      <tr key={entry.id} style={{ background: i % 2 === 0 ? undefined : "var(--gray-1)" }}>
+                        <td style={{ ...TDL, fontSize: 11, color: "var(--gray-9)", whiteSpace: "nowrap" }}>{fmtTs(entry.changedAt)}</td>
+                        <td style={{ ...TDL }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: `${tabColor}22`, border: `1px solid ${tabColor}66`, color: tabColor, whiteSpace: "nowrap" }}>
+                            {entry.tab || "—"}
+                          </span>
+                        </td>
+                        <td style={{ ...TDL, fontSize: 12 }}>{ACTION_LABELS[entry.action] || entry.action || "—"}</td>
+                        <td style={{ ...TDL }}>
+                          {entry.projectCode
+                            ? <span style={{ fontSize: 11, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-3)", border: "1px solid var(--amber-7)", borderRadius: 6, padding: "1px 6px" }}>{entry.projectCode}</span>
+                            : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
+                        </td>
+                        <td style={{ ...TDL, fontSize: 11, color: "var(--gray-9)", fontFamily: "monospace" }}>{entry.periodo || "—"}</td>
+                        <td style={{ ...TDL, fontSize: 11, color: "var(--gray-10)", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }} title={entry.details}>{entry.details || "—"}</td>
+                        <td style={{ ...TDL, maxWidth: 140 }}>
+                          {entry.oldValue != null && entry.oldValue !== ""
+                            ? <span style={{ fontSize: 11, fontWeight: 600, color: "#f87171", background: "rgba(248,113,113,0.1)", border: "1px solid rgba(248,113,113,0.3)", borderRadius: 5, padding: "1px 7px", display: "inline-block", maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={String(entry.oldValue)}>{String(entry.oldValue)}</span>
+                            : <span style={{ color: "var(--gray-6)", fontSize: 11 }}>—</span>}
+                        </td>
+                        <td style={{ ...TDL, maxWidth: 140 }}>
+                          {entry.newValue != null && entry.newValue !== ""
+                            ? <span style={{ fontSize: 11, fontWeight: 600, color: "#4ade80", background: "rgba(74,222,128,0.1)", border: "1px solid rgba(74,222,128,0.3)", borderRadius: 5, padding: "1px 7px", display: "inline-block", maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={String(entry.newValue)}>{String(entry.newValue)}</span>
+                            : <span style={{ color: "var(--gray-6)", fontSize: 11 }}>—</span>}
+                        </td>
+                        <td style={{ ...TDL }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--gray-12)" }}>{entry.changedBy || "—"}</span>
+                            {entry.changedByEmail && entry.changedByEmail !== entry.changedBy && (
+                              <span style={{ fontSize: 10, color: "var(--gray-8)" }}>{entry.changedByEmail}</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── TERMOS TAB ── */}
       {activeTab === "termos" && (
@@ -944,18 +1128,18 @@ export default function Financeiro() {
         </div>
       )}
 
-      {/* ── CUSTO TAB content ── */}
-      {activeTab !== "custo" ? null : <>
+      {/* ── CUSTO TAB content — kept mounted with CSS to preserve BI uploaded data across tab navigation ── */}
+      <div style={{ display: activeTab !== "custo" ? "none" : "flex", flexDirection: "column", gap: 16 }}>
 
       {/* ── HORA TABLE CONTROLS (view mode + export + mode toggle) ── */}
       <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         {/* Mode toggle */}
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ fontSize: 11, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Visão:</span>
-          {["estimativa", "estabilizacao", "comparativo"].map(m => (
+          {["estimativa", "estabilizacao", "comparativo", "comparativo-bi"].map(m => (
             <button key={m} type="button" onClick={() => setHoraMode(m)}
-              style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${horaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : m === "comparativo" ? "rgba(99,102,241,0.7)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: horaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : m === "comparativo" ? "rgba(99,102,241,0.15)" : "var(--indigo-2)") : "transparent", color: horaMode === m ? (m === "estabilizacao" ? "#34d399" : m === "comparativo" ? "#818cf8" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
-              {m === "estimativa" ? "📋 Estimativa" : m === "estabilizacao" ? "📊 Estabilização" : "⚖️ Comparativo"}
+              style={{ padding: "4px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${horaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.6)" : m === "comparativo" ? "rgba(99,102,241,0.7)" : m === "comparativo-bi" ? "rgba(251,146,60,0.7)" : "var(--indigo-7)") : "var(--gray-6)"}`, background: horaMode === m ? (m === "estabilizacao" ? "rgba(16,185,129,0.15)" : m === "comparativo" ? "rgba(99,102,241,0.15)" : m === "comparativo-bi" ? "rgba(251,146,60,0.15)" : "var(--indigo-2)") : "transparent", color: horaMode === m ? (m === "estabilizacao" ? "#34d399" : m === "comparativo" ? "#818cf8" : m === "comparativo-bi" ? "#fb923c" : "var(--indigo-11)") : "var(--gray-11)", transition: "all 0.15s" }}>
+              {m === "estimativa" ? "📋 Estimativa" : m === "estabilizacao" ? "📊 Estabilização" : m === "comparativo" ? "⚖️ Comparativo" : "📊 Comparativo BI"}
             </button>
           ))}
           {horaMode === "estabilizacao" && horaEstabMeta?.savedAt && (
@@ -971,7 +1155,7 @@ export default function Financeiro() {
               setHoraEstabSaving(true);
               try {
                 const userName = (await import("../firebase")).auth?.currentUser?.displayName || (await import("../firebase")).auth?.currentUser?.email || "Usuário";
-                await saveHoraEstab(startMonth, horaEstabOverrides, userName);
+                await saveHoraEstab(startMonth, horaEstabOverrides, userName, csrEstabOverrides, projectCodeEstabOverrides);
                 setHoraEstabDirty(false);
               } catch(e) { console.error(e); }
               finally { setHoraEstabSaving(false); }
@@ -1014,6 +1198,7 @@ export default function Financeiro() {
           </button>
         </div>
       </div>
+
 
       {/* ── COMPARATIVO VIEW ── */}
       {horaMode === "comparativo" && (() => {
@@ -1062,6 +1247,26 @@ export default function Financeiro() {
             </div>
             <div style={{ overflowX: "auto", borderRadius: 10, border: "1px solid rgba(99,102,241,0.3)" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1100 }}>
+                {(() => {
+                  // Compute comparativo column totals from filteredRows
+                  let totEstimaH = 0, totEstabH = 0, totEstimaR = 0, totEstabR = 0;
+                  for (const r of filteredRows) {
+                    const eH = r.monthHours[0] + (horaAdicionaisEstima[r.id]?.[mk]?.he || 0) + (horaAdicionaisEstima[r.id]?.[mk]?.hn || 0);
+                    const aH = (horaEstabOverrides[r.id]?.[mk] ?? r.monthHours[0]) + (horaAdicionaisEstab[r.id]?.[mk]?.he || 0) + (horaAdicionaisEstab[r.id]?.[mk]?.hn || 0);
+                    const effCsr = csrEstabOverrides[r.id] ?? r.csrRate;
+                    totEstimaH += eH;
+                    totEstabH += aH;
+                    totEstimaR += r2(eH * r.csrRate);
+                    totEstabR += r2(aH * effCsr);
+                  }
+                  totEstimaR = r2(totEstimaR);
+                  totEstabR = r2(totEstabR);
+                  const totDiffH = r1(totEstabH - totEstimaH);
+                  const totDiffR = r2(totEstabR - totEstimaR);
+                  const diffColor = Math.abs(totDiffR) < 0.01 ? "var(--gray-7)" : totDiffR > 0 ? "var(--green-11)" : "var(--red-11)";
+                  const diffHColor = Math.abs(totDiffH) < 0.1 ? "var(--gray-7)" : totDiffH > 0 ? "var(--green-11)" : "var(--red-11)";
+                  const fmtTot = (h, r) => viewMode === "horas" ? `${r1(h)}h` : fmtCurrency(r);
+                  return (
                 <thead>
                   <tr style={{ background: "rgba(99,102,241,0.08)" }}>
                     <th style={{ ...B2, textAlign: "left", width: 160 }}>MEMBRO</th>
@@ -1071,12 +1276,30 @@ export default function Financeiro() {
                     <th style={{ ...B2, textAlign: "left" }}>SQUAD</th>
                     <th style={{ ...B2, textAlign: "left" }}>CONTRATO</th>
                     <th style={{ ...B2, textAlign: "right" }}>CSR</th>
-                    <th style={{ ...B2, textAlign: "right", color: "var(--indigo-11)" }}>ESTIMATIVA</th>
-                    <th style={{ ...B2, textAlign: "right", color: "#34d399" }}>ESTABILIZAÇÃO</th>
-                    <th style={{ ...B2, textAlign: "right", color: "#818cf8" }}>DIFERENÇA</th>
+                    <th style={{ ...B2, textAlign: "right", color: "var(--indigo-11)", background: "rgba(99,102,241,0.08)", lineHeight: 1.3 }}>
+                      <div>ESTIMATIVA</div>
+                      {filteredRows.length > 0 && <div style={{ fontSize: 11, fontWeight: 600, color: "var(--indigo-11)", marginTop: 2 }}>{fmtTot(totEstimaH, totEstimaR)}</div>}
+                    </th>
+                    <th style={{ ...B2, textAlign: "right", color: "#a78bfa", background: "rgba(16,185,129,0.06)" }}>CSR ESTAB</th>
+                    <th style={{ ...B2, textAlign: "right", color: "#34d399", background: "rgba(16,185,129,0.06)", lineHeight: 1.3 }}>
+                      <div>ESTABILIZAÇÃO</div>
+                      {filteredRows.length > 0 && <div style={{ fontSize: 11, fontWeight: 600, color: "#34d399", marginTop: 2 }}>{fmtTot(totEstabH, totEstabR)}</div>}
+                    </th>
+                    <th style={{ ...B2, textAlign: "right", color: "#818cf8", lineHeight: 1.3 }}>
+                      <div>DIFERENÇA</div>
+                      {filteredRows.length > 0 && (
+                        <div style={{ fontSize: 11, fontWeight: 700, color: viewMode === "horas" ? diffHColor : diffColor, marginTop: 2 }}>
+                          {viewMode === "horas"
+                            ? (Math.abs(totDiffH) < 0.1 ? "=" : totDiffH > 0 ? `+${totDiffH}h` : `${totDiffH}h`)
+                            : (Math.abs(totDiffR) < 0.01 ? "=" : totDiffR > 0 ? `+${fmtCurrency(totDiffR)}` : fmtCurrency(totDiffR))}
+                        </div>
+                      )}
+                    </th>
                     <th style={{ ...B2, textAlign: "left", width: 280, color: "var(--gray-10)" }}>OBSERVAÇÃO</th>
                   </tr>
                 </thead>
+                  );
+                })()}
                 <tbody>
                   {filteredRows.map((r, i) => {
                     const estimativaH = r.monthHours[0] + (horaAdicionaisEstima[r.id]?.[mk]?.he || 0) + (horaAdicionaisEstima[r.id]?.[mk]?.hn || 0);
@@ -1107,9 +1330,38 @@ export default function Financeiro() {
                         <td style={{ ...D2 }}>
                           {r.csrRate > 0 ? <span style={{ fontSize: 11, fontWeight: 600, color: "var(--violet-11)", fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(r.csrRate)}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
                         </td>
-                        <td style={{ ...D2, color: "var(--indigo-11)", fontWeight: 600 }}>{estimativaH > 0 ? `${estimativaH}h` : "—"}</td>
-                        <td style={{ ...D2, color: "#34d399", fontWeight: 600 }}>{estabH > 0 ? `${estabH}h` : "—"}</td>
-                        <td style={{ ...D2, color: diffColor, fontWeight: 700 }}>{Math.abs(diff) < 0.1 ? "=" : diff > 0 ? `+${diff.toFixed(1)}h` : `${diff.toFixed(1)}h`}</td>
+                        {(() => {
+                          const csrOvr = csrEstabOverrides[r.id];
+                          const effCsr = csrOvr ?? r.csrRate;
+                          const isCsrModified = csrOvr !== undefined && csrOvr !== r.csrRate;
+                          const estimativaR = r1(estimativaH * r.csrRate);
+                          const estabR = r1(estabH * effCsr);
+                          const diffR = r1(estabR - estimativaR);
+                          const diffRColor = Math.abs(diffR) < 0.01 ? 'var(--gray-7)' : diffR > 0 ? 'var(--green-11)' : 'var(--red-11)';
+                          return (<>
+                            <td style={{ ...D2, background: "rgba(99,102,241,0.04)" }}>
+                              <span style={{ fontWeight: 600, color: "#818cf8", fontVariantNumeric: "tabular-nums" }}>
+                                {viewMode === "horas" ? (estimativaH > 0 ? `${estimativaH}h` : "—") : (estimativaR > 0 ? fmtCurrency(estimativaR) : "—")}
+                              </span>
+                            </td>
+                            <td style={{ ...D2, textAlign: "right", background: "rgba(16,185,129,0.04)" }}>
+                              <span style={{ fontSize: 11, fontWeight: isCsrModified ? 800 : 600, color: isCsrModified ? "#a78bfa" : "var(--violet-11)", fontVariantNumeric: "tabular-nums" }} title={isCsrModified ? `Original: ${fmtCurrency(r.csrRate)}` : undefined}>
+                                {effCsr > 0 ? fmtCurrency(effCsr) : "—"}
+                                {isCsrModified && <span style={{ marginLeft: 3, fontSize: 8, color: "#a78bfa" }}>✎</span>}
+                              </span>
+                            </td>
+                            <td style={{ ...D2, background: "rgba(16,185,129,0.04)" }}>
+                              <span style={{ fontWeight: 600, color: "#34d399", fontVariantNumeric: "tabular-nums" }}>
+                                {viewMode === "horas" ? (estabH > 0 ? `${estabH}h` : "—") : (estabR > 0 ? fmtCurrency(estabR) : "—")}
+                              </span>
+                            </td>
+                            <td style={{ ...D2, color: viewMode === "horas" ? diffColor : diffRColor, fontWeight: 700 }}>
+                              {viewMode === "horas"
+                                ? (Math.abs(diff) < 0.1 ? "=" : diff > 0 ? `+${diff.toFixed(1)}h` : `${diff.toFixed(1)}h`)
+                                : (Math.abs(diffR) < 0.01 ? "=" : diffR > 0 ? `+${fmtCurrency(diffR)}` : fmtCurrency(diffR))}
+                            </td>
+                          </>);
+                        })()}
                         <td style={{ ...D2, textAlign: "left", padding: "4px 6px" }}>
                           <input type="text" value={obs} placeholder="Observação…" disabled={isClosed}
                             onChange={e => { setComparativoObs(prev => ({ ...prev, [r.id]: e.target.value })); setComparativoDirty(true); }}
@@ -1127,7 +1379,7 @@ export default function Financeiro() {
       })()}
 
       {/* ── TABLE (grouped) ── */}
-      {horaMode !== "comparativo" && <>
+      {horaMode !== "comparativo" && horaMode !== "comparativo-bi" && <>
       <div style={{ overflowX: "auto", borderRadius: 10, border: "1px solid var(--gray-4)" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 860 }}>
           <thead>
@@ -1188,8 +1440,44 @@ export default function Financeiro() {
                   </td>
                   <td style={TDL}>
                     {r.user?.projectCode
-                      ? <span style={{ fontSize: 11, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-3)", border: "1px solid var(--amber-7)", borderRadius: 6, padding: "2px 7px" }}>{r.user.projectCode}</span>
-                      : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
+                      ? (horaMode === "estabilizacao"
+                          ? (() => {
+                              const curVal = projectCodeEstabOverrides[r.id] ?? r.user.projectCode ?? "";
+                              const isModified = projectCodeEstabOverrides[r.id] !== undefined && projectCodeEstabOverrides[r.id] !== r.user?.projectCode;
+                              const extraCodes = curVal && !projectCodeOptions.includes(curVal) ? [curVal] : [];
+                              return (
+                                <select
+                                  value={curVal}
+                                  onChange={e => { setProjectCodeEstabOverrides(prev => ({ ...prev, [r.id]: e.target.value })); setHoraEstabDirty(true); }}
+                                  disabled={isClosed}
+                                  title="CÓD. PROJETO (apenas nesta matriz de estabilização)"
+                                  style={{ width: 134, padding: "2px 4px", fontSize: 11, fontWeight: 700, borderRadius: 6, border: `1px solid ${isModified ? "var(--amber-9)" : "var(--amber-7)"}`, background: isModified ? "var(--amber-3)" : "var(--gray-2)", color: "var(--amber-11)", outline: "none", cursor: isClosed ? "not-allowed" : "pointer" }}
+                                >
+                                  <option value="">— sem código —</option>
+                                  {[...projectCodeOptions, ...extraCodes].map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                              );
+                            })()
+                          : <span style={{ fontSize: 11, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-3)", border: "1px solid var(--amber-7)", borderRadius: 6, padding: "2px 7px" }}>{r.user.projectCode}</span>
+                        )
+                      : (horaMode === "estabilizacao"
+                          ? (() => {
+                              const curVal2 = projectCodeEstabOverrides[r.id] ?? "";
+                              return (
+                                <select
+                                  value={curVal2}
+                                  onChange={e => { setProjectCodeEstabOverrides(prev => ({ ...prev, [r.id]: e.target.value })); setHoraEstabDirty(true); }}
+                                  disabled={isClosed}
+                                  title="CÓD. PROJETO (apenas nesta matriz de estabilização)"
+                                  style={{ width: 134, padding: "2px 4px", fontSize: 11, fontWeight: 700, borderRadius: 6, border: curVal2 ? "1px solid var(--amber-9)" : "1px solid var(--gray-6)", background: curVal2 ? "var(--amber-3)" : "var(--gray-2)", color: curVal2 ? "var(--amber-11)" : "var(--gray-9)", outline: "none", cursor: isClosed ? "not-allowed" : "pointer" }}
+                                >
+                                  <option value="">— sem código —</option>
+                                  {projectCodeOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                              );
+                            })()
+                          : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>
+                        )}
                   </td>
                   <td style={TDL}>
                     <div style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
@@ -1199,8 +1487,36 @@ export default function Financeiro() {
                   <td style={TDL}>
                     {r.user?.contract ? <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "var(--gray-3)", border: "1px solid var(--gray-6)", color: "var(--gray-11)" }}>{r.user.contract}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
                   </td>
-                  <td style={TDR}>
-                    {r.csrRate > 0 ? <span style={{ fontSize: 11, fontWeight: 600, color: "var(--violet-11)", fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(r.csrRate)}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
+                  <td style={{ ...TDR, background: horaMode === "estabilizacao" ? "rgba(167,139,250,0.06)" : undefined, position: "relative" }}>
+                    {horaMode === "estabilizacao" ? (() => {
+                      const csrOverride = csrEstabOverrides[r.id];
+                      const csrDisplay = csrOverride ?? r.csrRate;
+                      const isCsrModified = csrOverride !== undefined && csrOverride !== r.csrRate;
+                      return (
+                        <>
+                          {isCsrModified && <span title={`CSR original: R$ ${r.csrRate}/h`} style={{ position: "absolute", top: 2, right: 3, fontSize: 8, fontWeight: 900, color: "#a78bfa", lineHeight: 1 }}>✎</span>}
+                          <input
+                            type="number"
+                            min={0}
+                            step={0.01}
+                            value={csrDisplay === 0 ? "" : csrDisplay}
+                            placeholder="0"
+                            disabled={isClosed}
+                            onChange={e => {
+                              const v = parseFloat(e.target.value) || 0;
+                              setCsrEstabOverrides(prev => ({ ...prev, [r.id]: v }));
+                              setHoraEstabDirty(true);
+                            }}
+                            style={{ width: 72, padding: "2px 5px", textAlign: "right", fontSize: 11, fontWeight: 700, borderRadius: 5, border: isCsrModified ? "1px solid rgba(167,139,250,0.7)" : "1px solid rgba(167,139,250,0.4)", background: "transparent", color: isCsrModified ? "#a78bfa" : "var(--violet-11)", outline: "none", fontVariantNumeric: "tabular-nums" }}
+                          />
+                          {isCsrModified && (
+                            <div style={{ fontSize: 9, color: "var(--gray-7)", textAlign: "right", marginTop: 1, lineHeight: 1 }} title={`CSR original: R$ ${r.csrRate}/h`}>{fmtCurrency(r.csrRate)} ▸</div>
+                          )}
+                        </>
+                      );
+                    })() : (
+                      r.csrRate > 0 ? <span style={{ fontSize: 11, fontWeight: 600, color: "var(--violet-11)", fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(r.csrRate)}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>
+                    )}
                   </td>
                   {r.monthHours.map((h, mi) => {
                     const mk = months[mi].ps.slice(0, 7);
@@ -1213,7 +1529,10 @@ export default function Financeiro() {
                     const hnM = aEM[r.id]?.[mk]?.hn || 0;
                     const hasAdicionaisM = heM > 0 || hnM > 0;
                     const displayHTotal = displayH + heM + hnM;
-                    const val = r1(displayHTotal * r.csrRate);
+                    const effectiveCsr = horaMode === "estabilizacao" ? (csrEstabOverrides[r.id] ?? r.csrRate) : r.csrRate;
+                    // Use pre-computed precise value (from raw hours) as base; add HE/HN on top
+                    const baseVal = horaMode === "estabilizacao" ? r2(estabH * effectiveCsr) : r.monthValues[mi];
+                    const val = r2(baseVal + r2((heM + hnM) * effectiveCsr));
                     if (horaMode === "estabilizacao" && viewMode === "horas") {
                       return (
                         <td key={mi} style={{ ...TDR, background: isModified ? "rgba(251,146,60,0.1)" : "rgba(16,185,129,0.06)", position: "relative" }}>
@@ -1271,7 +1590,9 @@ export default function Financeiro() {
                       const addHN = months.reduce((acc, { ps }) => acc + (aE[r.id]?.[ps.slice(0,7)]?.hn || 0), 0);
                       const totalH = baseH + addHE + addHN;
                       const totalV = r1(totalH * r.csrRate);
-                      return <span style={{ fontWeight: 700, color: "var(--indigo-11)", fontVariantNumeric: "tabular-nums" }}>{viewMode === "horas" ? `${totalH}h` : fmtCurrency(totalV)}</span>;
+                      const effectiveCsrTotal = horaMode === "estabilizacao" ? (csrEstabOverrides[r.id] ?? r.csrRate) : r.csrRate;
+                      const totalV2 = r1(totalH * effectiveCsrTotal);
+                      return <span style={{ fontWeight: 700, color: "var(--indigo-11)", fontVariantNumeric: "tabular-nums" }}>{viewMode === "horas" ? `${totalH}h` : fmtCurrency(totalV2)}</span>;
                     })()}
                   </td>
                 </tr>
@@ -1297,8 +1618,19 @@ export default function Financeiro() {
         </table>
       </div>
       </>}
-      {horaMode === "comparativo" && null}
-      </>}
+      {/* ── COMPARATIVO BI VIEW — inside CUSTO block, hidden when not active ── */}
+      <div style={{ display: horaMode === "comparativo-bi" ? "block" : "none" }}>
+        <FinanceiroComparativoBI
+          rows={rows}
+          months={months}
+          horaEstabOverrides={horaEstabOverrides}
+          csrEstabOverrides={csrEstabOverrides}
+          horaAdicionaisEstima={horaAdicionaisEstima}
+          viewMode={viewMode}
+        />
+      </div>
+
+      </div>
     </div>
   );
 }

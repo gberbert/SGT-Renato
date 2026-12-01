@@ -760,6 +760,7 @@ const data = d.data();
     motivoImpedimento: data.motivoImpedimento || '',
     fila: data.fila || '',
     planejamentoHorasDemandaFast: data.planejamentoHorasDemandaFast ?? null,
+    sistemasAfetados: Array.isArray(data.sistemasAfetados) ? data.sistemasAfetados : [],
     // Plano de Teste (campos SGT)
     ptAprovados:    data.ptAprovados    ?? 0,
     ptReprovados:   data.ptReprovados   ?? 0,

@@ -51,12 +51,15 @@ function wfIndex(s) {
   return i === -1 ? WF_PROB.length : i;
 }
 
-const PAGE_W = 1500;
+const PAGE_W = 1760;
 const TIX_W  = 290;
 const GA_W   = 115;  // Grupo Atendimento
 const SQ_W   = 65;
 const PR_W   = 55;
 const ST_W   = 115;
+const RCA_W  = 83;   // Status filho RCA
+const PLAN_W = 83;   // Status filho Planejamento
+const EXEC_W = 84;   // Status filho Execução
 const DRCA_W = 78;   // Data Entrega RCA
 const DC_W   = 75;
 const IMP_W  = 18;
@@ -119,7 +122,7 @@ function hC(w, l, s) {
   );
 }
 
-function PRow({ ticket, rowBg, ticketMap }) {
+function PRow({ ticket, rowBg, ticketMap, childrenMap }) {
   const grupoRaw = ticket.grupoSuporte || ticket.grupoSolucionador || '';
   const grupo = tr(grupoRaw.replace(/^\d+\s*-\s*/,'').trim(), 20);
   const squad = tr(sqd(ticket), 10);
@@ -164,6 +167,29 @@ function PRow({ ticket, rowBg, ticketMap }) {
       <div style={{ ...cellBase, width:ST_W, padding:'0 2px' }}>
         <span style={{ fontSize:7, fontWeight:600, color:col, maxWidth:ST_W-4, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textAlign:'center' }}>{status}</span>
       </div>
+      {/* Child ticket status columns: RCA, Planejamento, Execução (Fornecedor = NTT DATA - WEB) */}
+      {(() => {
+        const children = childrenMap ? (childrenMap.get(ticket.issueKey) || childrenMap.get(ticket.id) || []) : [];
+        const rcaT  = children.find(c => String(c.issueType||'').toLowerCase().includes('rca'));
+        const planT = children.find(c => /planej/i.test(c.issueType||''));
+        const execT = children.find(c => /execu/i.test(c.issueType||''));
+        return (
+          <>
+            <div style={{ ...cellBase, width:RCA_W, padding:'0 2px', background: rcaT ? undefined : 'rgba(0,0,0,0.02)' }}>
+              {rcaT ? <span style={{ fontSize:6.5, fontWeight:600, color:sc(rcaT.status), maxWidth:RCA_W-4, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textAlign:'center' }}>{tr(rcaT.status||'',18)}</span>
+                    : <span style={{ fontSize:7, color:'#d1d5db' }}>—</span>}
+            </div>
+            <div style={{ ...cellBase, width:PLAN_W, padding:'0 2px', background: planT ? undefined : 'rgba(0,0,0,0.02)' }}>
+              {planT ? <span style={{ fontSize:6.5, fontWeight:600, color:sc(planT.status), maxWidth:PLAN_W-4, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textAlign:'center' }}>{tr(planT.status||'',18)}</span>
+                     : <span style={{ fontSize:7, color:'#d1d5db' }}>—</span>}
+            </div>
+            <div style={{ ...cellBase, width:EXEC_W, padding:'0 2px', background: execT ? undefined : 'rgba(0,0,0,0.02)' }}>
+              {execT ? <span style={{ fontSize:6.5, fontWeight:600, color:sc(execT.status), maxWidth:EXEC_W-4, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textAlign:'center' }}>{tr(execT.status||'',18)}</span>
+                     : <span style={{ fontSize:7, color:'#d1d5db' }}>—</span>}
+            </div>
+          </>
+        );
+      })()}
       <div style={{ ...cellBase, width:DRCA_W, padding:'0 2px' }}>
         <span style={{ fontSize:7.5, color:drca?'#dc2626':'#374151', textAlign:'center', fontWeight:drca?700:400 }}>{drca||'—'}</span>
       </div>
@@ -194,15 +220,21 @@ function PRow({ ticket, rowBg, ticketMap }) {
 
 function ColHdr() {
   const tvTotal = TV_W + TVI_W + TVS_W + TVP_W;
-  const fixedW = TIX_W + GA_W + SQ_W + PR_W + ST_W + DRCA_W + DC_W + IMP_W;
+  const childColsTotal = RCA_W + PLAN_W + EXEC_W;
+  const fixedBeforeChildren = TIX_W + GA_W + SQ_W + PR_W + ST_W;
+  const fixedAfterChildren = DRCA_W + DC_W + IMP_W;
   return (
     <div>
-      {/* Group header row for TV */}
+      {/* Group header row: label children block and TV block */}
       <div style={{ display:'flex', background:'#f1f5f9', borderBottom:'1px solid #cbd5e1', minHeight:16 }}>
-        <div style={{ width:fixedW, flexShrink:0 }} />
+        <div style={{ width: fixedBeforeChildren, flexShrink:0 }} />
+        <div style={{ width: childColsTotal, flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(124,58,237,0.10)', borderLeft:'2px solid rgba(124,58,237,0.5)', borderRight:'2px solid rgba(124,58,237,0.5)' }}>
+          <span style={{ fontSize:6.5, fontWeight:800, color:'#5b21b6', letterSpacing:'0.08em', textTransform:'uppercase' }}>▶ FILHOS · NTT DATA - WEB</span>
+        </div>
+        <div style={{ width: fixedAfterChildren, flexShrink:0 }} />
         <div style={{ flex:1 }} />
         <div style={{ width:tvTotal, flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(220,38,38,0.12)', borderLeft:'2px solid rgba(220,38,38,0.5)', borderRight:'2px solid rgba(220,38,38,0.5)' }}>
-          <span style={{ fontSize:7, fontWeight:800, color:'#991b1b', letterSpacing:'0.1em', textTransform:'uppercase' }}>▶ TICKET VINCULADO</span>
+          <span style={{ fontSize:6.5, fontWeight:800, color:'#991b1b', letterSpacing:'0.08em', textTransform:'uppercase' }}>▶ TICKET VINCULADO</span>
         </div>
       </div>
       {/* Main column headers */}
@@ -212,6 +244,9 @@ function ColHdr() {
         {hC(SQ_W,'Squad',null)}
         {hC(PR_W,'Prio',null)}
         {hC(ST_W,'Status',null)}
+        {hC(RCA_W,'Status','RCA')}
+        {hC(PLAN_W,'Status','Planej.')}
+        {hC(EXEC_W,'Status','Execução')}
         {hC(DRCA_W,'Data','Entrega RCA')}
         {hC(DC_W,'Data','Conclusão')}
         {hC(IMP_W,'⚠','Imp')}
@@ -227,37 +262,67 @@ function ColHdr() {
   );
 }
 
-function Stats({ tickets }) {
+function Stats({ tickets, childrenMap }) {
   const total = tickets.length;
   const imped = tickets.filter(t => t.impedimento === true).length;
   const stMap = {}; tickets.forEach(t => { if (t.status) stMap[t.status]=(stMap[t.status]||0)+1; });
   const topSt = Object.entries(stMap).sort((a,b) => { const ia=wfIndex(a[0]); const ib=wfIndex(b[0]); return ia!==ib?ia-ib:b[1]-a[1]; }).slice(0,10);
   const sqMap = {}; tickets.forEach(t => { const s=tr(sqd(t)||'Sem squad',10); sqMap[s]=(sqMap[s]||0)+1; });
   const topSq = Object.entries(sqMap).sort((a,b) => b[1]-a[1]).slice(0,8);
-  const H=54;
+  const H=68;
   const bx=(bg,fw)=>({ background:bg,borderRadius:5,padding:'4px 7px',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',minWidth:fw,height:H });
   const nm=(c,fs)=>({ fontSize:fs,fontWeight:900,color:c,lineHeight:1 });
   const lb=(c)=>({ fontSize:6.5,fontWeight:700,color:c,marginTop:2,textTransform:'uppercase',letterSpacing:'0.04em',textAlign:'center',maxWidth:70,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' });
   const dv={ width:1,background:'#cbd5e1',alignSelf:'stretch',margin:'0 8px' };
+
+  // Compute child type counts per parent status
+  const childCountsByStatus = {};
+  if (childrenMap) {
+    tickets.forEach(t => {
+      const st = t.status;
+      if (!st) return;
+      const kids = childrenMap.get(t.issueKey) || childrenMap.get(t.id) || [];
+      if (!childCountsByStatus[st]) childCountsByStatus[st] = { rca:0, plan:0, exec:0 };
+      kids.forEach(c => {
+        const it = String(c.issueType||'').toLowerCase();
+        if (it.includes('rca')) childCountsByStatus[st].rca++;
+        else if (/planej/i.test(it)) childCountsByStatus[st].plan++;
+        else if (/execu/i.test(it)) childCountsByStatus[st].exec++;
+      });
+    });
+  }
+
   return (
     <div style={{ background:'#f8fafc',borderBottom:'2px solid #cbd5e1',padding:'8px 12px',display:'flex',alignItems:'stretch' }}>
       <div style={{ display:'flex',flexDirection:'column' }}>
         <div style={{ fontSize:7,fontWeight:800,color:'#64748b',textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:3 }}>Totais</div>
         <div style={{ display:'flex',gap:5 }}>
-          <div style={bx('#dc2626',60)}><span style={nm('#fff',26)}>{total}</span><span style={lb('#fca5a5')}>Problemas</span></div>
-          <div style={bx(imped>0?'#991b1b':'#374151',60)}><span style={nm('#fff',26)}>{imped}</span><span style={lb(imped>0?'#fca5a5':'#9ca3af')}>Impedidos</span></div>
+          <div style={{ ...bx('#dc2626',60), height:'auto', minHeight:H }}><span style={nm('#fff',26)}>{total}</span><span style={lb('#fca5a5')}>Problemas</span></div>
+          <div style={{ ...bx(imped>0?'#991b1b':'#374151',60), height:'auto', minHeight:H }}><span style={nm('#fff',26)}>{imped}</span><span style={lb(imped>0?'#fca5a5':'#9ca3af')}>Impedidos</span></div>
         </div>
       </div>
       <div style={dv}/>
       <div style={{ display:'flex',flexDirection:'column' }}>
         <div style={{ fontSize:7,fontWeight:800,color:'#64748b',textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:3 }}>Por Status</div>
         <div style={{ display:'flex',gap:5,flexWrap:'wrap',alignItems:'flex-start' }}>
-          {topSt.map(([s,c]) => { const col=sc(s); return (
-            <div key={s} style={{ ...bx(col+'1a',60), border:'1px solid '+col+'55' }}>
-              <span style={nm(col,22)}>{c}</span>
-              <span style={{ fontSize:6.5,fontWeight:700,color:col,marginTop:2,textAlign:'center',lineHeight:1.2,maxWidth:70,whiteSpace:'normal',wordBreak:'break-word' }}>{tr(s,16)}</span>
-            </div>
-          );})}
+          {topSt.map(([s,c]) => {
+            const col=sc(s);
+            const ck = childCountsByStatus[s] || { rca:0, plan:0, exec:0 };
+            const hasKids = ck.rca > 0 || ck.plan > 0 || ck.exec > 0;
+            return (
+              <div key={s} style={{ ...bx(col+'1a',60), border:'1px solid '+col+'55', height:'auto', minHeight:H }}>
+                <span style={nm(col,22)}>{c}</span>
+                <span style={{ fontSize:6.5,fontWeight:700,color:col,marginTop:2,textAlign:'center',lineHeight:1.2,maxWidth:70,whiteSpace:'normal',wordBreak:'break-word' }}>{tr(s,16)}</span>
+                {hasKids && (
+                  <div style={{ display:'flex',gap:3,marginTop:3,justifyContent:'center',flexWrap:'wrap' }}>
+                    {ck.rca>0 && <span style={{ fontSize:5.5,fontWeight:800,color:'#7c3aed',background:'rgba(124,58,237,0.12)',borderRadius:3,padding:'1px 3px',whiteSpace:'nowrap' }}>R:{ck.rca}</span>}
+                    {ck.plan>0 && <span style={{ fontSize:5.5,fontWeight:800,color:'#d97706',background:'rgba(217,119,6,0.12)',borderRadius:3,padding:'1px 3px',whiteSpace:'nowrap' }}>P:{ck.plan}</span>}
+                    {ck.exec>0 && <span style={{ fontSize:5.5,fontWeight:800,color:'#2563eb',background:'rgba(37,99,235,0.12)',borderRadius:3,padding:'1px 3px',whiteSpace:'nowrap' }}>E:{ck.exec}</span>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
       <div style={dv}/>
@@ -276,7 +341,7 @@ function Stats({ tickets }) {
   );
 }
 
-function GroupedContent({ groups, tickets, exportedAt, ticketMap }) {
+function GroupedContent({ groups, tickets, exportedAt, ticketMap, childrenMap }) {
   return (
     <div style={{ width:PAGE_W, background:'#fff', color:'#111827', fontFamily:'Inter,Segoe UI,Arial,sans-serif', fontSize:10 }}>
       <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',padding:'8px 12px 6px',borderBottom:'2px solid #dc2626',background:'#f8fafc' }}>
@@ -285,7 +350,7 @@ function GroupedContent({ groups, tickets, exportedAt, ticketMap }) {
           <div style={{ fontSize:8,color:'#6b7280',marginTop:1 }}>Exportado em {exportedAt} · {tickets.length} problema{tickets.length!==1?'s':''}</div>
         </div>
       </div>
-      <Stats tickets={tickets} />
+      <Stats tickets={tickets} childrenMap={childrenMap} />
       <ColHdr />
       {groups.map((g, gi) => (
         <div key={g.key}>
@@ -294,7 +359,7 @@ function GroupedContent({ groups, tickets, exportedAt, ticketMap }) {
             <span style={{ fontSize:8.5,color:'#dc2626',marginLeft:8 }}>({g.tickets.length})</span>
           </div>
           {g.tickets.map((t,ti) => (
-            <PRow key={t.issueKey||t.id||ti} ticket={t} rowBg={ti%2===0?'#ffffff':'#f8fafc'} ticketMap={ticketMap} />
+            <PRow key={t.issueKey||t.id||ti} ticket={t} rowBg={ti%2===0?'#ffffff':'#f8fafc'} ticketMap={ticketMap} childrenMap={childrenMap} />
           ))}
         </div>
       ))}
@@ -376,7 +441,25 @@ export async function exportProblemsPdf({ filteredTickets = [], allTickets = [],
     // Use allTickets for lookup so linked tickets of other escopos (SUST, DEM) are found
     const sourceForMap = allTickets.length > 0 ? allTickets : filteredTickets;
     const ticketMap = new Map(sourceForMap.map(t => [t.issueKey||t.id, t]));
-    contentRoot.render(<GroupedContent groups={groups} tickets={tickets} exportedAt={exportedAt} ticketMap={ticketMap} />);
+
+    // Build childrenMap: parentKey → children
+    // Find children of the PROB tickets being exported (using parentKey field)
+    // Note: fornecedor filter is applied loosely — if the field is absent, include all children
+    const probKeys = new Set(tickets.map(t => t.issueKey || t.id).filter(Boolean));
+    const childrenMap = new Map();
+    for (const t of sourceForMap) {
+      const pk = String(t.parentKey || t.parent || t.parentIssueKey || '').trim();
+      if (!pk) continue;
+      // Only include children whose parent is one of the exported PROBs
+      if (!probKeys.has(pk)) continue;
+      // Optional fornecedor check — skip only if fornecedor is explicitly set to something other than NTT DATA - WEB
+      const forn = String(t.fornecedor || '').trim().toUpperCase();
+      if (forn && !forn.includes('NTT') && !forn.includes('WEB')) continue;
+      if (!childrenMap.has(pk)) childrenMap.set(pk, []);
+      childrenMap.get(pk).push(t);
+    }
+
+    contentRoot.render(<GroupedContent groups={groups} tickets={tickets} exportedAt={exportedAt} ticketMap={ticketMap} childrenMap={childrenMap} />);
     await new Promise(r => setTimeout(r, 700));
     try {
       const canvas = await html2canvas(contentEl, { scale: SCALE, useCORS: true, backgroundColor: '#fff', logging: false, width: PAGE_W });
