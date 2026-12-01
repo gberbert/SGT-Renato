@@ -214,7 +214,7 @@ function ReleaseStatusDropdown({ releaseId, currentStatus, anchorEl, onClose }) 
   );
 }
 
-export default function GestaoReleaseTab({ tickets = [] }) {
+export default function GestaoReleaseTab({ tickets = [], onTicketClick }) {
   const [releases, setReleases] = useState([]);
   const [showNewRelease, setShowNewRelease] = useState(false);
   const [editReleaseFor, setEditReleaseFor] = useState(null); // release object
@@ -251,9 +251,14 @@ export default function GestaoReleaseTab({ tickets = [] }) {
   };
 
   // Apply statusRelease filter to the list; "all" (empty set) shows all
-  const filteredReleases = statusReleaseFilter.size > 0
+  const filteredReleases = (statusReleaseFilter.size > 0
     ? releases.filter(r => statusReleaseFilter.has(r.statusRelease || 'Unreleased'))
-    : releases;
+    : releases
+  ).slice().sort((a, b) => {
+    const da = a.dataAlvo || '9999-99-99';
+    const db = b.dataAlvo || '9999-99-99';
+    return da < db ? -1 : da > db ? 1 : 0;
+  });
 
   const selected = releases.find(r => r.id === selectedRelease) || null;
   const calendarReleases = selected ? [selected] : releases;
@@ -401,7 +406,9 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                               return da > db2 ? 1 : -1;
                             })
                             .map((t, ti) => (
-                              <tr key={t.id || t.issueKey} style={{ background: ti % 2 === 0 ? undefined : 'var(--gray-1)' }}>
+                              <tr key={t.id || t.issueKey} style={{ background: ti % 2 === 0 ? undefined : 'var(--gray-1)', cursor: onTicketClick ? 'pointer' : 'default' }}
+                                onClick={() => onTicketClick && onTicketClick(t)}
+                              >
                                 <td style={TD}>
                                   <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 5,
                                     background: t.escopo === 'DEMANDA' ? 'rgba(59,130,246,0.15)' : t.escopo?.includes('FAST') ? 'rgba(245,158,11,0.15)' : 'rgba(168,85,247,0.15)',
@@ -415,7 +422,7 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                                         {t._resolvedSquad || t.squadPrincipal}
                                       </span>
                                     )}
-                                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--indigo-11)', fontFamily: 'monospace', whiteSpace: 'nowrap', flexShrink: 0 }}>{t.issueKey}</span>
+                                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--indigo-11)', fontFamily: 'monospace', whiteSpace: 'nowrap', flexShrink: 0, textDecoration: onTicketClick ? 'underline' : 'none' }}>{t.issueKey}</span>
                                     <span style={{ fontSize: 11, color: 'var(--gray-10)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.summary}>{t.summary}</span>
                                   </div>
                                 </td>
@@ -629,9 +636,12 @@ export default function GestaoReleaseTab({ tickets = [] }) {
                           padding: '8px 12px', borderRadius: 8,
                           background: 'var(--gray-2)', border: '1px solid var(--gray-5)',
                           display: 'flex', flexDirection: 'column', gap: 4,
-                        }}>
+                          cursor: onTicketClick ? 'pointer' : 'default',
+                        }}
+                          onClick={() => onTicketClick && onTicketClick(t)}
+                        >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--indigo-11)', fontFamily: 'monospace', flexShrink: 0 }}>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--indigo-11)', fontFamily: 'monospace', flexShrink: 0, textDecoration: onTicketClick ? 'underline' : 'none', cursor: onTicketClick ? 'pointer' : 'default' }}>
                               {t.issueKey}
                             </span>
                             {t.status && (

@@ -59,12 +59,12 @@ const SERVICO_OPTIONS = [
   'Evolutiva (Application Develop)',
 ];
 
-const emptyContrato = () => ({ codigoContrato: '', nome: '', status: 'Aberto', escopoGeral: '', dataInicio: '', dataFim: '' });
+const emptyContrato = () => ({ codigoContrato: '', nome: '', status: 'Aberto', escopoGeral: '', dataInicio: '', dataFim: '', valorTotal: '', gestorTI: '', gestorContrato: '', linhaOrcamento: '' });
 const emptyCodigo = () => ({ projeto: '', status: '', tipologia: '', resumo: '', contratoId: '', servico: '' });
 
 // ── ContratoForm ──────────────────────────────────────────────────────────────
 function ContratoForm({ initial, onSave, onCancel }) {
-  const [form, setForm] = useState(initial ? { ...initial } : emptyContrato());
+  const [form, setForm] = useState(initial ? { ...emptyContrato(), ...initial } : emptyContrato());
   const [saving, setSaving] = useState(false);
   const h = (field) => (e) => setForm(p => ({ ...p, [field]: e.target.value }));
 
@@ -78,6 +78,7 @@ function ContratoForm({ initial, onSave, onCancel }) {
   return (
     <form onSubmit={handleSubmit}>
       <Flex direction="column" gap="3" p="3" style={{ background: 'var(--gray-2)', borderRadius: 8, border: '1px solid var(--gray-5)' }}>
+        {/* Linha 1: Código + Status + Linha Orçamento */}
         <Flex gap="3">
           <Box style={{ flex: 1 }}>
             <Text as="div" size="2" mb="1" weight="bold">Código Contrato *</Text>
@@ -93,15 +94,46 @@ function ContratoForm({ initial, onSave, onCancel }) {
               </Select.Content>
             </Select.Root>
           </Box>
+          <Box style={{ flex: 1 }}>
+            <Text as="div" size="2" mb="1" weight="bold">Linha do Orçamento</Text>
+            <Select.Root value={form.linhaOrcamento || ''} onValueChange={v => setForm(p => ({ ...p, linhaOrcamento: v }))}>
+              <Select.Trigger placeholder="Selecione..." style={{ width: '100%' }} />
+              <Select.Content>
+                <Select.Item value="">— Nenhuma —</Select.Item>
+                <Select.Item value="CAPEX">CAPEX</Select.Item>
+                <Select.Item value="OPEX">OPEX</Select.Item>
+              </Select.Content>
+            </Select.Root>
+          </Box>
         </Flex>
-        <Box>
-          <Text as="div" size="2" mb="1" weight="bold">Nome</Text>
-          <TextField.Root placeholder="Nome do contrato" value={form.nome} onChange={h('nome')} />
-        </Box>
+        {/* Linha 2: Nome + Valor Total */}
+        <Flex gap="3">
+          <Box style={{ flex: 2 }}>
+            <Text as="div" size="2" mb="1" weight="bold">Nome</Text>
+            <TextField.Root placeholder="Nome do contrato" value={form.nome} onChange={h('nome')} />
+          </Box>
+          <Box style={{ flex: 1 }}>
+            <Text as="div" size="2" mb="1" weight="bold">Valor Total do Contrato</Text>
+            <TextField.Root placeholder="Ex: R$ 1.500.000,00" value={form.valorTotal} onChange={h('valorTotal')} />
+          </Box>
+        </Flex>
+        {/* Linha 3: Gestor TI + Gestor Contrato */}
+        <Flex gap="3">
+          <Box style={{ flex: 1 }}>
+            <Text as="div" size="2" mb="1" weight="bold">Gestor da TI</Text>
+            <TextField.Root placeholder="Nome do Gestor da TI" value={form.gestorTI} onChange={h('gestorTI')} />
+          </Box>
+          <Box style={{ flex: 1 }}>
+            <Text as="div" size="2" mb="1" weight="bold">Gestor do Contrato</Text>
+            <TextField.Root placeholder="Nome do Gestor do Contrato" value={form.gestorContrato} onChange={h('gestorContrato')} />
+          </Box>
+        </Flex>
+        {/* Linha 4: Escopo Geral */}
         <Box>
           <Text as="div" size="2" mb="1" weight="bold">Escopo Geral</Text>
           <TextArea placeholder="Descrição do escopo..." rows={2} value={form.escopoGeral} onChange={h('escopoGeral')} />
         </Box>
+        {/* Linha 5: Datas */}
         <Flex gap="3">
           <Box style={{ flex: 1 }}>
             <Text as="div" size="2" mb="1" weight="bold">Data Início</Text>
@@ -297,7 +329,7 @@ const NewProjectModal = ({ isOpen, onClose, editingProject }) => {
   return (
     <Dialog.Root open={isOpen} onOpenChange={open => !open && onClose()}>
       <Dialog.Content
-        maxWidth={isEditMode ? '620px' : '450px'}
+        maxWidth={isEditMode ? '860px' : '450px'}
         onInteractOutside={e => e.preventDefault()}
         onEscapeKeyDown={e => e.preventDefault()}
       >
@@ -454,7 +486,9 @@ const NewProjectModal = ({ isOpen, onClose, editingProject }) => {
                           {c.dataInicio && `Início: ${c.dataInicio}`}{c.dataInicio && c.dataFim ? ' · ' : ''}{c.dataFim && `Fim: ${c.dataFim}`}
                         </Text>
                       )}
-                      {c.escopoGeral && <Text size="1" color="gray" style={{ display: 'block', marginTop: 2 }}>{c.escopoGeral}</Text>}
+                      {c.valorTotal && <Text size="1" color="gray" style={{ display: 'block', marginTop: 2 }}>💰 {c.valorTotal}{c.linhaOrcamento ? ` · ${c.linhaOrcamento}` : ''}</Text>}
+              {(c.gestorTI || c.gestorContrato) && <Text size="1" color="gray" style={{ display: 'block', marginTop: 2 }}>{c.gestorTI && `TI: ${c.gestorTI}`}{c.gestorTI && c.gestorContrato ? ' · ' : ''}{c.gestorContrato && `Contrato: ${c.gestorContrato}`}</Text>}
+              {c.escopoGeral && <Text size="1" color="gray" style={{ display: 'block', marginTop: 2 }}>{c.escopoGeral}</Text>}
                     </Box>
                     <Button size="1" variant="ghost" onClick={() => { setEditingContrato(c); setShowContratoForm(true); }}><Pencil size={13} /></Button>
                     <Button size="1" variant="ghost" color="red" onClick={() => window.confirm('Excluir este contrato?') && deleteContrato(editingProject.id, c.id)}><Trash2 size={13} /></Button>
