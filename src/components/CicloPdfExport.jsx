@@ -191,8 +191,8 @@ function TicketRow({ ticket, rowBg, includeObservacao, includePlanoTeste, includ
       <div style={{ ...cellBase, width:ST_W, padding:'0 2px' }}>
         <span style={{ fontSize:7, fontWeight:600, color:sc, maxWidth:ST_W-4, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textAlign:'center' }}>{status}</span>
       </div>
-      {/* Situação Atual */}
-      {(() => {
+      {/* Situação Atual — omitido no modo CAB */}
+      {!includeCAB && (() => {
         const sa = situacaoAtual(ticket);
         const saColor = sa==='Teste Interno'?'#0891b2':sa==='Desenvolvimento'?'#d97706':sa==='A Desenvolver'?'#6b7280':'#374151';
         return (
@@ -201,11 +201,14 @@ function TicketRow({ ticket, rowBg, includeObservacao, includePlanoTeste, includ
           </div>
         );
       })()}
-      {/* % Conc */}
+      {/* % Conc — omitido no modo CAB */}
+      {!includeCAB && (
       <div style={{ ...cellBase, width:PC_W }}>
         <span style={{ fontSize:7.5, fontWeight:700, color:pct==='100%'?'#16a34a':pct===''?'#94a3b8':'#374151' }}>{pct||'0%'}</span>
       </div>
-      {/* % Conclusão Teste Interno */}
+      )}
+      {/* % Conclusão Teste Interno — omitido no modo CAB */}
+      {!includeCAB && (
       <div style={{ ...cellBase, width:PT_W }}>
         {(() => {
           const v = ticket.percentualConclusaoTesteInterno;
@@ -213,7 +216,9 @@ function TicketRow({ ticket, rowBg, includeObservacao, includePlanoTeste, includ
           return <span style={{ fontSize:7.5, fontWeight:700, color:s==='100%'?'#16a34a':v==null?'#94a3b8':'#374151' }}>{s}</span>;
         })()}
       </div>
-      {/* % Conclusão Homologação */}
+      )}
+      {/* % Conclusão Homologação — omitido no modo CAB */}
+      {!includeCAB && (
       <div style={{ ...cellBase, width:PCH_W }}>
         {(() => {
           const v = ticket.percentualConclusaoHomologacao;
@@ -221,21 +226,28 @@ function TicketRow({ ticket, rowBg, includeObservacao, includePlanoTeste, includ
           return <span style={{ fontSize:7.5, fontWeight:700, color:s==='100%'?'#7c3aed':v==null||v===''?'#94a3b8':'#7c3aed' }}>{s}</span>;
         })()}
       </div>
-      {/* Fim Teste */}
+      )}
+      {/* Fim Teste — omitido no modo CAB */}
+      {!includeCAB && (
       <div style={{ ...cellBase, width:FT_W, padding:'0 2px' }}>
         <span style={{ fontSize:7.5, color:'#374151', textAlign:'center' }}>{fmtDate(ticket.dataFimTesteInterno)||'—'}</span>
       </div>
-      {/* Data Início Homologação */}
+      )}
+      {/* Data Início Homologação — omitido no modo CAB */}
+      {!includeCAB && (
       <div style={{ ...cellBase, width:DIH_W, padding:'0 2px' }}>
         {(() => {
           const dih = ticket.dataInicioHomologacao || ticket.dataInicioHomologacaoEfetiva || ticket.dataInicioHomologacaoPlanejada;
           return <span style={{ fontSize:7.5, color:'#374151', textAlign:'center' }}>{fmtDate(dih)||'—'}</span>;
         })()}
       </div>
-      {/* Data Fim Homologação */}
+      )}
+      {/* Data Fim Homologação — omitido no modo CAB */}
+      {!includeCAB && (
       <div style={{ ...cellBase, width:DH_W, padding:'0 2px' }}>
         <span style={{ fontSize:7.5, color:'#374151', textAlign:'center' }}>{fmtDate(ticket.dataFimHomologacao)||'—'}</span>
       </div>
+      )}
       {/* Data Conclusão — omitido no modo CAB */}
       {!includeCAB && (
       <div style={{ ...cellBase, width:DC_W, padding:'0 2px' }}>
@@ -625,13 +637,13 @@ function ColHeaders({ includeObservacao, includePlanoTeste, includeRelease, incl
         {hCell(PR_W,'Prio',null)}
         {hCell(NI_W,'Nat.','Iniciativa')}
         {hCell(ST_W,'Status',null)}
-        {hCell(SA_W,'Situação','Atual')}
-        {hCell(PC_W,'%C','Concl')}
-        {hCell(PT_W,'%T','Teste')}
-        {hCell(PCH_W,'%CH','Homol')}
-        {hCell(FT_W,'Fim Teste','Interno')}
-        {hCell(DIH_W,'Ini','Homolog')}
-        {hCell(DH_W,'Fim','Homolog')}
+        {!includeCAB && hCell(SA_W,'Situação','Atual')}
+        {!includeCAB && hCell(PC_W,'%C','Concl')}
+        {!includeCAB && hCell(PT_W,'%T','Teste')}
+        {!includeCAB && hCell(PCH_W,'%CH','Homol')}
+        {!includeCAB && hCell(FT_W,'Fim Teste','Interno')}
+        {!includeCAB && hCell(DIH_W,'Ini','Homolog')}
+        {!includeCAB && hCell(DH_W,'Fim','Homolog')}
         {!includeCAB && hCell(DC_W,'Data','Conclusão')}
         {includeCAB && sistemasList && sistemasList.map(sis => {
           const isMod = sis.categoria === 'Modernizado';
