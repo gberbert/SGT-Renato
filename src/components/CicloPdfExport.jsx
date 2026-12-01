@@ -650,7 +650,7 @@ function ColHeaders({ includeObservacao, includePlanoTeste, includeRelease, incl
           const col = isMod ? '#22d3ee' : '#fb923c';
           return (
             <div key={sis.id} style={{ ...cellBase, width:52, flexDirection:'column', justifyContent:'flex-end', padding:'3px 2px', background: isMod ? 'rgba(34,211,238,0.08)' : 'rgba(251,146,60,0.08)' }}>
-              <div style={{ writingMode:'vertical-rl', transform:'rotate(180deg)', fontSize:6.5, fontWeight:800, color: col, letterSpacing:'0.04em', maxHeight:70, overflow:'hidden', textAlign:'center' }}>
+              <div style={{ writingMode:'vertical-lr', fontSize:6.5, fontWeight:800, color: col, letterSpacing:'0.04em', maxHeight:70, overflow:'hidden', textAlign:'center' }}>
                 {trunc(sis.nome, 12)}
               </div>
             </div>
