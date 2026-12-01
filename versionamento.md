@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.555
+- Controle CAB: corrigido - apos salvar AMBIENTES AFETADOS, chama onSave para atualizar estado do parent (tickets) em tempo real, refletindo no Controle CAB sem reload
+
 ## v0.1.554
 - Demanda Details Modal: AMBIENTES AFETADOS - sincroniza com freshData do Firestore para refletir valor salvo sem fechar o modal
 - Gestao Release: secao "Sistemas Alterados" renomeada para "Ambientes Afetados"

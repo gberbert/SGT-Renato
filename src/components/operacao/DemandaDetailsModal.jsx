@@ -1545,10 +1545,12 @@ const handleSave = useCallback(async () => {
                   <SistemasAfetadosPicker value={sistemasAfetados} list={sistemasAlterados} readOnly={!isEdit} onChange={async next => {
                     setSistemasAfetados(next);
                     save('sistemasAfetados', next);
-                    // Save immediately to Firestore to ensure persistence
+                    // Save immediately to Firestore and update parent state
                     if (ticket?.issueKey) {
                       try {
                         await setDoc(doc(db, 'tickets_global', ticket.issueKey), { sistemasAfetados: next, radarFieldsUpdatedAt: serverTimestamp() }, { merge: true });
+                        // Update parent tickets state so CAB view reflects new data
+                        onSave(ticket.issueKey, 'sistemasAfetados', next);
                       } catch(e) { console.error('sistemasAfetados save:', e); }
                     }
                   }} />
