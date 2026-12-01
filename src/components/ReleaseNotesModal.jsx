@@ -129,21 +129,40 @@ function VersionCard({ version, items, isLatest, defaultOpen }) {
   );
 }
 
+const DEFAULT_SHOW = 10; // show only the N most recent versions by default
+
 // ── Main modal ────────────────────────────────────────────────────
 export default function ReleaseNotesModal({ onClose }) {
   const versions = useMemo(() => parseChangelog(rawChangelog), []);
   const [search, setSearch] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const [typeFilter, setTypeFilter] = useState(null); // null | 'new' | 'improvement' | 'fix'
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return versions;
-    const q = search.trim().toLowerCase();
-    return versions
-      .map(v => ({
-        ...v,
-        items: v.items.filter(item => item.toLowerCase().includes(q) || v.version.toLowerCase().includes(q)),
-      }))
-      .filter(v => v.items.length > 0 || v.version.toLowerCase().includes(q));
-  }, [versions, search]);
+    let list = versions;
+    // Apply search
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      list = list
+        .map(v => ({
+          ...v,
+          items: v.items.filter(item => item.toLowerCase().includes(q) || v.version.toLowerCase().includes(q)),
+        }))
+        .filter(v => v.items.length > 0 || v.version.toLowerCase().includes(q));
+    }
+    // Apply type filter
+    if (typeFilter) {
+      list = list
+        .map(v => ({ ...v, items: v.items.filter(item => classifyItem(item) === typeFilter) }))
+        .filter(v => v.items.length > 0);
+    }
+    return list;
+  }, [versions, search, typeFilter]);
+
+  // Limit displayed versions when no search/filter active
+  const isSearchActive = !!search.trim() || !!typeFilter;
+  const displayed = (isSearchActive || showAll) ? filtered : filtered.slice(0, DEFAULT_SHOW);
+  const hasMore = !isSearchActive && !showAll && filtered.length > DEFAULT_SHOW;
 
   return (
     <div
@@ -181,39 +200,72 @@ export default function ReleaseNotesModal({ onClose }) {
           </button>
         </div>
 
-        {/* Search */}
-        <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--gray-4)' }}>
+        {/* Search + type filter */}
+        <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--gray-4)', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <input
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => { setSearch(e.target.value); setShowAll(false); }}
             placeholder="🔍 Buscar por versão ou funcionalidade..."
             style={{ width: '100%', boxSizing: 'border-box', padding: '7px 12px', borderRadius: 8, border: '1px solid var(--gray-5)', background: 'var(--gray-2)', color: 'var(--gray-12)', fontSize: 13, outline: 'none' }}
           />
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-9)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Filtrar:</span>
+            {[null, 'new', 'improvement', 'fix'].map(type => {
+              const active = typeFilter === type;
+              const m = type ? CLASS_META[type] : null;
+              const Icon = m?.icon;
+              return (
+                <button key={type ?? 'all'} type="button" onClick={() => { setTypeFilter(type); setShowAll(false); }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 8, cursor: 'pointer', border: active ? (m ? `1px solid ${m.border}` : '1px solid var(--indigo-7)') : '1px solid var(--gray-5)', background: active ? (m ? m.bg : 'rgba(99,102,241,0.08)') : 'transparent', color: active ? (m ? m.color : 'var(--indigo-11)') : 'var(--gray-10)', transition: 'all 0.12s' }}>
+                  {Icon && <Icon size={9} />}
+                  {type ? CLASS_META[type].label : 'Todos'}
+                </button>
+              );
+            })}
+            {(search.trim() || typeFilter) && (
+              <button type="button" onClick={() => { setSearch(''); setTypeFilter(null); setShowAll(false); }}
+                style={{ fontSize: 10, fontWeight: 700, padding: '3px 8px', borderRadius: 6, border: '1px solid var(--red-6)', background: 'transparent', color: 'var(--red-10)', cursor: 'pointer' }}>
+                ✕ Limpar
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Versions list */}
         <div style={{ overflowY: 'auto', flex: 1, padding: '14px 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {filtered.length === 0 ? (
+          {displayed.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--gray-9)', fontSize: 13 }}>
               Nenhuma versão encontrada.
             </div>
           ) : (
-            filtered.map((v, i) => (
-              <VersionCard
-                key={v.version}
-                version={v.version}
-                items={v.items}
-                isLatest={i === 0 && !search.trim()}
-                defaultOpen={i === 0}
-              />
-            ))
+            <>
+              {displayed.map((v, i) => (
+                <VersionCard
+                  key={v.version}
+                  version={v.version}
+                  items={v.items}
+                  isLatest={i === 0 && !isSearchActive}
+                  defaultOpen={i === 0}
+                />
+              ))}
+              {hasMore && (
+                <button type="button" onClick={() => setShowAll(true)}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px dashed var(--gray-5)', background: 'transparent', color: 'var(--gray-9)', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, transition: 'all 0.15s' }}
+                  onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--indigo-7)'}
+                  onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--gray-5)'}
+                >
+                  <ChevronDown size={14} />
+                  Ver {filtered.length - DEFAULT_SHOW} versões anteriores (v{filtered[DEFAULT_SHOW]?.version} e mais antigas)
+                </button>
+              )}
+            </>
           )}
         </div>
 
         {/* Footer */}
         <div style={{ padding: '10px 20px', borderTop: '1px solid var(--gray-4)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 11, color: 'var(--gray-8)' }}>
-            {versions.length} versões · {versions.reduce((s, v) => s + v.items.length, 0)} mudanças
+            {isSearchActive ? `${filtered.length} de ${versions.length} versões` : `${displayed.length} de ${versions.length} versões`} · {versions.reduce((s, v) => s + v.items.length, 0)} mudanças
           </span>
           <button onClick={onClose} style={{ padding: '6px 18px', borderRadius: 8, border: '1px solid var(--gray-5)', background: 'var(--gray-3)', color: 'var(--gray-11)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
             Fechar
