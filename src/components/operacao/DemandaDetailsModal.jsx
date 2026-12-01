@@ -1388,8 +1388,21 @@ const handleSave = useCallback(async () => {
                 )}
                 <ReadField label="ESTIMATIVA MACRO" value={ticket.estimativaMacro ?? ticket.estimativaMacroJira} />
                 <ReadField label="ESTIMATIVA TOTAL" value={ticket.estimativaTotal} />
+                <ReadField label="PLAN. HORAS DEMANDA FAST" value={ticket.planejamentoHorasDemandaFast} />
                 <ReadField label="NATUREZA DA OPERAÇÃO" value={ticket.naturezaOperacao} />
                 <ReadField label="SEVERIDADE" value={ticket.severidade} />
+                {isEdit ? (
+                  <EditSelect
+                    label="DEMANDA VULNERABILIDADE"
+                    fieldKey="demandaVulnerabilidade"
+                    options={[{ value: 'Sim', label: 'Sim' }, { value: 'Não', label: 'Não' }]}
+                    value={ticket.demandaVulnerabilidade || ''}
+                    onSave={save}
+                    placeholder="—"
+                  />
+                ) : (
+                  <ReadField label="DEMANDA VULNERABILIDADE" value={ticket.demandaVulnerabilidade} />
+                )}
               </div>
 
               {/* Row 2b: % CONCLUSÃO + % CONCLUSÃO TESTE INTERNO + CICLO */}
@@ -1441,21 +1454,8 @@ const handleSave = useCallback(async () => {
                 })()}
               </div>
 
-              {/* Row 2c: PLANEJAMENTO HORAS DEMANDA FAST + DEMANDA VULNERABILIDADE + CICLO */}
+              {/* Row 2c: CICLO */}
               <div className="dmd-row">
-                <ReadField label="PLAN. HORAS DEMANDA FAST" value={ticket.planejamentoHorasDemandaFast} />
-                {isEdit ? (
-                  <EditSelect
-                    label="DEMANDA VULNERABILIDADE"
-                    fieldKey="demandaVulnerabilidade"
-                    options={[{ value: 'Sim', label: 'Sim' }, { value: 'Não', label: 'Não' }]}
-                    value={ticket.demandaVulnerabilidade || ''}
-                    onSave={save}
-                    placeholder="—"
-                  />
-                ) : (
-                  <ReadField label="DEMANDA VULNERABILIDADE" value={ticket.demandaVulnerabilidade} />
-                )}
                 <div className="dmd-field">
                   <FieldLabel>CICLO</FieldLabel>
                   {Array.isArray(ticket.ciclos) && ticket.ciclos.length > 0 ? (
@@ -1484,8 +1484,27 @@ const handleSave = useCallback(async () => {
                 </div>
               </div>
 
-              {/* Row 2d: PACOTE (release) */}
+              {/* Row 2d: SQUAD PRINCIPAL + PACOTE + ADOÇÃO DE IA + AMBIENTES AFETADOS */}
               <div className="dmd-row">
+                {isEdit ? (
+                  <SquadSelect
+                    label="SQUAD PRINCIPAL"
+                    value={squadPrincipal}
+                    squads={squads}
+                    onChange={(next) => { setSquadPrincipal(next); save('squadPrincipal', next); }}
+                  />
+                ) : (
+                  <div className="dmd-field">
+                    <FieldLabel>SQUAD PRINCIPAL</FieldLabel>
+                    {squadPrincipal ? (
+                      <div style={{ display: 'flex', alignItems: 'center', paddingTop: 4 }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', background: 'rgba(16,185,129,0.13)', border: '1px solid rgba(16,185,129,0.4)', borderRadius: 6, padding: '4px 12px', fontSize: 13, fontWeight: 700, color: '#6ee7b7', letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                          {squadPrincipal}
+                        </span>
+                      </div>
+                    ) : <div className="dmd-field-value">—</div>}
+                  </div>
+                )}
                 <div className="dmd-field" style={{ position: 'relative' }}>
                   <FieldLabel>PACOTE (RELEASE)</FieldLabel>
                   {isEdit ? (
@@ -1497,21 +1516,11 @@ const handleSave = useCallback(async () => {
                   ) : (
                     <div className="dmd-field-value">
                       {ticket.pacote ? (
-                        <span style={{
-                          display: 'inline-flex', alignItems: 'center',
-                          background: 'rgba(99,102,241,0.12)',
-                          border: '1px solid rgba(99,102,241,0.35)',
-                          borderRadius: 6, padding: '3px 10px',
-                          fontSize: 12, fontWeight: 600, color: '#a5b4fc',
-                        }}>{ticket.pacote}</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.35)', borderRadius: 6, padding: '3px 10px', fontSize: 12, fontWeight: 600, color: '#a5b4fc' }}>{ticket.pacote}</span>
                       ) : '—'}
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* Row 2e: ADOÇÃO DE IA */}
-              <div className="dmd-row">
                 <div className="dmd-field">
                   <FieldLabel>ADOÇÃO DE IA</FieldLabel>
                   {isEdit ? (
@@ -1519,14 +1528,14 @@ const handleSave = useCallback(async () => {
                   ) : (
                     <div className="dmd-field-value">
                       {ticket.adocaoIa ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.35)', borderRadius: 6, padding: '3px 10px', fontSize: 12, fontWeight: 700, color: '#a5b4fc' }}>
-                          🤖 Sim
-                        </span>
-                      ) : (
-                        <span style={{ color: '#6b7280', fontSize: 13 }}>Não</span>
-                      )}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.35)', borderRadius: 6, padding: '3px 10px', fontSize: 12, fontWeight: 700, color: '#a5b4fc' }}>🤖 Sim</span>
+                      ) : <span style={{ color: '#6b7280', fontSize: 13 }}>Não</span>}
                     </div>
                   )}
+                </div>
+                <div className="dmd-field">
+                  <FieldLabel>AMBIENTES AFETADOS</FieldLabel>
+                  <SistemasAfetadosPicker value={sistemasAfetados} list={sistemasAlterados} readOnly={!isEdit} onChange={next => { setSistemasAfetados(next); save('sistemasAfetados', next); }} />
                 </div>
               </div>
 
@@ -1543,19 +1552,7 @@ const handleSave = useCallback(async () => {
                         .map((sys, idx) => (
                           <span
                             key={idx}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              background: 'rgba(99,102,241,0.12)',
-                              border: '1px solid rgba(99,102,241,0.35)',
-                              borderRadius: 6,
-                              padding: '4px 10px',
-                              fontSize: 13,
-                              fontWeight: 600,
-                              color: '#a5b4fc',
-                              letterSpacing: '0.01em',
-                              whiteSpace: 'nowrap',
-                            }}
+                            style={{ display: 'inline-flex', alignItems: 'center', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.35)', borderRadius: 6, padding: '4px 10px', fontSize: 13, fontWeight: 600, color: '#a5b4fc', letterSpacing: '0.01em', whiteSpace: 'nowrap' }}
                           >
                             {sys}
                           </span>
@@ -1565,44 +1562,6 @@ const handleSave = useCallback(async () => {
                     <div className="dmd-field-value">—</div>
                   )}
                 </div>
-              </div>
-
-              {/* Row 3b: SQUAD PRINCIPAL */}
-              <div className="dmd-row">
-                {isEdit ? (
-                  <SquadSelect
-                    label="SQUAD PRINCIPAL"
-                    value={squadPrincipal}
-                    squads={squads}
-                    onChange={(next) => { setSquadPrincipal(next); save('squadPrincipal', next); }}
-                  />
-                  ) : (
-                    <div className="dmd-field">
-                    <FieldLabel>SQUAD PRINCIPAL</FieldLabel>
-                    {squadPrincipal ? (
-                      <div style={{ display: 'flex', alignItems: 'center', paddingTop: 4 }}>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          background: 'rgba(16,185,129,0.13)',
-                          border: '1px solid rgba(16,185,129,0.4)',
-                          borderRadius: 6,
-                          padding: '4px 12px',
-                          fontSize: 13,
-                          fontWeight: 700,
-                          color: '#6ee7b7',
-                          letterSpacing: '0.04em',
-                          textTransform: 'uppercase',
-                          whiteSpace: 'nowrap',
-                        }}>
-                          {squadPrincipal}
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="dmd-field-value">—</div>
-                    )}
-                  </div>
-                )}
               </div>
 
 
@@ -1654,13 +1613,6 @@ const handleSave = useCallback(async () => {
                 )}
               </div>
 
-              {/* Row 3d: SISTEMAS AFETADOS */}
-              <div className="dmd-row">
-                <div className="dmd-field dmd-field--wide">
-                  <FieldLabel>SISTEMAS AFETADOS</FieldLabel>
-                  <SistemasAfetadosPicker value={sistemasAfetados} list={sistemasAlterados} readOnly={!isEdit} onChange={next => { setSistemasAfetados(next); save('sistemasAfetados', next); }} />
-                </div>
-              </div>
 
               {/* Row 4: IMPEDIDO + MOTIVO IMPEDIMENTO */}
               <div className="dmd-row">

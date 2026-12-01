@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.552
+- Demanda Details Modal: PLAN. HORAS DEMANDA FAST ao lado de ESTIMATIVA TOTAL; DEMANDA VULNERABILIDADE ao lado de SEVERIDADE; SQUAD PRINCIPAL, PACOTE, ADOCAO DE IA, AMBIENTES AFETADOS em uma linha; SISTEMAS AFETADOS renomeado para AMBIENTES AFETADOS
+
 ## v0.1.551
 - Gestao Release: botoes Releases e Controle CAB para sub-visualizacoes
 - Controle CAB: tabela agrupada por release com colunas dinamicas de Sistemas Alterados, mostrando X para sistemas impactados por cada ticket
