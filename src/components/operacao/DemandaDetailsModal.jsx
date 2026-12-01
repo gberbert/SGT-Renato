@@ -1092,6 +1092,13 @@ export default function DemandaDetailsModal({ ticket, mode, onClose, onSave, tic
 
   useEffect(() => { setActiveTab('geral'); setSquadPrincipal(ticket?.squadPrincipal ?? null); setSistemasAfetados(ticket?.sistemasAfetados || []); setPendingChanges({}); setFreshData({}); }, [ticket?.issueKey]);
 
+  // Sync sistemasAfetados from live Firestore data when it changes
+  useEffect(() => {
+    if (freshData.sistemasAfetados !== undefined) {
+      setSistemasAfetados(freshData.sistemasAfetados);
+    }
+  }, [freshData.sistemasAfetados]);
+
   // Buffer edits locally — nothing goes to Firestore until SALVAR
   const save = useCallback(
     (field, value) => {

@@ -76,7 +76,7 @@ function SistemasAlteradosSection() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Layers size={14} color="var(--indigo-11)" />
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-10)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Sistemas Alterados</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-10)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Ambientes Afetados</span>
           {sistemas.length > 0 && <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 8, background: 'rgba(99,102,241,0.15)', color: 'var(--indigo-11)', border: '1px solid rgba(99,102,241,0.3)' }}>{sistemas.length}</span>}
         </div>
         {editingId === null && <button type="button" onClick={startNew} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 7, border: 'none', background: 'var(--indigo-9)', color: '#fff', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}><Plus size={12} /> Novo Sistema</button>}
@@ -329,9 +329,20 @@ export default function GestaoReleaseTab({ tickets = [] }) {
           return p.length === 3 ? p[2]+'/'+p[1]+'/'+p[0] : (j[0].data || '—');
         };
         const hasSystem = (t, sisNome) => {
-          const afetados = t.sistemasAfetados || t.sistemasImpactados || [];
-          const arr = Array.isArray(afetados) ? afetados : (typeof afetados === 'string' ? afetados.split(',').map(s => s.trim()) : []);
-          return arr.some(s => String(s).trim().toLowerCase() === sisNome.trim().toLowerCase());
+          const afetados = t.sistemasAfetados;
+          if (Array.isArray(afetados) && afetados.length > 0) {
+            // Array of objects {id, nome} or strings
+            return afetados.some(s => {
+              const name = (typeof s === 'object' && s !== null) ? (s.nome || '') : String(s || '');
+              return name.trim().toLowerCase() === sisNome.trim().toLowerCase();
+            });
+          }
+          // Fallback: sistemasImpactados (comma-separated string)
+          const impactados = t.sistemasImpactados || '';
+          if (impactados) {
+            return String(impactados).split(',').map(s => s.trim()).some(s => s.toLowerCase() === sisNome.trim().toLowerCase());
+          }
+          return false;
         };
         return (
           <div style={{ overflowX: 'auto', borderRadius: 10, border: '1px solid var(--gray-5)' }}>

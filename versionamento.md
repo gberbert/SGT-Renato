@@ -1,5 +1,10 @@
 # Versionamento do Projeto
 
+## v0.1.554
+- Demanda Details Modal: AMBIENTES AFETADOS - sincroniza com freshData do Firestore para refletir valor salvo sem fechar o modal
+- Gestao Release: secao "Sistemas Alterados" renomeada para "Ambientes Afetados"
+- Controle CAB: corrigido hasSystem para suportar array de objetos {id,nome} do campo sistemasAfetados
+
 ## v0.1.553
 - Demanda Details Modal: AMBIENTES AFETADOS agora salva imediatamente ao selecionar (nao depende do botao Salvar)
 - Gestao Release > Controle CAB: respeita os filtros aplicados na barra de filtros do Planejamento de Ciclos (squad, status, etc)
