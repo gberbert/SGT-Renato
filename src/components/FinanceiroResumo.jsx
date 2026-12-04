@@ -283,6 +283,30 @@ export default function FinanceiroResumo({ rows, rowsEstab = [], months, project
     return fmtCurrency(v);
   };
 
+  // ── SAP copy helper ─────────────────────────────────────────────────────────
+  const [copiedCell, setCopiedCell] = useState(null);
+  const copySAP = (v, cellId) => {
+    if (!v && v !== 0) return;
+    const sapVal = Number(v).toFixed(2);
+    navigator.clipboard?.writeText(sapVal).catch(() => {});
+    setCopiedCell(cellId);
+    setTimeout(() => setCopiedCell(c => c === cellId ? null : c), 1400);
+  };
+  // SAP cell wrapper — renders formatted value with copy-on-click
+  const SAPCell = ({ v, cellId, style, zeroColor = "var(--gray-7)", posColor = "var(--red-11)", negColor = "var(--red-11)", fontSize = 12, fontWeight = 400, background }) => {
+    const isZero = !v && v !== 0;
+    const hasVal = !isZero && v !== 0;
+    const color = hasVal ? (v > 0 ? posColor : negColor) : zeroColor;
+    const isCopied = copiedCell === cellId;
+    return (
+      <td onClick={() => hasVal && copySAP(v, cellId)}
+        title={hasVal ? `Copiar para SAP: ${Number(v).toFixed(2)}` : undefined}
+        style={{ ...D, ...style, fontSize, fontWeight: hasVal ? (fontWeight || 600) : 400, color: isCopied ? "var(--green-11)" : color, cursor: hasVal ? "copy" : undefined, background, transition: "color 0.2s", userSelect: "none" }}>
+        {isCopied ? "✓" : (hasVal ? fmtCurrency(v) : "—")}
+      </td>
+    );
+  };
+
   const [compObs, setCompObs] = useState("");
   const [obsModalOpen, setObsModalOpen] = useState(false);
   const [obsModalDraft, setObsModalDraft] = useState("");
@@ -889,13 +913,13 @@ export default function FinanceiroResumo({ rows, rowsEstab = [], months, project
                     </tr>
                     <tr>
                       <td style={{ padding: "4px 10px 4px 20px", fontSize: 11, fontWeight: 600, color: "var(--red-11)", borderBottom: "1px solid var(--gray-3)", textAlign: "left" }}>Custo</td>
-                      {costs.map((v, i) => <td key={i} style={{ ...D, fontSize: 11, color: v > 0 ? "var(--red-11)" : "var(--gray-7)" }}>{v > 0 ? fmtCurrency(v) : "—"}</td>)}
-                      <td style={{ ...D, fontSize: 11, background: "var(--red-2)", fontWeight: 700, color: "var(--red-11)" }}>{totalCost > 0 ? fmtCurrency(totalCost) : "—"}</td>
+                      {costs.map((v, i) => <SAPCell key={i} v={v} cellId={`${code}-cost-${i}`} posColor="var(--red-11)" negColor="var(--red-11)" zeroColor="var(--gray-7)" fontSize={11} />)}
+                      <SAPCell v={totalCost} cellId={`${code}-cost-tot`} posColor="var(--red-11)" zeroColor="var(--gray-7)" fontSize={11} fontWeight={700} background="var(--red-2)" />
                     </tr>
                     <tr>
                       <td style={{ padding: "4px 10px 4px 20px", fontSize: 11, fontWeight: 600, color: "var(--teal-11)", borderBottom: "1px solid var(--gray-3)", textAlign: "left" }}>Receita (Net)</td>
-                      {revs.map((v, i) => <td key={i} style={{ ...D, fontSize: 11, color: v !== 0 ? (v > 0 ? "var(--teal-11)" : "var(--red-11)") : "var(--gray-7)" }}>{v !== 0 ? fmtCurrency(v) : "—"}</td>)}
-                      <td style={{ ...D, fontSize: 11, background: "var(--teal-2)", fontWeight: 700, color: totalRev !== 0 ? (totalRev > 0 ? "var(--teal-11)" : "var(--red-11)") : "var(--gray-7)" }}>{totalRev !== 0 ? fmtCurrency(totalRev) : "—"}</td>
+                      {revs.map((v, i) => <SAPCell key={i} v={v} cellId={`${code}-rev-${i}`} posColor="var(--teal-11)" negColor="var(--red-11)" zeroColor="var(--gray-7)" fontSize={11} />)}
+                      <SAPCell v={totalRev} cellId={`${code}-rev-tot`} posColor="var(--teal-11)" negColor="var(--red-11)" zeroColor="var(--gray-7)" fontSize={11} fontWeight={700} background="var(--teal-2)" />
                     </tr>
                     <tr>
                       <td style={{ padding: "4px 10px 4px 20px", fontSize: 11, fontWeight: 600, color: "var(--violet-11)", borderBottom: "2px solid var(--violet-4)", textAlign: "left" }}>% Margem</td>
