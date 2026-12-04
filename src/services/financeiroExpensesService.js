@@ -380,6 +380,8 @@ export function mergeWithDefaults(saved, projectCode, months) {
       const saved_field = catData[f.key];
       if (saved_field) {
         base.categories[cat.name][f.key].label = saved_field.label ?? f.defaultLabel;
+        // Preserve removed flag so user-deleted rows stay hidden
+        if (saved_field.removed) base.categories[cat.name][f.key].removed = true;
         for (const mo of months) {
           const mk = mo.ps.slice(0, 7);
           base.categories[cat.name][f.key].values[mk] = saved_field.values?.[mk] ?? 0;
@@ -389,5 +391,7 @@ export function mergeWithDefaults(saved, projectCode, months) {
   }
   // Preserve actual line import detail for expandable view
   if (saved.actualLineDetail) base.actualLineDetail = saved.actualLineDetail;
+  // Preserve custom category names
+  if (saved.categoryNames) base.categoryNames = saved.categoryNames;
   return base;
 }

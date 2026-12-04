@@ -103,6 +103,27 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
     setDirty(true);
   }, []);
 
+  const setFieldRemoved = useCallback((catName, fieldKey, removed) => {
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      if (removed) {
+        next.categories[catName][fieldKey].removed = true;
+        // zero all values when removing
+        Object.keys(next.categories[catName][fieldKey].values).forEach(mk => {
+          next.categories[catName][fieldKey].values[mk] = 0;
+        });
+      } else {
+        delete next.categories[catName][fieldKey].removed;
+      }
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
+  // Track per-category "show removed rows" toggle
+  const [showRemovedFor, setShowRemovedFor] = useState({});
+  const toggleShowRemoved = (catName) => setShowRemovedFor(p => ({ ...p, [catName]: !p[catName] }));
+
   const toggleCat = (catName) => setCollapsed((p) => ({ ...p, [catName]: !p[catName] }));
 
   const handleSave = async () => {
@@ -117,13 +138,16 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
     finally { setSaving(false); }
   };
 
-  // Compute column totals per category
+  // Compute column totals per category — skip removed rows
   function catMonthTotals(catName) {
     if (!data?.categories?.[catName]) return months.map(() => 0);
     const catFields = DEFAULT_CATEGORIES.find(c => c.name === catName)?.fields || [];
     return months.map(mo => {
       const mk = mo.ps.slice(0, 7);
-      return catFields.reduce((sum, f) => sum + numVal(data.categories[catName][f.key]?.values?.[mk]), 0);
+      return catFields.reduce((sum, f) => {
+        if (data.categories[catName][f.key]?.removed) return sum;
+        return sum + numVal(data.categories[catName][f.key]?.values?.[mk]);
+      }, 0);
     });
   }
 
@@ -135,7 +159,10 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
       const catSum = DEFAULT_CATEGORIES.reduce((sum, cat) => {
         if (!data?.categories?.[cat.name]) return sum;
         const catFields = DEFAULT_CATEGORIES.find(c => c.name === cat.name)?.fields || [];
-        return sum + catFields.reduce((s, f) => s + numVal(data.categories[cat.name][f.key]?.values?.[mk]), 0);
+        return sum + catFields.reduce((s, f) => {
+          if (data.categories[cat.name][f.key]?.removed) return s;
+          return s + numVal(data.categories[cat.name][f.key]?.values?.[mk]);
+        }, 0);
       }, 0);
       // Add actualLineDetail group totals for this month (independent of categories)
       const detailSum = data?.actualLineDetail?.length
@@ -988,55 +1015,105 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
                         </tr>
                       </thead>
                       <tbody>
-                        {cat.fields.map((f, fi) => {
-                          const fieldData = data.categories[cat.name]?.[f.key];
-                          if (!fieldData) return null;
+                        {(() => {
+                          const removedFields = cat.fields.filter(f => data.categories[cat.name]?.[f.key]?.removed);
+                          const visibleFields = cat.fields.filter(f => !data.categories[cat.name]?.[f.key]?.removed);
+                          const showRemoved = showRemovedFor[cat.name];
                           return (
-                            <tr key={f.key} style={{ borderTop: fi > 0 ? `1px solid ${colors.border}44` : "none" }}>
-                              <td style={{ padding: "6px 10px" }}>
-                                <input
-                                  type="text"
-                                  value={fieldData.label}
-                                  disabled={readOnly}
-                                  onChange={(e) => setFieldLabel(cat.name, f.key, e.target.value)}
-                                  style={{
-                                    width: "100%", padding: "3px 7px", fontSize: 12, borderRadius: 5,
-                                    border: `1px solid ${colors.border}66`, background: "transparent",
-                                    color: "var(--gray-12)", outline: "none", fontWeight: 500,
-                                    cursor: readOnly ? "not-allowed" : undefined, opacity: readOnly ? 0.6 : 1,
-                                  }}
-                                  onFocus={(e) => { e.target.style.borderColor = colors.border; e.target.style.background = "rgba(255,255,255,0.08)"; }}
-                                  onBlur={(e) => { e.target.style.borderColor = `${colors.border}66`; e.target.style.background = "transparent"; }}
-                                />
-                              </td>
-                              {months.map((mo) => {
-                                const mk = mo.ps.slice(0, 7);
-                                const val = fieldData.values?.[mk] ?? 0;
+                            <>
+                              {visibleFields.map((f, fi) => {
+                                const fieldData = data.categories[cat.name]?.[f.key];
+                                if (!fieldData) return null;
                                 return (
-                                  <td key={mo.ps} style={{ padding: "4px 6px", textAlign: "right" }}>
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      value={val || ""}
-                                      placeholder="0"
-                                      disabled={readOnly}
-                                      onChange={(e) => setFieldValue(cat.name, f.key, mk, e.target.value)}
-                                      style={{
-                                        width: 90, padding: "3px 7px", fontSize: 12, borderRadius: 5,
-                                        border: `1px solid ${colors.border}66`, background: "transparent",
-                                        color: val > 0 ? colors.text : "var(--gray-9)", textAlign: "right",
-                                        outline: "none", fontWeight: val > 0 ? 700 : 400,
-                                        cursor: readOnly ? "not-allowed" : undefined, opacity: readOnly ? 0.6 : 1,
-                                      }}
-                                      onFocus={(e) => { e.target.style.borderColor = colors.border; e.target.style.background = "rgba(255,255,255,0.08)"; }}
-                                      onBlur={(e) => { e.target.style.borderColor = `${colors.border}66`; e.target.style.background = "transparent"; }}
-                                    />
-                                  </td>
+                                  <tr key={f.key} style={{ borderTop: fi > 0 ? `1px solid ${colors.border}44` : "none" }}>
+                                    <td style={{ padding: "6px 10px" }}>
+                                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                                        {!readOnly && (
+                                          <button type="button" title="Remover linha" onClick={() => setFieldRemoved(cat.name, f.key, true)}
+                                            style={{ flexShrink: 0, width: 20, height: 20, borderRadius: 4, border: "none", background: "transparent", color: "var(--gray-7)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, lineHeight: 1, padding: 0, opacity: 0.5 }}
+                                            onMouseEnter={e => { e.currentTarget.style.color = "var(--red-11)"; e.currentTarget.style.opacity = "1"; e.currentTarget.style.background = "var(--red-2)"; }}
+                                            onMouseLeave={e => { e.currentTarget.style.color = "var(--gray-7)"; e.currentTarget.style.opacity = "0.5"; e.currentTarget.style.background = "transparent"; }}>
+                                            ✕
+                                          </button>
+                                        )}
+                                        <input
+                                          type="text"
+                                          value={fieldData.label}
+                                          disabled={readOnly}
+                                          onChange={(e) => setFieldLabel(cat.name, f.key, e.target.value)}
+                                          style={{
+                                            flex: 1, padding: "3px 7px", fontSize: 12, borderRadius: 5,
+                                            border: `1px solid ${colors.border}66`, background: "transparent",
+                                            color: "var(--gray-12)", outline: "none", fontWeight: 500,
+                                            cursor: readOnly ? "not-allowed" : undefined, opacity: readOnly ? 0.6 : 1,
+                                          }}
+                                          onFocus={(e) => { e.target.style.borderColor = colors.border; e.target.style.background = "rgba(255,255,255,0.08)"; }}
+                                          onBlur={(e) => { e.target.style.borderColor = `${colors.border}66`; e.target.style.background = "transparent"; }}
+                                        />
+                                      </div>
+                                    </td>
+                                    {months.map((mo) => {
+                                      const mk = mo.ps.slice(0, 7);
+                                      const val = fieldData.values?.[mk] ?? 0;
+                                      return (
+                                        <td key={mo.ps} style={{ padding: "4px 6px", textAlign: "right" }}>
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            value={val || ""}
+                                            placeholder="0"
+                                            disabled={readOnly}
+                                            onChange={(e) => setFieldValue(cat.name, f.key, mk, e.target.value)}
+                                            style={{
+                                              width: 90, padding: "3px 7px", fontSize: 12, borderRadius: 5,
+                                              border: `1px solid ${colors.border}66`, background: "transparent",
+                                              color: val > 0 ? colors.text : "var(--gray-9)", textAlign: "right",
+                                              outline: "none", fontWeight: val > 0 ? 700 : 400,
+                                              cursor: readOnly ? "not-allowed" : undefined, opacity: readOnly ? 0.6 : 1,
+                                            }}
+                                            onFocus={(e) => { e.target.style.borderColor = colors.border; e.target.style.background = "rgba(255,255,255,0.08)"; }}
+                                            onBlur={(e) => { e.target.style.borderColor = `${colors.border}66`; e.target.style.background = "transparent"; }}
+                                          />
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
                                 );
                               })}
-                            </tr>
+                              {/* Removed rows — shown when toggled */}
+                              {removedFields.length > 0 && (
+                                <tr>
+                                  <td colSpan={months.length + 1} style={{ padding: "4px 10px", borderTop: `1px dashed ${colors.border}44` }}>
+                                    <button type="button" onClick={() => toggleShowRemoved(cat.name)}
+                                      style={{ fontSize: 10, fontWeight: 600, color: colors.text, background: "transparent", border: "none", cursor: "pointer", padding: 0, opacity: 0.6 }}>
+                                      {showRemoved ? `▴ ocultar removidas` : `▾ ${removedFields.length} linha${removedFields.length > 1 ? "s" : ""} removida${removedFields.length > 1 ? "s" : ""}`}
+                                    </button>
+                                  </td>
+                                </tr>
+                              )}
+                              {showRemoved && removedFields.map(f => {
+                                const fieldData = data.categories[cat.name]?.[f.key];
+                                if (!fieldData) return null;
+                                return (
+                                  <tr key={f.key + "_removed"} style={{ opacity: 0.5, background: `${colors.border}11` }}>
+                                    <td style={{ padding: "5px 10px" }}>
+                                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                        {!readOnly && (
+                                          <button type="button" title="Restaurar linha" onClick={() => setFieldRemoved(cat.name, f.key, false)}
+                                            style={{ flexShrink: 0, padding: "1px 6px", borderRadius: 4, border: `1px solid ${colors.border}`, background: "transparent", color: colors.text, cursor: "pointer", fontSize: 10, fontWeight: 700 }}>
+                                            ↩
+                                          </button>
+                                        )}
+                                        <span style={{ fontSize: 12, fontWeight: 500, color: "var(--gray-9)", textDecoration: "line-through" }}>{fieldData.label}</span>
+                                      </div>
+                                    </td>
+                                    {months.map(mo => <td key={mo.ps} style={{ padding: "4px 6px", textAlign: "right", fontSize: 11, color: "var(--gray-7)" }}>—</td>)}
+                                  </tr>
+                                );
+                              })}
+                            </>
                           );
-                        })}
+                        })()}
                       </tbody>
                     </table>
                   </div>
