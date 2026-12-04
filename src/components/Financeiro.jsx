@@ -1389,7 +1389,8 @@ export default function Financeiro() {
           {expensesMode === "estimativa" && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", background: "rgba(249,115,22,0.06)", borderRadius: 8, border: "1px solid rgba(249,115,22,0.2)", flexWrap: "wrap" }}>
               <span style={{ fontSize: 11, fontWeight: 800, color: "var(--orange-11)", textTransform: "uppercase", letterSpacing: "0.07em", whiteSpace: "nowrap" }}>📸 Snapshot</span>
-              {expensesSnapshotMeta && (
+              {/* Live/Histórico toggle — hidden for período encerrado */}
+              {expensesSnapshotMeta && !(startMonth < todayYM() && expensesSnapshotMeta) && (
                 <div style={{ display: "flex", borderRadius: 6, border: "1px solid var(--gray-6)", overflow: "hidden" }}>
                   <button type="button" onClick={() => setExpensesSubMode("live")} style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: expensesSubMode === "live" ? "var(--orange-9)" : "var(--gray-2)", color: expensesSubMode === "live" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>📋 Live</button>
                   <button type="button" onClick={() => setExpensesSubMode("snapshot")} style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: expensesSubMode === "snapshot" ? "var(--orange-9)" : "var(--gray-2)", color: expensesSubMode === "snapshot" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>📸 Histórico</button>
@@ -1402,7 +1403,7 @@ export default function Financeiro() {
               ) : (
                 <span style={{ fontSize: 11, color: "var(--gray-7)", fontStyle: "italic" }}>Nenhum snapshot salvo para este período</span>
               )}
-              {expensesSubMode === "snapshot" && <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "rgba(249,115,22,0.2)", border: "1px solid rgba(249,115,22,0.5)", color: "var(--orange-11)", whiteSpace: "nowrap" }}>🕐 VISUALIZANDO SNAPSHOT</span>}
+              {expensesSubMode === "snapshot" && !(startMonth < todayYM() && expensesSnapshotMeta) && <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "rgba(249,115,22,0.2)", border: "1px solid rgba(249,115,22,0.5)", color: "var(--orange-11)", whiteSpace: "nowrap" }}>🕐 VISUALIZANDO SNAPSHOT</span>}
               {/* Past period with existing snapshot = locked (same as HORA logic) */}
               {startMonth < todayYM() && expensesSnapshotMeta ? (
                 <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 700, color: "var(--gray-9)", background: "var(--gray-3)", border: "1px solid var(--gray-5)", padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>🔒 Período encerrado</span>
@@ -1442,7 +1443,8 @@ export default function Financeiro() {
           {receitaMode === "estimativa" && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", background: "rgba(16,185,129,0.06)", borderRadius: 8, border: "1px solid rgba(16,185,129,0.2)", flexWrap: "wrap" }}>
               <span style={{ fontSize: 11, fontWeight: 800, color: "var(--green-11)", textTransform: "uppercase", letterSpacing: "0.07em", whiteSpace: "nowrap" }}>📸 Snapshot</span>
-              {receitaSnapshotMeta && (
+              {/* Live/Histórico toggle — hidden for período encerrado */}
+              {receitaSnapshotMeta && !(startMonth < todayYM() && receitaSnapshotMeta) && (
                 <div style={{ display: "flex", borderRadius: 6, border: "1px solid var(--gray-6)", overflow: "hidden" }}>
                   <button type="button" onClick={() => setReceitaSubMode("live")} style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: receitaSubMode === "live" ? "var(--green-9)" : "var(--gray-2)", color: receitaSubMode === "live" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>📋 Live</button>
                   <button type="button" onClick={() => setReceitaSubMode("snapshot")} style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: receitaSubMode === "snapshot" ? "var(--green-9)" : "var(--gray-2)", color: receitaSubMode === "snapshot" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>📸 Histórico</button>
@@ -1455,7 +1457,7 @@ export default function Financeiro() {
               ) : (
                 <span style={{ fontSize: 11, color: "var(--gray-7)", fontStyle: "italic" }}>Nenhum snapshot salvo para este período</span>
               )}
-              {receitaSubMode === "snapshot" && <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "rgba(16,185,129,0.2)", border: "1px solid rgba(16,185,129,0.5)", color: "var(--green-11)", whiteSpace: "nowrap" }}>🕐 VISUALIZANDO SNAPSHOT</span>}
+              {receitaSubMode === "snapshot" && !(startMonth < todayYM() && receitaSnapshotMeta) && <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "rgba(16,185,129,0.2)", border: "1px solid rgba(16,185,129,0.5)", color: "var(--green-11)", whiteSpace: "nowrap" }}>🕐 VISUALIZANDO SNAPSHOT</span>}
               {/* Past period with existing snapshot = locked (same as HORA logic) */}
               {startMonth < todayYM() && receitaSnapshotMeta ? (
                 <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 700, color: "var(--gray-9)", background: "var(--gray-3)", border: "1px solid var(--gray-5)", padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>🔒 Período encerrado</span>
