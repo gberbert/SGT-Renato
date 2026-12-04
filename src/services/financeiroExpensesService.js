@@ -162,6 +162,8 @@ export function mergeRevenueWithDefaults(saved, projectCode, months) {
       }
     }
   }
+  // Preserve extra (user-added) custom rows
+  if (Array.isArray(saved.extraFields)) base.extraFields = saved.extraFields;
   return base;
 }
 

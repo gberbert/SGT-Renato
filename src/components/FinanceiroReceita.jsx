@@ -84,6 +84,50 @@ export default function FinanceiroReceita({ projectCodes, months, readOnly = fal
     setDirty(true);
   }, []);
 
+  // ── Extra (custom) revenue lines ─────────────────────────────────────────
+  const addExtraField = useCallback(() => {
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      const uid = `extra_${Date.now()}`;
+      const values = {};
+      const existingValues = Object.values(next.fields)[0]?.values || {};
+      Object.keys(existingValues).forEach(mk => { values[mk] = 0; });
+      if (!next.extraFields) next.extraFields = [];
+      next.extraFields.push({ key: uid, label: "Nova linha de receita", values });
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
+  const removeExtraField = useCallback((key) => {
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      next.extraFields = (next.extraFields || []).filter(f => f.key !== key);
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
+  const setExtraFieldLabel = useCallback((key, label) => {
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      const f = (next.extraFields || []).find(f => f.key === key);
+      if (f) f.label = label;
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
+  const setExtraFieldValue = useCallback((key, monthKey, value) => {
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      const f = (next.extraFields || []).find(f => f.key === key);
+      if (f) f.values[monthKey] = numVal(value);
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
   const handleSave = async () => {
     if (!selectedCode || !data) return;
     setSaving(true);
@@ -257,11 +301,12 @@ export default function FinanceiroReceita({ projectCodes, months, readOnly = fal
   function monthTotals(mi) {
     if (!data?.fields) return { gross: 0, net: 0 };
     const mk = months[mi].ps.slice(0, 7);
-    const gross = REVENUE_FIELDS.reduce((s, f) => s + numVal(data.fields[f.key]?.values?.[mk]), 0);
+    const gross = REVENUE_FIELDS.reduce((s, f) => s + numVal(data.fields[f.key]?.values?.[mk]), 0)
+      + (data.extraFields || []).reduce((s, f) => s + numVal(f.values?.[mk]), 0);
     const net = REVENUE_FIELDS.reduce((s, f) => {
       const g = numVal(data.fields[f.key]?.values?.[mk]);
       return s + calcNet(g, taxRate);
-    }, 0);
+    }, 0) + (data.extraFields || []).reduce((s, f) => s + calcNet(numVal(f.values?.[mk]), taxRate), 0);
     return { gross, net };
   }
 
@@ -465,6 +510,66 @@ export default function FinanceiroReceita({ projectCodes, months, readOnly = fal
                   </tr>
                 );
               })}
+              {/* ── EXTRA custom revenue rows ── */}
+              {(data.extraFields || []).map((ef) => (
+                <tr key={ef.key} style={{ background: "rgba(99,102,241,0.04)", borderTop: "1px solid rgba(99,102,241,0.2)" }}>
+                  <td style={{ padding: "5px 10px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      {!readOnly && (
+                        <button type="button" title="Remover linha" onClick={() => removeExtraField(ef.key)}
+                          style={{ flexShrink: 0, width: 18, height: 18, borderRadius: 4, border: "none", background: "transparent", color: "var(--gray-7)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, padding: 0, opacity: 0.5 }}
+                          onMouseEnter={e => { e.currentTarget.style.color = "var(--red-11)"; e.currentTarget.style.opacity = "1"; e.currentTarget.style.background = "var(--red-2)"; }}
+                          onMouseLeave={e => { e.currentTarget.style.color = "var(--gray-7)"; e.currentTarget.style.opacity = "0.5"; e.currentTarget.style.background = "transparent"; }}>
+                          ✕
+                        </button>
+                      )}
+                      <input type="text" value={ef.label} disabled={readOnly} onChange={(e) => setExtraFieldLabel(ef.key, e.target.value)}
+                        style={{ flex: 1, padding: "3px 7px", fontSize: 12, borderRadius: 5, border: "1px solid rgba(99,102,241,0.4)", background: "transparent", color: "var(--gray-12)", outline: "none", fontWeight: 500, cursor: readOnly ? "not-allowed" : undefined, opacity: readOnly ? 0.6 : 1 }}
+                        onFocus={(e) => { e.target.style.borderColor = "var(--indigo-7)"; e.target.style.background = "rgba(255,255,255,0.08)"; }}
+                        onBlur={(e) => { e.target.style.borderColor = "rgba(99,102,241,0.4)"; e.target.style.background = "transparent"; }}
+                      />
+                    </div>
+                  </td>
+                  {months.map((mo) => {
+                    const mk = mo.ps.slice(0, 7);
+                    const gross = numVal(ef.values?.[mk]);
+                    const net = calcNet(gross, taxRate);
+                    const grossColor = gross !== 0 ? (gross > 0 ? "var(--indigo-11)" : "var(--red-11)") : "var(--gray-9)";
+                    const netColor = net !== 0 ? (net > 0 ? "var(--teal-11)" : "var(--red-11)") : "var(--gray-7)";
+                    return (
+                      <React.Fragment key={mo.ps}>
+                        {colMode !== "net" && (
+                          <td style={{ padding: "4px 6px", textAlign: "right" }}>
+                            <input type="number" value={gross || ""} placeholder="0" disabled={readOnly} onChange={(e) => setExtraFieldValue(ef.key, mk, e.target.value)}
+                              style={{ width: 100, padding: "3px 7px", fontSize: 12, borderRadius: 5, border: "1px solid rgba(99,102,241,0.3)", background: "transparent", color: grossColor, textAlign: "right", outline: "none", fontWeight: gross !== 0 ? 700 : 400, cursor: readOnly ? "not-allowed" : undefined, opacity: readOnly ? 0.6 : 1 }}
+                              onFocus={(e) => { e.target.style.borderColor = "var(--indigo-7)"; e.target.style.background = "rgba(255,255,255,0.08)"; }}
+                              onBlur={(e) => { e.target.style.borderColor = "rgba(99,102,241,0.3)"; e.target.style.background = "transparent"; }}
+                            />
+                          </td>
+                        )}
+                        {colMode !== "gross" && (
+                          <td style={{ padding: "4px 6px", textAlign: "right" }}>
+                            <span style={{ fontSize: 12, fontWeight: net !== 0 ? 600 : 400, color: netColor, fontVariantNumeric: "tabular-nums" }}>
+                              {net !== 0 ? fmtCurrency(net) : "—"}
+                            </span>
+                          </td>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tr>
+              ))}
+              {/* ── Add new custom row button ── */}
+              {!readOnly && (
+                <tr>
+                  <td colSpan={colMode === "both" ? months.length * 2 + 1 : months.length + 1} style={{ padding: "8px 10px", borderTop: "1px dashed rgba(99,102,241,0.3)" }}>
+                    <button type="button" onClick={addExtraField}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 12px", borderRadius: 6, border: "1px dashed rgba(99,102,241,0.5)", background: "transparent", color: "var(--indigo-11)", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
+                      + Adicionar Linha
+                    </button>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
