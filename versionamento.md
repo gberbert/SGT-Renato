@@ -1,5 +1,27 @@
 # Versionamento do Projeto
 
+## v0.1.571
+- **EXPENSES**: coluna 1 aumentada para 300px — textos longos como "Traspaso RC Cost Oct'26" exibidos integralmente
+- **EXPENSES / TODOS**: alinhamento das colunas de meses corrigido nos cards de actualLineDetail (layout flex com 300px fixo)
+- **EXPENSES / single-code**: alinhamento de colunas de meses corrigido nos cards L1/L2/L3 do actualLineDetail (flex: 0 0 300px)
+- **RECEITA / EXPENSES snapshot**: botão "Atualizar Snapshot" reabilitado — funciona mesmo com controle fechado (estilo âmbar)
+- **Snapshots RECEITA & EXPENSES**: save agora faz leitura direta do Firestore (documento completo, todos os meses) em vez do estado merged de 6 meses — elimina contaminação cross-period
+- **Snapshots imutáveis para períodos passados**: RECEITA e EXPENSES exibem "🔒 Período encerrado" para períodos passados com snapshot existente, impedindo sobrescrita acidental (mesmo comportamento do HORA)
+
+## v0.1.570
+- Financeiro > Expenses > Importar Actual Line (EXT): **Preview** — coluna SUBCATEGORIA DESTINO nos itens filhos, resolvida por matching de prefixo do campo `Comment` contra o campo `comentario` das taxonomias cadastradas em Configurações → Financeiro → G/L Acct (match mais específico/longo primeiro via `resolveSubcategoria`)
+- Financeiro > Expenses > Projeção Pendente: **hierarquia 3 níveis** (L1 = G/L Acct, L2 = Subcategoria com badge violet, L3 = linhas de comment editáveis); todos os níveis recolhidos por padrão; totais de coluna no cabeçalho da tabela (mês + grand total)
+- Financeiro > Expenses > Confirmar Valores: **histórico completo** salvo em `financeiro_actual_line_history` com `projectCode`, `mode`, `confirmedAt`, `confirmedBy` e array `rows` com `glAcct`, `nomeAmigavel`, `subcategoria`, `comment`, `tipoCusto`, `category`, `values`
+
+## v0.1.556
+- Financeiro HORA/Estimativa: `closeControl` agora auto-salva snapshot de estimativa (`financeiro_hora_estimativa_snapshot`) antes de fechar o controle — garante que o período fechado sempre tenha um snapshot histórico congelado
+- Financeiro HORA/Estimativa: botão "Salvar Snapshot" agora visível mesmo com controle fechado (amber) — permite admin salvar/corrigir snapshot corretivo para períodos encerrados; resolve erro de "Nenhum snapshot salvo para este período" ao navegar para meses anteriores
+- Financeiro HORA: botão "🔄 Recarregar" ao lado do seletor de período — limpa o cache `sessionStorage` de configurações de capacidade (`financeiro_capacity_configs_v2_*`) e força releitura do Firestore; necessário quando o Team Capacity é atualizado após a Estimativa ter sido carregada (ex: corrigir horas de um membro em um mês específico sem precisar abrir nova sessão no browser)
+- Financeiro EXPENSES: barra 📸 Snapshot na visão Estimativa — Live/Histórico toggle, salvar/atualizar snapshot; `closeControl` auto-salva snapshot; snapshot armazenado em `financeiro_expenses_snapshot/{periodoYM}` como `allData` keyed por projectCode; modo Histórico passa `snapshotData` para `FinanceiroExpenses` que exibe os valores congelados (read-only)
+- Financeiro RECEITA: barra 📸 Snapshot na visão Estimativa — idêntico ao EXPENSES; `closeControl` auto-salva snapshot em `financeiro_receita_snapshot/{periodoYM}`; modo Histórico passa `snapshotData` para `FinanceiroReceita`
+- Financeiro RESUMO: barra 📸 Snapshot na visão Estimativa — salva totais consolidados por projeto (custo, receita net, margem% por mês) em `financeiro_resumo_snapshot/{periodoYM}`; botão habilitado **somente** quando HORA + EXPENSES + RECEITA já possuem snapshot salvo (gate visual com indicadores ✓/✗ por aba); `closeControl` auto-salva o RESUMO após os outros 3
+- Firestore rules: novas coleções `financeiro_expenses_snapshot`, `financeiro_receita_snapshot` e `financeiro_resumo_snapshot` com read/write para usuários autenticados
+
 ## v0.1.555
 - Controle CAB: corrigido - apos salvar AMBIENTES AFETADOS, chama onSave para atualizar estado do parent (tickets) em tempo real, refletindo no Controle CAB sem reload
 

@@ -19,9 +19,10 @@ function calcNet(gross, taxRate) {
   return Math.round(gross * (1 - taxRate / 100) * 100) / 100;
 }
 
-export default function FinanceiroReceita({ projectCodes, months, readOnly = false, mode = "estimativa" }) {
+export default function FinanceiroReceita({ projectCodes, months, readOnly = false, mode = "estimativa", snapshotData = null }) {
   const isEstab = mode === "estabilizacao";
   const isComp = mode === "comparativo";
+  const isSnapshot = !!snapshotData;
   const [selectedCode, setSelectedCode] = useState("__TODOS__");
   const [data, setData] = useState(null);
   const [dirty, setDirty] = useState(false);
@@ -29,6 +30,8 @@ export default function FinanceiroReceita({ projectCodes, months, readOnly = fal
   const [allData, setAllData] = useState({});
   const [allDataEstab, setAllDataEstab] = useState({});
   const [colMode, setColMode] = useState("both");
+  // Effective estimativa data: snapshot overrides live subscriptions
+  const effectiveAllData = isSnapshot ? (snapshotData || {}) : allData;
 
   useEffect(() => {
     if (!projectCodes?.length) return;
@@ -279,7 +282,7 @@ export default function FinanceiroReceita({ projectCodes, months, readOnly = fal
       const mk = months[moIdx].ps.slice(0, 7);
       let gross = 0, net = 0;
       for (const code of projectCodes) {
-        const d = allData[code];
+        const d = effectiveAllData[code];
         if (!d?.fields) continue;
         const g = numVal(d.fields[fKey]?.values?.[mk]);
         gross += g;
@@ -293,8 +296,8 @@ export default function FinanceiroReceita({ projectCodes, months, readOnly = fal
       return { gross, net };
     }
     function getLabel(fKey, defaultLabel) {
-      for (const code of projectCodes) { const lbl = allData[code]?.fields?.[fKey]?.label; if (lbl && lbl !== defaultLabel && lbl !== fKey) return lbl; }
-      for (const code of projectCodes) { const lbl = allData[code]?.fields?.[fKey]?.label; if (lbl) return lbl; }
+      for (const code of projectCodes) { const lbl = effectiveAllData[code]?.fields?.[fKey]?.label; if (lbl && lbl !== defaultLabel && lbl !== fKey) return lbl; }
+      for (const code of projectCodes) { const lbl = effectiveAllData[code]?.fields?.[fKey]?.label; if (lbl) return lbl; }
       return defaultLabel || fKey;
     }
     return (

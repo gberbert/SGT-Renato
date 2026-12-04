@@ -136,10 +136,15 @@ export default function FinanceiroResumo({ rows, rowsEstab = [], months, project
     const expCost = months.map((mo) => {
       const mk = mo.ps.slice(0, 7);
       if (!expData?.categories) return 0;
-      return r2(DEFAULT_CATEGORIES.reduce((s, cat) => {
+      const catSum = r2(DEFAULT_CATEGORIES.reduce((s, cat) => {
         const fields = expData.categories[cat.name] || {};
         return s + Object.values(fields).reduce((fs, f) => fs + numVal(f?.values?.[mk]), 0);
       }, 0));
+      // Add actualLineDetail groups (independent of category fields)
+      const detailSum = expData?.actualLineDetail?.length
+        ? expData.actualLineDetail.reduce((s, r) => s + (r.values?.[mk] || 0), 0)
+        : 0;
+      return r2(catSum + detailSum);
     });
     const hehnCost = projectHENHCost(code);
     return { peopleCost, expCost, hehnCost, total: months.map((_, i) => r2(peopleCost[i] + expCost[i] + hehnCost[i])) };
@@ -196,10 +201,14 @@ export default function FinanceiroResumo({ rows, rowsEstab = [], months, project
     const expCost = months.map((mo) => {
       const mk = mo.ps.slice(0, 7);
       if (!expData?.categories) return 0;
-      return r2(DEFAULT_CATEGORIES.reduce((s, cat) => {
+      const catSum = r2(DEFAULT_CATEGORIES.reduce((s, cat) => {
         const fields = expData.categories[cat.name] || {};
         return s + Object.values(fields).reduce((fs, f) => fs + numVal(f?.values?.[mk]), 0);
       }, 0));
+      const detailSum = expData?.actualLineDetail?.length
+        ? expData.actualLineDetail.reduce((s, r) => s + (r.values?.[mk] || 0), 0)
+        : 0;
+      return r2(catSum + detailSum);
     });
     const hehnCost = projectHENHCostEstab(code);
     return { peopleCost, expCost, hehnCost, total: months.map((_, i) => r2(peopleCost[i] + expCost[i] + hehnCost[i])) };
@@ -634,6 +643,29 @@ export default function FinanceiroResumo({ rows, rowsEstab = [], months, project
                                   </tr>
                                 );
                               })}
+                              {/* actualLineDetail groups — Estimativa vs Estabilização */}
+                              {(() => {
+                                const eExp = expensesData[code];
+                                const sExp = expensesDataEstab[code];
+                                const eNames = [...new Set((eExp?.actualLineDetail || []).map(r => r.nomeAmigavel).filter(Boolean))];
+                                const sNames = [...new Set((sExp?.actualLineDetail || []).map(r => r.nomeAmigavel).filter(Boolean))];
+                                const allNames = [...new Set([...eNames, ...sNames])].sort();
+                                return allNames.map(nome => {
+                                  const eVal = r2l((eExp?.actualLineDetail || []).filter(r => r.nomeAmigavel === nome).reduce((s, r) => s + (r.values?.[mk0] || 0), 0));
+                                  const sVal = r2l((sExp?.actualLineDetail || []).filter(r => r.nomeAmigavel === nome).reduce((s, r) => s + (r.values?.[mk0] || 0), 0));
+                                  if (eVal === 0 && sVal === 0) return null;
+                                  const dVal = r2l(sVal - eVal);
+                                  const dColor = Math.abs(dVal) < 0.01 ? "var(--gray-7)" : dVal > 0 ? "var(--green-11)" : "var(--red-11)";
+                                  return (
+                                    <tr key={'det-comp-'+nome} style={{ background: 'rgba(6,182,212,0.03)' }}>
+                                      <td style={{ ...DC, textAlign: "left", paddingLeft: 28, color: 'var(--cyan-11)', fontWeight: 600, fontSize: 11 }}>📊 {nome}</td>
+                                      <td style={{ ...DC, color: eVal !== 0 ? 'var(--cyan-11)' : 'var(--gray-7)', fontVariantNumeric: 'tabular-nums', fontSize: 11 }}>{eVal !== 0 ? fmtCurrency(eVal) : '—'}</td>
+                                      <td style={{ ...DC, color: sVal !== 0 ? 'var(--cyan-11)' : 'var(--gray-7)', fontVariantNumeric: 'tabular-nums', fontSize: 11 }}>{sVal !== 0 ? fmtCurrency(sVal) : '—'}</td>
+                                      <td style={{ ...DC, fontWeight: 700, color: dColor, fontVariantNumeric: 'tabular-nums', fontSize: 11 }}>{Math.abs(dVal) < 0.01 ? '=' : dVal > 0 ? `+${fmtCurrency(dVal)}` : fmtCurrency(dVal)}</td>
+                                    </tr>
+                                  );
+                                });
+                              })()}
                             </>
                           )}
                         </React.Fragment>
@@ -949,13 +981,39 @@ export default function FinanceiroResumo({ rows, rowsEstab = [], months, project
                             return r2(Object.values(expData.categories[cat.name]).reduce((s, f) => s + numVal(f?.values?.[mk]), 0));
                           });
                           const catTotal = r2(catMonths.reduce((s, v) => s + v, 0));
-                          if (catTotal === 0 && catMonths.every(v => v === 0)) return null;
+                          // Check if actualLineDetail has sub-breakdown for this category
+                          const catDetail = expData?.actualLineDetail?.filter(r => r.category === cat.name) || [];
+                          const catDetailNames = [...new Set(catDetail.map(r => r.nomeAmigavel).filter(Boolean))];
+                          if (catTotal === 0 && catMonths.every(v => v === 0) && !catDetailNames.length) return null;
                           return (
-                            <tr key={cat.name} style={{ background: "var(--gray-1)" }}>
-                              <td style={{ padding: "5px 10px 5px 28px", textAlign: "left", borderBottom: "1px solid var(--gray-3)", fontSize: 11, color: "var(--gray-10)" }}>📦 {cat.name}</td>
-                              {catMonths.map((v, i) => <td key={i} style={{ ...D, fontSize: 11, color: v !== 0 ? (v > 0 ? "var(--orange-11)" : "var(--red-11)") : "var(--gray-6)" }}>{v !== 0 ? fmtCurrency(v) : "—"}</td>)}
-                              <td style={{ ...D, fontSize: 11, color: catTotal !== 0 ? (catTotal > 0 ? "var(--orange-11)" : "var(--red-11)") : "var(--gray-6)" }}>{catTotal !== 0 ? fmtCurrency(catTotal) : "—"}</td>
-                            </tr>
+                            <React.Fragment key={cat.name}>
+                              {(catTotal !== 0 || !catMonths.every(v => v === 0)) && (
+                                <tr style={{ background: "var(--gray-1)" }}>
+                                  <td style={{ padding: "5px 10px 5px 28px", textAlign: "left", borderBottom: "1px solid var(--gray-3)", fontSize: 11, color: "var(--gray-10)" }}>📦 {cat.name}</td>
+                                  {catMonths.map((v, i) => <td key={i} style={{ ...D, fontSize: 11, color: v !== 0 ? (v > 0 ? "var(--orange-11)" : "var(--red-11)") : "var(--gray-6)" }}>{v !== 0 ? fmtCurrency(v) : "—"}</td>)}
+                                  <td style={{ ...D, fontSize: 11, color: catTotal !== 0 ? (catTotal > 0 ? "var(--orange-11)" : "var(--red-11)") : "var(--gray-6)" }}>{catTotal !== 0 ? fmtCurrency(catTotal) : "—"}</td>
+                                </tr>
+                              )}
+                              {/* nomeAmigavel detail rows — same indent as 📦, right after their category */}
+                              {catDetailNames.map(nome => {
+                                const nomeRows = catDetail.filter(r => r.nomeAmigavel === nome);
+                                const nomeMonths = months.map(mo => {
+                                  const mk = mo.ps.slice(0, 7);
+                                  return r2(nomeRows.reduce((s, r) => s + (r.values?.[mk] || 0), 0));
+                                });
+                                const nomeTotal = r2(nomeMonths.reduce((s, v) => s + v, 0));
+                                if (nomeTotal === 0 && nomeMonths.every(v => v === 0)) return null;
+                                return (
+                                  <tr key={'det-'+cat.name+'-'+nome} style={{ background: 'rgba(6,182,212,0.03)' }}>
+                                    <td style={{ padding: '5px 10px 5px 28px', textAlign: 'left', borderBottom: '1px solid var(--gray-3)', fontSize: 11, color: 'var(--cyan-11)', fontWeight: 600 }}>
+                                      📊 {nome}
+                                    </td>
+                                    {nomeMonths.map((v, i) => <td key={i} style={{ ...D, fontSize: 11, color: v !== 0 ? (v > 0 ? 'var(--cyan-11)' : 'var(--red-11)') : 'var(--gray-6)' }}>{v !== 0 ? fmtCurrency(v) : '—'}</td>)}
+                                    <td style={{ ...D, fontSize: 11, color: nomeTotal !== 0 ? (nomeTotal > 0 ? 'var(--cyan-11)' : 'var(--red-11)') : 'var(--gray-6)' }}>{nomeTotal !== 0 ? fmtCurrency(nomeTotal) : '—'}</td>
+                                  </tr>
+                                );
+                              })}
+                            </React.Fragment>
                           );
                         })}
                       </>

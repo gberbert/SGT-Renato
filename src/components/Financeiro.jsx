@@ -16,7 +16,7 @@ import FinanceiroHorasCapacity from "./FinanceiroHorasCapacity";
 import FinanceiroAlocacoes from "./FinanceiroAlocacoes";
 import FinanceiroComparativoBI from "./FinanceiroComparativoBI";
 import UserDetailsModal from "./UserDetailsModal";
-import { loadExpenses, mergeWithDefaults, DEFAULT_CATEGORIES, REVENUE_FIELDS, subscribeToRevenue, mergeRevenueWithDefaults, loadExpensesEstab, loadRevenueEstab, subscribeToHoraEstab, saveHoraEstab, subscribeToHoraAdicionais, saveHoraAdicionais, subscribeToHoraComparativo, saveHoraComparativo, subscribeToFinanceiroChangelog } from "../services/financeiroExpensesService";
+import { loadExpenses, mergeWithDefaults, DEFAULT_CATEGORIES, REVENUE_FIELDS, subscribeToRevenue, mergeRevenueWithDefaults, loadExpensesEstab, loadRevenueEstab, subscribeToHoraEstab, saveHoraEstab, subscribeToHoraAdicionais, saveHoraAdicionais, subscribeToHoraComparativo, saveHoraComparativo, subscribeToFinanceiroChangelog, subscribeToEstimativaSnapshot, saveEstimativaSnapshot, subscribeToExpensesSnapshot, saveExpensesSnapshot, subscribeToReceitaSnapshot, saveReceitaSnapshot, subscribeToResumoSnapshot, saveResumoSnapshot, subscribeToEstimaCSR, saveEstimaCSR } from "../services/financeiroExpensesService";
 import { ensureControlDoc, subscribeToControl, validatePassword, closeControl, openControl } from "../services/financeiroControlService";
 import { getPermissionProfile } from "../services/permissionService";
 import { PermissionFunctionKeys } from "../services/permissionKeys";
@@ -154,6 +154,7 @@ export default function Financeiro() {
   const [squads, setSquads] = useState([]);
   const [monthConfigs, setMonthConfigs] = useState([]);
   const [loadingConfigs, setLoadingConfigs] = useState(false);
+  const [configsVersion, setConfigsVersion] = useState(0); // bump to force cache-busted reload
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selSquads, setSelSquads] = useState(new Set());
@@ -181,6 +182,9 @@ export default function Financeiro() {
   // HORA estab: overrides stored per member per month-key
   const [horaEstabOverrides, setHoraEstabOverrides] = useState({}); // { memberId: { YYYY-MM: hours } }
   const [csrEstabOverrides, setCsrEstabOverrides] = useState({});   // { memberId: csrRate }
+  const [csrEstimaOverrides, setCsrEstimaOverrides] = useState({}); // { memberId: csrRate } — Estimativa CSR overrides (current month only)
+  const [csrEstimaDirty, setCsrEstimaDirty] = useState(false);
+  const [csrEstimaSaving, setCsrEstimaSaving] = useState(false);
   const [projectCodeEstabOverrides, setProjectCodeEstabOverrides] = useState({}); // { memberId: string }
   const [horaEstabMeta, setHoraEstabMeta] = useState(null); // { savedAt, savedBy }
   const [horaEstabDirty, setHoraEstabDirty] = useState(false);
@@ -207,6 +211,27 @@ export default function Financeiro() {
   const [passwordInput, setPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [passwordLoading, setPasswordLoading] = useState(false);
+  // ESTIMATIVA — Snapshot
+  const [estimativaSubMode, setEstimativaSubMode] = useState("live"); // "live" | "snapshot"
+  const [estimativaSnapshot, setEstimativaSnapshot] = useState(null);
+  const [estimativaSnapshotMeta, setEstimativaSnapshotMeta] = useState(null);
+  const [estimativaSnapshotSaving, setEstimativaSnapshotSaving] = useState(false);
+  // ESTIMATIVA — Previous period snapshot (for future period navigation)
+  const [prevEstimativaSnapshot, setPrevEstimativaSnapshot] = useState(null);
+  const [prevEstimativaSnapshotMeta, setPrevEstimativaSnapshotMeta] = useState(null);
+  // EXPENSES — Snapshot
+  const [expensesSubMode, setExpensesSubMode] = useState("live");
+  const [expensesSnapshot, setExpensesSnapshot] = useState(null);
+  const [expensesSnapshotMeta, setExpensesSnapshotMeta] = useState(null);
+  const [expensesSnapshotSaving, setExpensesSnapshotSaving] = useState(false);
+  // RECEITA — Snapshot
+  const [receitaSubMode, setReceitaSubMode] = useState("live");
+  const [receitaSnapshot, setReceitaSnapshot] = useState(null);
+  const [receitaSnapshotMeta, setReceitaSnapshotMeta] = useState(null);
+  const [receitaSnapshotSaving, setReceitaSnapshotSaving] = useState(false);
+  // RESUMO — Snapshot
+  const [resumoSnapshotMeta, setResumoSnapshotMeta] = useState(null);
+  const [resumoSnapshotSaving, setResumoSnapshotSaving] = useState(false);
 
   const months = useMemo(() => getMonthsFrom(startMonth, 6), [startMonth]);
 
@@ -253,13 +278,20 @@ export default function Financeiro() {
     });
   }, []);
 
-  /* load capacity configs for all 6 months — cached in sessionStorage (v2 key) to freeze Estimativa snapshot */
+  /* load capacity configs for all 6 months — cached in sessionStorage (v2 key) to freeze Estimativa snapshot.
+     Bump configsVersion (via "🔄 Recarregar" button) to clear the cache and force a fresh load. */
   useEffect(() => {
     const cacheKey = `financeiro_capacity_configs_v2_${startMonth}`;
-    const cached = (() => { try { const r = sessionStorage.getItem(cacheKey); return r ? JSON.parse(r) : null; } catch { return null; } })();
-    if (cached && Array.isArray(cached) && cached.length === 6) {
-      setMonthConfigs(cached);
-      return;
+    // Only use cache when configsVersion === 0 (natural load); ignore cache on forced reload
+    if (configsVersion === 0) {
+      const cached = (() => { try { const r = sessionStorage.getItem(cacheKey); return r ? JSON.parse(r) : null; } catch { return null; } })();
+      if (cached && Array.isArray(cached) && cached.length === 6) {
+        setMonthConfigs(cached);
+        return;
+      }
+    } else {
+      // Forced reload — clear stale cache entry before fetching
+      try { sessionStorage.removeItem(cacheKey); } catch {}
     }
     setLoadingConfigs(true);
     Promise.all(months.map(({ ps, pe }) => loadCapacityConfig(ps, pe)))
@@ -269,7 +301,7 @@ export default function Financeiro() {
       })
       .catch(() => setMonthConfigs(months.map(() => null)))
       .finally(() => setLoadingConfigs(false));
-  }, [startMonth]); // eslint-disable-line
+  }, [startMonth, configsVersion]); // eslint-disable-line
 
   /* load termos ticket stats (count + total hours per escopo) */
   useEffect(() => {
@@ -421,6 +453,81 @@ export default function Financeiro() {
     };
   }, [startMonth, months.map(mo => mo.ps).join(',')]); // eslint-disable-line
 
+  /* subscribe to ESTIMATIVA snapshot for the current period */
+  useEffect(() => {
+    return subscribeToEstimativaSnapshot(startMonth, (data) => {
+      if (data) {
+        setEstimativaSnapshot(data);
+        setEstimativaSnapshotMeta({ capturedAt: data.capturedAt, capturedBy: data.capturedBy });
+      } else {
+        setEstimativaSnapshot(null);
+        setEstimativaSnapshotMeta(null);
+      }
+    });
+  }, [startMonth]);
+
+  /* subscribe to previous period ESTIMATIVA snapshot (used when viewing future period) */
+  useEffect(() => {
+    const [y, m] = startMonth.split('-').map(Number);
+    const pm = m - 1 <= 0 ? 12 : m - 1;
+    const py = m - 1 <= 0 ? y - 1 : y;
+    const prevYM = `${py}-${String(pm).padStart(2, '0')}`;
+    return subscribeToEstimativaSnapshot(prevYM, (data) => {
+      if (data) { setPrevEstimativaSnapshot(data); setPrevEstimativaSnapshotMeta({ capturedAt: data.capturedAt, capturedBy: data.capturedBy, period: prevYM }); }
+      else { setPrevEstimativaSnapshot(null); setPrevEstimativaSnapshotMeta(null); }
+    });
+  }, [startMonth]);
+
+  /* subscribe to EXPENSES snapshot for the current period */
+  useEffect(() => {
+    return subscribeToExpensesSnapshot(startMonth, (data) => {
+      if (data) { setExpensesSnapshot(data); setExpensesSnapshotMeta({ capturedAt: data.capturedAt, capturedBy: data.capturedBy }); }
+      else { setExpensesSnapshot(null); setExpensesSnapshotMeta(null); }
+    });
+  }, [startMonth]);
+
+  /* subscribe to RECEITA snapshot for the current period */
+  useEffect(() => {
+    return subscribeToReceitaSnapshot(startMonth, (data) => {
+      if (data) { setReceitaSnapshot(data); setReceitaSnapshotMeta({ capturedAt: data.capturedAt, capturedBy: data.capturedBy }); }
+      else { setReceitaSnapshot(null); setReceitaSnapshotMeta(null); }
+    });
+  }, [startMonth]);
+
+  /* subscribe to RESUMO snapshot for the current period */
+  useEffect(() => {
+    return subscribeToResumoSnapshot(startMonth, (data) => {
+      if (data) { setResumoSnapshotMeta({ capturedAt: data.capturedAt, capturedBy: data.capturedBy }); }
+      else { setResumoSnapshotMeta(null); }
+    });
+  }, [startMonth]);
+
+  /* reset snapshot sub-modes whenever the period changes */
+  useEffect(() => {
+    setEstimativaSubMode("live");
+    setExpensesSubMode("live");
+    setReceitaSubMode("live");
+    setCsrEstimaOverrides({});
+    setCsrEstimaDirty(false);
+  }, [startMonth]);
+
+  /* load persisted CSR overrides for estimativa view */
+  useEffect(() => {
+    return subscribeToEstimaCSR(startMonth, (data) => {
+      if (data?.csrOverrides && Object.keys(data.csrOverrides).length > 0) {
+        setCsrEstimaOverrides(data.csrOverrides);
+        setCsrEstimaDirty(false);
+      }
+    });
+  }, [startMonth]);
+
+  /* auto-force snapshot mode for past periods with existing snapshot (período encerrado) */
+  useEffect(() => {
+    if (startMonth < todayYM() && estimativaSnapshotMeta) {
+      setEstimativaSubMode("snapshot");
+    }
+  }, [startMonth, estimativaSnapshotMeta]);
+
   /* load expenses + revenue for export — must come after projectCodeOptions useMemo */
   useEffect(() => {
     if (!projectCodeOptions?.length) return;
@@ -448,6 +555,40 @@ export default function Financeiro() {
       const valid = await validatePassword(passwordInput);
       if (!valid) { setPasswordError("Senha incorreta."); return; }
       if (passwordAction === "close") {
+        // Auto-save estimativa snapshot before sealing the control so the HORA/Estimativa
+        // view always has a frozen historical reference for this period.
+        if (rows.length > 0) {
+          try {
+            const userName = auth?.currentUser?.displayName || auth?.currentUser?.email || "Usuário";
+            const snapshotRows = rows.map(r => ({
+              id: r.id,
+              name: getUserLabel(r.user),
+              sapId: r.user?.sapId || null,
+              projectCode: r.user?.projectCode || null,
+              squad: r.userSquads?.map(s => s.label).join("; ") || null,
+              contract: r.user?.contract || null,
+              status: r.user?.status || null,
+              classificacao: r.classificacao,
+              csrRate: r.csrRate,
+              monthHours: Object.fromEntries(months.map((mo, i) => [mo.ps.slice(0, 7), r.monthHours[i]])),
+              monthValues: Object.fromEntries(months.map((mo, i) => [mo.ps.slice(0, 7), r.monthValues[i]])),
+              total: r.total,
+              totalValue: r.totalValue,
+            }));
+            await saveEstimativaSnapshot(startMonth, {
+              rows: snapshotRows,
+              months: months.map(mo => ({ ps: mo.ps, pe: mo.pe, label: mo.label, year: mo.year, month: mo.month })),
+              colTotals: { tots: colTotals.tots, grand: colTotals.grand, totVals: colTotals.totVals, grandVal: colTotals.grandVal },
+            }, userName);
+          } catch (snapErr) { console.error("Auto-snapshot on close failed:", snapErr); }
+        }
+        // Also auto-save expenses, receita and resumo snapshots
+        if (projectCodeOptions.length > 0) {
+          const userName2 = auth?.currentUser?.displayName || auth?.currentUser?.email || "Usuário";
+          try { await saveExpensesSnapshot(startMonth, exportExpenses, userName2); } catch {}
+          try { await saveReceitaSnapshot(startMonth, exportRevenue, userName2); } catch {}
+          try { await handleSaveResumoSnapshot(); } catch {}
+        }
         await closeControl(months, rows, projectCodeOptions, exportExpenses, exportRevenue);
       } else {
         await openControl();
@@ -527,7 +668,7 @@ export default function Financeiro() {
     return { tots, grand, totVals, grandVal };
   }, [rows, months]);
 
-  /* column totals — mode-aware (estab overrides + HE/HN, shown in header) */
+  /* column totals — mode-aware (estab overrides + HE/HN + estimativa CSR overrides, shown in header) */
   const colTotalsDisplay = useMemo(() => {
     const aE = horaMode === "estabilizacao" ? horaAdicionaisEstab : horaAdicionaisEstima;
     const tots = months.map((mo, i) => {
@@ -540,20 +681,21 @@ export default function Financeiro() {
     const grand = tots.reduce((a, v) => a + v, 0);
     const totVals = months.map((mo, i) => {
       const mk = mo.ps.slice(0, 7);
-      // Use pre-computed precise monthValues as base in estimativa mode
       return r2(rows.reduce((acc, r) => {
         const heM = aE[r.id]?.[mk]?.he || 0;
         const hnM = aE[r.id]?.[mk]?.hn || 0;
-        const csr = horaMode === "estabilizacao" ? (csrEstabOverrides[r.id] ?? r.csrRate) : r.csrRate;
+        const csr = horaMode === "estabilizacao"
+          ? (csrEstabOverrides[r.id] ?? r.csrRate)
+          : (csrEstimaOverrides[r.id] ?? r.csrRate);
         const baseVal = horaMode === "estabilizacao"
           ? r2((horaEstabOverrides[r.id]?.[mk] ?? r.monthHours[i]) * csr)
-          : r.monthValues[i];
+          : r2(r.monthHours[i] * csr);
         return acc + r2(baseVal + r2((heM + hnM) * csr));
       }, 0));
     });
     const grandVal = r2(totVals.reduce((a, v) => a + v, 0));
     return { tots, grand, totVals, grandVal };
-  }, [rows, months, horaMode, horaEstabOverrides, csrEstabOverrides, horaAdicionaisEstima, horaAdicionaisEstab]);
+  }, [rows, months, horaMode, horaEstabOverrides, csrEstabOverrides, csrEstimaOverrides, horaAdicionaisEstima, horaAdicionaisEstab]);
 
   // Grouped rows: group by projectCode + classificação
   const groupedRows = useMemo(() => {
@@ -574,6 +716,69 @@ export default function Financeiro() {
       return a.classificacao.localeCompare(b.classificacao, "pt-BR");
     });
   }, [rows, months]);
+
+  /* snapshot rows — reconstruct the same shape as `rows` from stored snapshot data */
+  const snapshotDisplayRows = useMemo(() => {
+    if (!estimativaSnapshot?.rows) return [];
+    return estimativaSnapshot.rows.map(r => {
+      const monthHours = months.map(mo => r.monthHours?.[mo.ps.slice(0, 7)] ?? 0);
+      const monthValues = months.map(mo => r.monthValues?.[mo.ps.slice(0, 7)] ?? 0);
+      return {
+        id: r.id,
+        user: {
+          displayName: r.name,
+          sapId: r.sapId || null,
+          projectCode: r.projectCode || null,
+          contract: r.contract || null,
+          status: r.status || null,
+        },
+        userSquads: r.squad ? r.squad.split("; ").filter(Boolean).map(s => ({ id: s, label: s })) : [],
+        classificacao: r.classificacao || "—",
+        csrRate: r.csrRate || 0,
+        monthHours,
+        monthValues,
+        total: r.total ?? r1(monthHours.reduce((a, v) => a + v, 0)),
+        totalValue: r.totalValue ?? r2(monthValues.reduce((a, v) => a + v, 0)),
+      };
+    });
+  }, [estimativaSnapshot, months]); // eslint-disable-line
+
+  /* filtered snapshot rows — applies usersFiltered to snapshot for período encerrado */
+  const filteredSnapshotDisplayRows = useMemo(() => {
+    if (!snapshotDisplayRows.length) return snapshotDisplayRows;
+    const filteredIds = new Set(usersFiltered.map(u => u.id || u.uid));
+    return snapshotDisplayRows.filter(r => filteredIds.has(r.id));
+  }, [snapshotDisplayRows, usersFiltered]);
+
+  /* snapshot column totals — based on filtered snapshot rows */
+  const snapshotColTotals = useMemo(() => {
+    if (!filteredSnapshotDisplayRows.length) return null;
+    const tots = months.map((_, i) => r1(filteredSnapshotDisplayRows.reduce((a, r) => a + (r.monthHours[i] || 0), 0)));
+    const grand = r1(tots.reduce((a, v) => a + v, 0));
+    const totVals = months.map((_, i) => r2(filteredSnapshotDisplayRows.reduce((a, r) => a + (r.monthValues[i] || 0), 0)));
+    const grandVal = r2(totVals.reduce((a, v) => a + v, 0));
+    return { tots, grand, totVals, grandVal };
+  }, [filteredSnapshotDisplayRows, months]);
+
+  /* previous period snapshot rows — for future-period navigation (Rule 2) */
+  const prevSnapshotDisplayRows = useMemo(() => {
+    if (!prevEstimativaSnapshot?.rows) return [];
+    return prevEstimativaSnapshot.rows.map(r => {
+      const monthHours = months.map(mo => r.monthHours?.[mo.ps.slice(0, 7)] ?? 0);
+      const monthValues = months.map(mo => r.monthValues?.[mo.ps.slice(0, 7)] ?? 0);
+      return {
+        id: r.id,
+        user: { displayName: r.name, sapId: r.sapId || null, projectCode: r.projectCode || null, contract: r.contract || null, status: r.status || null },
+        userSquads: r.squad ? r.squad.split("; ").filter(Boolean).map(s => ({ id: s, label: s })) : [],
+        classificacao: r.classificacao || "—",
+        csrRate: r.csrRate || 0,
+        monthHours,
+        monthValues,
+        total: r.total ?? r1(monthHours.reduce((a, v) => a + v, 0)),
+        totalValue: r.totalValue ?? r2(monthValues.reduce((a, v) => a + v, 0)),
+      };
+    });
+  }, [prevEstimativaSnapshot, months]); // eslint-disable-line
 
   /* estab rows — always computed as useMemo so RESUMO always reflects saved CSR + hours + projectCode overrides */
   const rowsEstab = useMemo(() => {
@@ -597,6 +802,127 @@ export default function Financeiro() {
   function r2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
   function calcNetLine(gross, taxRate) { return gross < 0 ? gross : Math.round(gross * (1 - taxRate / 100) * 100) / 100; }
   function numVal(s) { return parseFloat(String(s || "0").replace(",", ".")) || 0; }
+
+  /* Compute and save aggregated RESUMO snapshot — requires HORA+EXPENSES+RECEITA snapshots */
+  const handleSaveResumoSnapshot = async () => {
+    if (!projectCodeOptions.length) return;
+    setResumoSnapshotSaving(true);
+    try {
+      const userName = auth?.currentUser?.displayName || auth?.currentUser?.email || "Usuário";
+      // Build per-project aggregated data (same logic as exportFullXlsx RESUMO sheet)
+      const projectsData = {};
+      let consolidatedCost = {}, consolidatedRev = {};
+      months.forEach(mo => { consolidatedCost[mo.ps.slice(0,7)] = 0; consolidatedRev[mo.ps.slice(0,7)] = 0; });
+
+      for (const code of projectCodeOptions) {
+        const expData = exportExpenses[code];
+        const revData = exportRevenue[code];
+        const taxRate = revData?.taxRate ?? 5.65;
+        const monthCost = {}, monthRevNet = {}, monthMargin = {};
+        months.forEach(({ ps }) => {
+          const mk = ps.slice(0, 7);
+          const peopleCost = r2(rows.filter(r => r.user?.projectCode === code).reduce((s, r2v) => s + (r2v.monthValues[months.findIndex(m => m.ps.slice(0,7) === mk)] || 0), 0));
+          const expCost = r2(!expData?.categories ? 0 : DEFAULT_CATEGORIES.reduce((s, cat) => {
+            const fields = expData.categories[cat.name] || {};
+            return s + Object.values(fields).reduce((fs, f) => fs + numVal(f?.values?.[mk]), 0);
+          }, 0));
+          const totalC = r2(peopleCost + expCost);
+          const revNet = r2(!revData?.fields ? 0 : REVENUE_FIELDS.reduce((s, f) => s + calcNetLine(numVal(revData.fields[f.key]?.values?.[mk]), taxRate), 0));
+          monthCost[mk] = totalC;
+          monthRevNet[mk] = revNet;
+          monthMargin[mk] = revNet !== 0 ? r2(((revNet - totalC) / revNet) * 100) : null;
+          consolidatedCost[mk] = r2((consolidatedCost[mk] || 0) + totalC);
+          consolidatedRev[mk] = r2((consolidatedRev[mk] || 0) + revNet);
+        });
+        const sumC = r2(Object.values(monthCost).reduce((a, v) => a + v, 0));
+        const sumR = r2(Object.values(monthRevNet).reduce((a, v) => a + v, 0));
+        projectsData[code] = { monthCost, monthRevNet, monthMargin, totalCost: sumC, totalRevNet: sumR, totalMargin: sumR !== 0 ? r2(((sumR - sumC) / sumR) * 100) : null };
+      }
+      const sumCC = r2(Object.values(consolidatedCost).reduce((a, v) => a + v, 0));
+      const sumCR = r2(Object.values(consolidatedRev).reduce((a, v) => a + v, 0));
+      await saveResumoSnapshot(startMonth, {
+        months: months.map(mo => ({ ps: mo.ps, label: mo.label })),
+        projectCodes: projectCodeOptions,
+        projects: projectsData,
+        consolidated: { monthCost: consolidatedCost, monthRevNet: consolidatedRev, totalCost: sumCC, totalRevNet: sumCR, totalMargin: sumCR !== 0 ? r2(((sumCR - sumCC) / sumCR) * 100) : null },
+      }, userName);
+    } catch (e) { console.error(e); }
+    finally { setResumoSnapshotSaving(false); }
+  };
+
+  const handleSaveExpensesSnapshot = async () => {
+    if (!projectCodeOptions.length) return;
+    setExpensesSnapshotSaving(true);
+    try {
+      const userName = auth?.currentUser?.displayName || auth?.currentUser?.email || "Usuário";
+      // Read COMPLETE raw data directly from Firestore (not merged/trimmed to 6 months)
+      // This prevents cross-period contamination when overlapping months are edited.
+      const { getDoc, doc: firestoreDoc } = await import('firebase/firestore');
+      const encodeId = (code) => code.replace(/\//g, "_").replace(/\s+/g, "-");
+      const rawData = {};
+      for (const code of projectCodeOptions) {
+        const snap = await getDoc(firestoreDoc(db, 'financeiro_expenses', encodeId(code)));
+        rawData[code] = snap.exists() ? snap.data() : mergeWithDefaults(null, code, months);
+      }
+      await saveExpensesSnapshot(startMonth, rawData, userName);
+    } catch (e) { console.error(e); }
+    finally { setExpensesSnapshotSaving(false); }
+  };
+
+  const handleSaveReceitaSnapshot = async () => {
+    if (!projectCodeOptions.length) return;
+    setReceitaSnapshotSaving(true);
+    try {
+      const userName = auth?.currentUser?.displayName || auth?.currentUser?.email || "Usuário";
+      // Read COMPLETE raw data directly from Firestore (not merged/trimmed to 6 months)
+      // This prevents cross-period contamination when overlapping months are edited.
+      const { getDoc, doc: firestoreDoc } = await import('firebase/firestore');
+      const encodeId = (code) => code.replace(/\//g, "_").replace(/\s+/g, "-");
+      const rawData = {};
+      for (const code of projectCodeOptions) {
+        const snap = await getDoc(firestoreDoc(db, 'financeiro_receita', encodeId(code)));
+        rawData[code] = snap.exists() ? snap.data() : mergeRevenueWithDefaults(null, code, months);
+      }
+      await saveReceitaSnapshot(startMonth, rawData, userName);
+    } catch (e) { console.error(e); }
+    finally { setReceitaSnapshotSaving(false); }
+  };
+
+  const handleSaveEstimativaSnapshot = async () => {
+    if (!rows.length) return;
+    setEstimativaSnapshotSaving(true);
+    try {
+      const userName = auth?.currentUser?.displayName || auth?.currentUser?.email || "Usuário";
+      const snapshotRows = rows.map(r => {
+        const effCsrSnap = csrEstimaOverrides[r.id] ?? r.csrRate;
+        const monthHoursObj = Object.fromEntries(months.map((mo, i) => [mo.ps.slice(0, 7), r.monthHours[i]]));
+        const monthValuesObj = Object.fromEntries(months.map((mo, i) => [mo.ps.slice(0, 7), r2(r.monthHours[i] * effCsrSnap)]));
+        const totalH = r.total;
+        const totalV = r2(months.reduce((s, mo, i) => s + r2(r.monthHours[i] * effCsrSnap), 0));
+        return {
+          id: r.id,
+          name: getUserLabel(r.user),
+          sapId: r.user?.sapId || null,
+          projectCode: r.user?.projectCode || null,
+          squad: r.userSquads?.map(s => s.label).join("; ") || null,
+          contract: r.user?.contract || null,
+          status: r.user?.status || null,
+          classificacao: r.classificacao,
+          csrRate: effCsrSnap,
+          monthHours: monthHoursObj,
+          monthValues: monthValuesObj,
+          total: totalH,
+          totalValue: totalV,
+        };
+      });
+      await saveEstimativaSnapshot(startMonth, {
+        rows: snapshotRows,
+        months: months.map(mo => ({ ps: mo.ps, pe: mo.pe, label: mo.label, year: mo.year, month: mo.month })),
+        colTotals: { tots: colTotals.tots, grand: colTotals.grand, totVals: colTotals.totVals, grandVal: colTotals.grandVal },
+      }, userName);
+    } catch (e) { console.error(e); }
+    finally { setEstimativaSnapshotSaving(false); }
+  };
 
   function exportXlsx() {
     const dateStr = new Date().toISOString().slice(0, 10);
@@ -946,6 +1272,17 @@ export default function Financeiro() {
           onChange={(e) => setStartMonth(e.target.value)}
           style={{ padding: "5px 10px", fontSize: 13, borderRadius: 6, border: "1px solid var(--indigo-6)", background: "var(--indigo-2)", color: "var(--gray-12)", outline: "none", cursor: "pointer" }}
         />
+        {!(startMonth < todayYM() && estimativaSnapshotMeta) && (
+          <button
+            type="button"
+            title="Limpa o cache de configurações de capacidade e recarrega do Firestore (use quando o Team Capacity foi atualizado)"
+            onClick={() => setConfigsVersion(v => v + 1)}
+            disabled={loadingConfigs}
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 6, fontSize: 11, fontWeight: 700, border: "1px solid var(--gray-6)", background: "var(--gray-2)", color: "var(--gray-10)", cursor: loadingConfigs ? "not-allowed" : "pointer", opacity: loadingConfigs ? 0.6 : 1, whiteSpace: "nowrap" }}
+          >
+            🔄 Recarregar
+          </button>
+        )}
         {loadingConfigs && <span style={{ fontSize: 11, color: "var(--amber-11)" }}>Carregando…</span>}
       </div>
 
@@ -969,6 +1306,8 @@ export default function Financeiro() {
       {/* ── RESUMO TAB ── */}
       {activeTab === "resumo" && (() => {
         const rowsForResumo = resumoMode === "estabilizacao" ? rowsEstab : rows;
+        // Gate: all 3 snapshots must exist before RESUMO snapshot can be saved
+        const allSnapshotsReady = !!(estimativaSnapshotMeta && expensesSnapshotMeta && receitaSnapshotMeta);
         return (
           <>
             {/* Mode toggle */}
@@ -981,6 +1320,30 @@ export default function Financeiro() {
                 </button>
               ))}
             </div>
+            {/* Snapshot bar — only for estimativa mode */}
+            {resumoMode === "estimativa" && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", background: "rgba(99,102,241,0.06)", borderRadius: 8, border: "1px solid rgba(99,102,241,0.2)", flexWrap: "wrap" }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: "var(--indigo-11)", textTransform: "uppercase", letterSpacing: "0.07em", whiteSpace: "nowrap" }}>📸 Snapshot Resumo</span>
+                {resumoSnapshotMeta ? (
+                  <span style={{ fontSize: 11, color: "var(--gray-8)", whiteSpace: "nowrap" }}>
+                    Salvo em <strong style={{ color: "var(--gray-11)" }}>{resumoSnapshotMeta.capturedAt?.toDate ? resumoSnapshotMeta.capturedAt.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : resumoSnapshotMeta.capturedAt?.seconds ? new Date(resumoSnapshotMeta.capturedAt.seconds * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}</strong> por <strong style={{ color: "var(--indigo-11)" }}>{resumoSnapshotMeta.capturedBy || "—"}</strong>
+                  </span>
+                ) : (
+                  <span style={{ fontSize: 11, color: "var(--gray-7)", fontStyle: "italic" }}>Nenhum snapshot salvo para este período</span>
+                )}
+                {!allSnapshotsReady && (
+                  <span style={{ fontSize: 10, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-2)", border: "1px solid var(--amber-6)", padding: "2px 8px", borderRadius: 999, whiteSpace: "nowrap" }}>
+                    ⚠ Requer snapshots de HORA{!estimativaSnapshotMeta ? " ✗" : " ✓"} · EXPENSES{!expensesSnapshotMeta ? " ✗" : " ✓"} · RECEITA{!receitaSnapshotMeta ? " ✗" : " ✓"}
+                  </span>
+                )}
+                <button type="button" onClick={handleSaveResumoSnapshot}
+                  disabled={resumoSnapshotSaving || !allSnapshotsReady}
+                  title={!allSnapshotsReady ? "Salve os snapshots de HORA, EXPENSES e RECEITA antes de salvar o RESUMO" : (isClosed ? "Controle fechado — salva estado atual como snapshot corretivo" : undefined)}
+                  style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 14px", borderRadius: 7, fontSize: 11, fontWeight: 700, border: `1px solid ${!allSnapshotsReady ? "var(--gray-5)" : isClosed ? "var(--amber-7)" : "var(--indigo-7)"}`, background: resumoSnapshotSaving ? "var(--gray-3)" : !allSnapshotsReady ? "var(--gray-2)" : (isClosed ? "var(--amber-3)" : "var(--indigo-3)"), color: resumoSnapshotSaving || !allSnapshotsReady ? "var(--gray-8)" : (isClosed ? "var(--amber-11)" : "var(--indigo-11)"), cursor: (resumoSnapshotSaving || !allSnapshotsReady) ? "not-allowed" : "pointer", opacity: (resumoSnapshotSaving || !allSnapshotsReady) ? 0.6 : 1, transition: "all 0.15s", whiteSpace: "nowrap" }}>
+                  {resumoSnapshotSaving ? "Salvando…" : resumoSnapshotMeta ? "🔄 Atualizar Snapshot" : "📸 Salvar Snapshot"}
+                </button>
+              </div>
+            )}
             <FinanceiroResumo
               rows={rowsForResumo}
               rowsEstab={rowsEstab}
@@ -1008,7 +1371,43 @@ export default function Financeiro() {
               </button>
             ))}
           </div>
-          <FinanceiroExpenses projectCodes={projectCodeOptions} months={months} readOnly={isClosed} mode={expensesMode} />
+          {/* Snapshot bar — only for estimativa mode */}
+          {expensesMode === "estimativa" && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", background: "rgba(249,115,22,0.06)", borderRadius: 8, border: "1px solid rgba(249,115,22,0.2)", flexWrap: "wrap" }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: "var(--orange-11)", textTransform: "uppercase", letterSpacing: "0.07em", whiteSpace: "nowrap" }}>📸 Snapshot</span>
+              {expensesSnapshotMeta && (
+                <div style={{ display: "flex", borderRadius: 6, border: "1px solid var(--gray-6)", overflow: "hidden" }}>
+                  <button type="button" onClick={() => setExpensesSubMode("live")} style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: expensesSubMode === "live" ? "var(--orange-9)" : "var(--gray-2)", color: expensesSubMode === "live" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>📋 Live</button>
+                  <button type="button" onClick={() => setExpensesSubMode("snapshot")} style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: expensesSubMode === "snapshot" ? "var(--orange-9)" : "var(--gray-2)", color: expensesSubMode === "snapshot" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>📸 Histórico</button>
+                </div>
+              )}
+              {expensesSnapshotMeta ? (
+                <span style={{ fontSize: 11, color: "var(--gray-8)", whiteSpace: "nowrap" }}>
+                  Salvo em <strong style={{ color: "var(--gray-11)" }}>{expensesSnapshotMeta.capturedAt?.toDate ? expensesSnapshotMeta.capturedAt.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : expensesSnapshotMeta.capturedAt?.seconds ? new Date(expensesSnapshotMeta.capturedAt.seconds * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}</strong> por <strong style={{ color: "var(--orange-11)" }}>{expensesSnapshotMeta.capturedBy || "—"}</strong>
+                </span>
+              ) : (
+                <span style={{ fontSize: 11, color: "var(--gray-7)", fontStyle: "italic" }}>Nenhum snapshot salvo para este período</span>
+              )}
+              {expensesSubMode === "snapshot" && <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "rgba(249,115,22,0.2)", border: "1px solid rgba(249,115,22,0.5)", color: "var(--orange-11)", whiteSpace: "nowrap" }}>🕐 VISUALIZANDO SNAPSHOT</span>}
+              {/* Past period with existing snapshot = locked (same as HORA logic) */}
+              {startMonth < todayYM() && expensesSnapshotMeta ? (
+                <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 700, color: "var(--gray-9)", background: "var(--gray-3)", border: "1px solid var(--gray-5)", padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>🔒 Período encerrado</span>
+              ) : (
+                <button type="button" onClick={handleSaveExpensesSnapshot} disabled={expensesSnapshotSaving}
+                  title={isClosed ? "Controle fechado — salva estado atual como snapshot corretivo" : undefined}
+                  style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 14px", borderRadius: 7, fontSize: 11, fontWeight: 700, border: `1px solid ${isClosed ? "var(--amber-7)" : "var(--orange-7)"}`, background: expensesSnapshotSaving ? "var(--gray-3)" : (isClosed ? "var(--amber-3)" : "var(--orange-3)"), color: expensesSnapshotSaving ? "var(--gray-9)" : (isClosed ? "var(--amber-11)" : "var(--orange-11)"), cursor: expensesSnapshotSaving ? "not-allowed" : "pointer", opacity: expensesSnapshotSaving ? 0.7 : 1, transition: "all 0.15s", whiteSpace: "nowrap" }}>
+                  {expensesSnapshotSaving ? "Salvando…" : expensesSnapshotMeta ? "🔄 Atualizar Snapshot" : "📸 Salvar Snapshot"}
+                </button>
+              )}
+            </div>
+          )}
+          <FinanceiroExpenses
+            projectCodes={projectCodeOptions}
+            months={months}
+            readOnly={isClosed || expensesSubMode === "snapshot"}
+            mode={expensesMode}
+            snapshotData={expensesMode === "estimativa" && expensesSubMode === "snapshot" ? (expensesSnapshot?.allData || null) : null}
+          />
         </>
       )}
 
@@ -1025,7 +1424,43 @@ export default function Financeiro() {
               </button>
             ))}
           </div>
-          <FinanceiroReceita projectCodes={projectCodeOptions} months={months} readOnly={isClosed} mode={receitaMode} />
+          {/* Snapshot bar — only for estimativa mode */}
+          {receitaMode === "estimativa" && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", background: "rgba(16,185,129,0.06)", borderRadius: 8, border: "1px solid rgba(16,185,129,0.2)", flexWrap: "wrap" }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: "var(--green-11)", textTransform: "uppercase", letterSpacing: "0.07em", whiteSpace: "nowrap" }}>📸 Snapshot</span>
+              {receitaSnapshotMeta && (
+                <div style={{ display: "flex", borderRadius: 6, border: "1px solid var(--gray-6)", overflow: "hidden" }}>
+                  <button type="button" onClick={() => setReceitaSubMode("live")} style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: receitaSubMode === "live" ? "var(--green-9)" : "var(--gray-2)", color: receitaSubMode === "live" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>📋 Live</button>
+                  <button type="button" onClick={() => setReceitaSubMode("snapshot")} style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: receitaSubMode === "snapshot" ? "var(--green-9)" : "var(--gray-2)", color: receitaSubMode === "snapshot" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>📸 Histórico</button>
+                </div>
+              )}
+              {receitaSnapshotMeta ? (
+                <span style={{ fontSize: 11, color: "var(--gray-8)", whiteSpace: "nowrap" }}>
+                  Salvo em <strong style={{ color: "var(--gray-11)" }}>{receitaSnapshotMeta.capturedAt?.toDate ? receitaSnapshotMeta.capturedAt.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : receitaSnapshotMeta.capturedAt?.seconds ? new Date(receitaSnapshotMeta.capturedAt.seconds * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}</strong> por <strong style={{ color: "var(--green-11)" }}>{receitaSnapshotMeta.capturedBy || "—"}</strong>
+                </span>
+              ) : (
+                <span style={{ fontSize: 11, color: "var(--gray-7)", fontStyle: "italic" }}>Nenhum snapshot salvo para este período</span>
+              )}
+              {receitaSubMode === "snapshot" && <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "rgba(16,185,129,0.2)", border: "1px solid rgba(16,185,129,0.5)", color: "var(--green-11)", whiteSpace: "nowrap" }}>🕐 VISUALIZANDO SNAPSHOT</span>}
+              {/* Past period with existing snapshot = locked (same as HORA logic) */}
+              {startMonth < todayYM() && receitaSnapshotMeta ? (
+                <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 700, color: "var(--gray-9)", background: "var(--gray-3)", border: "1px solid var(--gray-5)", padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>🔒 Período encerrado</span>
+              ) : (
+                <button type="button" onClick={handleSaveReceitaSnapshot} disabled={receitaSnapshotSaving}
+                  title={isClosed ? "Controle fechado — salva estado atual como snapshot corretivo" : undefined}
+                  style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 14px", borderRadius: 7, fontSize: 11, fontWeight: 700, border: `1px solid ${isClosed ? "var(--amber-7)" : "var(--green-7)"}`, background: receitaSnapshotSaving ? "var(--gray-3)" : (isClosed ? "var(--amber-3)" : "var(--green-3)"), color: receitaSnapshotSaving ? "var(--gray-9)" : (isClosed ? "var(--amber-11)" : "var(--green-11)"), cursor: receitaSnapshotSaving ? "not-allowed" : "pointer", opacity: receitaSnapshotSaving ? 0.7 : 1, transition: "all 0.15s", whiteSpace: "nowrap" }}>
+                  {receitaSnapshotSaving ? "Salvando…" : receitaSnapshotMeta ? "🔄 Atualizar Snapshot" : "📸 Salvar Snapshot"}
+                </button>
+              )}
+            </div>
+          )}
+          <FinanceiroReceita
+            projectCodes={projectCodeOptions}
+            months={months}
+            readOnly={isClosed || receitaSubMode === "snapshot"}
+            mode={receitaMode}
+            snapshotData={receitaMode === "estimativa" && receitaSubMode === "snapshot" ? (receitaSnapshot?.allData || null) : null}
+          />
         </>
       )}
 
@@ -1236,6 +1671,21 @@ export default function Financeiro() {
           )}
         </div>
         <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+          {/* Salvar CSR Estimativa */}
+          {horaMode === "estimativa" && csrEstimaDirty && startMonth === todayYM() && (
+            <button type="button" disabled={csrEstimaSaving} onClick={async () => {
+              setCsrEstimaSaving(true);
+              try {
+                const userName = (await import("../firebase")).auth?.currentUser?.displayName || (await import("../firebase")).auth?.currentUser?.email || "Usuário";
+                await saveEstimaCSR(startMonth, csrEstimaOverrides, userName);
+                setCsrEstimaDirty(false);
+              } catch(e) { console.error(e); }
+              finally { setCsrEstimaSaving(false); }
+            }}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 7, fontSize: 12, fontWeight: 700, border: "none", background: "rgba(99,102,241,0.9)", color: "white", cursor: csrEstimaSaving ? "not-allowed" : "pointer", opacity: csrEstimaSaving ? 0.7 : 1 }}>
+              {csrEstimaSaving ? "Salvando…" : "💾 Salvar CSR"}
+            </button>
+          )}
           {/* Salvar Estabilização de HORA */}
           {horaMode === "estabilizacao" && horaEstabDirty && !isClosed && (
             <button type="button" disabled={horaEstabSaving} onClick={async () => {
@@ -1286,6 +1736,78 @@ export default function Financeiro() {
         </div>
       </div>
 
+
+      {/* ── ESTIMATIVA SNAPSHOT BAR ── */}
+      {horaMode === "estimativa" && (() => {
+        const currentYM = todayYM();
+        const isPastPeriod = startMonth < currentYM;
+        const isFuturePeriod = startMonth > currentYM;
+        // Rule 2: future period with no snapshot → show prev period's snapshot for viewing
+        const showPrevAsFallback = isFuturePeriod && !estimativaSnapshotMeta && !!prevEstimativaSnapshotMeta;
+        const activeMeta = showPrevAsFallback ? prevEstimativaSnapshotMeta : estimativaSnapshotMeta;
+        // Past period with snapshot = período encerrado: only show historical, no Live toggle
+        const isPeriodoEncerrado = isPastPeriod && !!estimativaSnapshotMeta;
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", background: "rgba(99,102,241,0.06)", borderRadius: 8, border: "1px solid rgba(99,102,241,0.2)", flexWrap: "wrap" }}>
+            <span style={{ fontSize: 11, fontWeight: 800, color: "var(--indigo-11)", textTransform: "uppercase", letterSpacing: "0.07em", whiteSpace: "nowrap" }}>📸 Snapshot</span>
+
+            {/* Live / Snapshot toggle — hidden for período encerrado (only historical); shown for current/future */}
+            {activeMeta && !isPeriodoEncerrado && (
+              <div style={{ display: "flex", borderRadius: 6, border: "1px solid var(--gray-6)", overflow: "hidden" }}>
+                <button type="button" onClick={() => setEstimativaSubMode("live")}
+                  style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: estimativaSubMode === "live" ? "var(--indigo-9)" : "var(--gray-2)", color: estimativaSubMode === "live" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>
+                  📋 Live
+                </button>
+                <button type="button" onClick={() => setEstimativaSubMode("snapshot")}
+                  style={{ padding: "4px 12px", fontSize: 11, fontWeight: 700, border: "none", cursor: "pointer", background: estimativaSubMode === "snapshot" ? "var(--indigo-9)" : "var(--gray-2)", color: estimativaSubMode === "snapshot" ? "white" : "var(--gray-10)", transition: "all 0.15s", whiteSpace: "nowrap" }}>
+                  📸 Histórico{showPrevAsFallback ? " ◂ mês ant." : ""}
+                </button>
+              </div>
+            )}
+
+            {/* Snapshot meta info */}
+            {activeMeta ? (
+              <span style={{ fontSize: 11, color: "var(--gray-8)", whiteSpace: "nowrap" }}>
+                {showPrevAsFallback && <span style={{ fontSize: 10, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-2)", border: "1px solid var(--amber-6)", padding: "1px 7px", borderRadius: 999, marginRight: 4 }}>◂ {prevEstimativaSnapshotMeta.period}</span>}
+                Salvo em{" "}
+                <strong style={{ color: "var(--gray-11)" }}>
+                  {activeMeta.capturedAt?.toDate ? activeMeta.capturedAt.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : activeMeta.capturedAt?.seconds ? new Date(activeMeta.capturedAt.seconds * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}
+                </strong>
+                {" "}por{" "}
+                <strong style={{ color: "var(--indigo-11)" }}>{activeMeta.capturedBy || "—"}</strong>
+              </span>
+            ) : (
+              <span style={{ fontSize: 11, color: "var(--gray-7)", fontStyle: "italic" }}>Nenhum snapshot salvo para este período</span>
+            )}
+
+            {/* Snapshot indicator badge when viewing historical */}
+            {estimativaSubMode === "snapshot" && (
+              <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "rgba(99,102,241,0.2)", border: "1px solid rgba(99,102,241,0.5)", color: "var(--indigo-11)", whiteSpace: "nowrap" }}>
+                🕐 {showPrevAsFallback ? "SNAPSHOT MÊS ANTERIOR" : "VISUALIZANDO SNAPSHOT"}
+              </span>
+            )}
+
+            {/* Save button:
+                Rule 1 — past period with existing snapshot: hide update button (read-only history)
+                Rule 2 — future period using prev fallback: no save button (we're browsing prev period)
+                Default — allow save/update */}
+            {rows.length > 0 && !showPrevAsFallback && !(isPastPeriod && estimativaSnapshotMeta) && (
+              <button type="button" onClick={handleSaveEstimativaSnapshot} disabled={estimativaSnapshotSaving}
+                title={isClosed ? "Controle fechado — salva o estado atual como snapshot corretivo para este período" : isPastPeriod ? "Salva snapshot para este período passado pela primeira vez" : undefined}
+                style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 14px", borderRadius: 7, fontSize: 11, fontWeight: 700, border: `1px solid ${isClosed ? "var(--amber-7)" : "var(--indigo-7)"}`, background: estimativaSnapshotSaving ? "var(--gray-3)" : (isClosed ? "var(--amber-3)" : "var(--indigo-3)"), color: estimativaSnapshotSaving ? "var(--gray-9)" : (isClosed ? "var(--amber-11)" : "var(--indigo-11)"), cursor: estimativaSnapshotSaving ? "not-allowed" : "pointer", opacity: estimativaSnapshotSaving ? 0.7 : 1, transition: "all 0.15s", whiteSpace: "nowrap" }}>
+                {estimativaSnapshotSaving ? "Salvando…" : "📸 Salvar Snapshot"}
+              </button>
+            )}
+
+            {/* Past period with snapshot: show lock indicator instead of update button */}
+            {isPeriodoEncerrado && (
+              <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 700, color: "var(--gray-9)", background: "var(--gray-3)", border: "1px solid var(--gray-5)", padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>
+                🔒 Período encerrado
+              </span>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ── COMPARATIVO VIEW ── */}
       {horaMode === "comparativo" && (() => {
@@ -1478,14 +2000,17 @@ export default function Financeiro() {
               <th style={THL}>SQUAD</th>
               <th style={THL}>CONTRATO</th>
               <th style={THR}>CSR</th>
-              {months.map((mo, i) => (
+              {months.map((mo, i) => {
+                const effTots = (horaMode === "estimativa" && estimativaSubMode === "snapshot" && snapshotColTotals) ? snapshotColTotals : colTotalsDisplay;
+                return (
                 <th key={mo.ps} style={{ ...THR, lineHeight: 1.3 }}>
                   <div>{mo.label.toUpperCase()}</div>
                   <div style={{ fontSize: 11, fontWeight: 600, color: viewMode === "horas" ? "var(--green-11)" : "var(--teal-11)", marginTop: 2 }}>
-                    {viewMode === "horas" ? (colTotalsDisplay.tots[i] > 0 ? `${r1(colTotalsDisplay.tots[i])}h` : "—") : fmtCurrency(colTotalsDisplay.totVals[i])}
+                    {viewMode === "horas" ? (effTots.tots[i] > 0 ? `${r1(effTots.tots[i])}h` : "—") : fmtCurrency(effTots.totVals[i])}
                   </div>
                 </th>
-              ))}
+                );
+              })}
               <th style={{ ...THR, color: "var(--indigo-11)", lineHeight: 1.3 }}>
                 <div>AÇÕES</div>
                 <div style={{ fontSize: 10 }}>&nbsp;</div>
@@ -1493,20 +2018,35 @@ export default function Financeiro() {
               <th style={{ ...THR, color: "var(--indigo-11)", lineHeight: 1.3 }}>
                 <div>TOTAL</div>
                 <div style={{ fontSize: 11, fontWeight: 600, color: viewMode === "horas" ? "var(--indigo-11)" : "var(--teal-11)", marginTop: 2 }}>
-                  {viewMode === "horas" ? `${r1(colTotalsDisplay.grand)}h` : fmtCurrency(colTotalsDisplay.grandVal)}
+                  {(() => {
+                    const effTots = (horaMode === "estimativa" && estimativaSubMode === "snapshot" && snapshotColTotals) ? snapshotColTotals : colTotalsDisplay;
+                    return viewMode === "horas" ? `${r1(effTots.grand)}h` : fmtCurrency(effTots.grandVal);
+                  })()}
                 </div>
               </th>
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && (
-              <tr><td colSpan={8 + months.length + 1} style={{ ...TDL, padding: 32, textAlign: "center", color: "var(--gray-8)" }}>Nenhum membro encontrado.</td></tr>
-            )}
             {(() => {
+              // Use snapshot rows when in snapshot sub-mode (Estimativa only)
+              // For future periods with no snapshot, use prev period's snapshot rows as fallback
+              const isFuturePeriodFallback = startMonth > todayYM() && !estimativaSnapshotMeta && !!prevEstimativaSnapshotMeta;
+              const activeSnapshotRows = isFuturePeriodFallback ? prevSnapshotDisplayRows : filteredSnapshotDisplayRows;
+              const sourceRows = (horaMode === "estimativa" && estimativaSubMode === "snapshot" && activeSnapshotRows.length > 0) ? activeSnapshotRows : rows;
+              return sourceRows.length === 0 ? (
+                <tr><td colSpan={8 + months.length + 1} style={{ ...TDL, padding: 32, textAlign: "center", color: "var(--gray-8)" }}>
+                  {horaMode === "estimativa" && estimativaSubMode === "snapshot" ? "Nenhum dado no snapshot." : "Nenhum membro encontrado."}
+                </td></tr>
+              ) : null;
+            })()}
+            {(() => {
+              const isFuturePeriodFallback2 = startMonth > todayYM() && !estimativaSnapshotMeta && !!prevEstimativaSnapshotMeta;
+              const activeSnapshotRows2 = isFuturePeriodFallback2 ? prevSnapshotDisplayRows : filteredSnapshotDisplayRows;
+              const sourceRows = (horaMode === "estimativa" && estimativaSubMode === "snapshot" && activeSnapshotRows2.length > 0) ? activeSnapshotRows2 : rows;
               const activeAdicionaisForFilter = horaMode === "estabilizacao" ? horaAdicionaisEstab : horaAdicionaisEstima;
               const displayedRows = filterHEHN
-                ? rows.filter(r => months.some(({ ps }) => { const mk = ps.slice(0,7); return (activeAdicionaisForFilter[r.id]?.[mk]?.he || 0) > 0 || (activeAdicionaisForFilter[r.id]?.[mk]?.hn || 0) > 0; }))
-                : rows;
+                ? sourceRows.filter(r => months.some(({ ps }) => { const mk = ps.slice(0,7); return (activeAdicionaisForFilter[r.id]?.[mk]?.he || 0) > 0 || (activeAdicionaisForFilter[r.id]?.[mk]?.hn || 0) > 0; }))
+                : sourceRows;
               return displayedRows.map((r, i) => {
               const name = getUserLabel(r.user);
               return (
@@ -1574,37 +2114,45 @@ export default function Financeiro() {
                   <td style={TDL}>
                     {r.user?.contract ? <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "var(--gray-3)", border: "1px solid var(--gray-6)", color: "var(--gray-11)" }}>{r.user.contract}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
                   </td>
-                  <td style={{ ...TDR, background: horaMode === "estabilizacao" ? "rgba(167,139,250,0.06)" : undefined, position: "relative" }}>
-                    {horaMode === "estabilizacao" ? (() => {
+                  {(() => {
+                    // Estimativa mode + current month → allow CSR editing (independent of control state)
+                    const canEditEstimaCSR = horaMode === "estimativa" && startMonth === todayYM();
+                    if (horaMode === "estabilizacao") {
                       const csrOverride = csrEstabOverrides[r.id];
                       const csrDisplay = csrOverride ?? r.csrRate;
                       const isCsrModified = csrOverride !== undefined && csrOverride !== r.csrRate;
                       return (
-                        <>
+                        <td style={{ ...TDR, background: "rgba(167,139,250,0.06)", position: "relative" }}>
                           {isCsrModified && <span title={`CSR original: R$ ${r.csrRate}/h`} style={{ position: "absolute", top: 2, right: 3, fontSize: 8, fontWeight: 900, color: "#a78bfa", lineHeight: 1 }}>✎</span>}
-                          <input
-                            type="number"
-                            min={0}
-                            step={0.01}
-                            value={csrDisplay === 0 ? "" : csrDisplay}
-                            placeholder="0"
-                            disabled={isClosed}
-                            onChange={e => {
-                              const v = parseFloat(e.target.value) || 0;
-                              setCsrEstabOverrides(prev => ({ ...prev, [r.id]: v }));
-                              setHoraEstabDirty(true);
-                            }}
+                          <input type="number" min={0} step={0.01} value={csrDisplay === 0 ? "" : csrDisplay} placeholder="0" disabled={isClosed}
+                            onChange={e => { const v = parseFloat(e.target.value) || 0; setCsrEstabOverrides(prev => ({ ...prev, [r.id]: v })); setHoraEstabDirty(true); }}
                             style={{ width: 72, padding: "2px 5px", textAlign: "right", fontSize: 11, fontWeight: 700, borderRadius: 5, border: isCsrModified ? "1px solid rgba(167,139,250,0.7)" : "1px solid rgba(167,139,250,0.4)", background: "transparent", color: isCsrModified ? "#a78bfa" : "var(--violet-11)", outline: "none", fontVariantNumeric: "tabular-nums" }}
                           />
-                          {isCsrModified && (
-                            <div style={{ fontSize: 9, color: "var(--gray-7)", textAlign: "right", marginTop: 1, lineHeight: 1 }} title={`CSR original: R$ ${r.csrRate}/h`}>{fmtCurrency(r.csrRate)} ▸</div>
-                          )}
-                        </>
+                          {isCsrModified && <div style={{ fontSize: 9, color: "var(--gray-7)", textAlign: "right", marginTop: 1, lineHeight: 1 }} title={`CSR original: R$ ${r.csrRate}/h`}>{fmtCurrency(r.csrRate)} ▸</div>}
+                        </td>
                       );
-                    })() : (
-                      r.csrRate > 0 ? <span style={{ fontSize: 11, fontWeight: 600, color: "var(--violet-11)", fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(r.csrRate)}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>
-                    )}
-                  </td>
+                    }
+                    if (canEditEstimaCSR) {
+                      const csrOvrE = csrEstimaOverrides[r.id];
+                      const csrDisplayE = csrOvrE ?? r.csrRate;
+                      const isCsrModifiedE = csrOvrE !== undefined && csrOvrE !== r.csrRate;
+                      return (
+                        <td style={{ ...TDR, background: isCsrModifiedE ? "rgba(99,102,241,0.08)" : "rgba(99,102,241,0.03)", position: "relative" }}>
+                          {isCsrModifiedE && <span title={`CSR original: R$ ${r.csrRate}/h`} style={{ position: "absolute", top: 2, right: 3, fontSize: 8, fontWeight: 900, color: "#818cf8", lineHeight: 1 }}>✎</span>}
+                          <input type="number" min={0} step={0.01} value={csrDisplayE === 0 ? "" : csrDisplayE} placeholder="0"
+                            onChange={e => { const v = parseFloat(e.target.value) || 0; setCsrEstimaOverrides(prev => ({ ...prev, [r.id]: v })); setCsrEstimaDirty(true); }}
+                            style={{ width: 72, padding: "2px 5px", textAlign: "right", fontSize: 11, fontWeight: 700, borderRadius: 5, border: isCsrModifiedE ? "1px solid rgba(99,102,241,0.7)" : "1px solid rgba(99,102,241,0.3)", background: "transparent", color: isCsrModifiedE ? "#818cf8" : "var(--violet-11)", outline: "none", fontVariantNumeric: "tabular-nums" }}
+                          />
+                          {isCsrModifiedE && <div style={{ fontSize: 9, color: "var(--gray-7)", textAlign: "right", marginTop: 1, lineHeight: 1 }} title={`CSR original: R$ ${r.csrRate}/h`}>{fmtCurrency(r.csrRate)} ▸</div>}
+                        </td>
+                      );
+                    }
+                    return (
+                      <td style={{ ...TDR }}>
+                        {r.csrRate > 0 ? <span style={{ fontSize: 11, fontWeight: 600, color: "var(--violet-11)", fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(r.csrRate)}</span> : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
+                      </td>
+                    );
+                  })()}
                   {r.monthHours.map((h, mi) => {
                     const mk = months[mi].ps.slice(0, 7);
                     const hasOverride = horaEstabOverrides[r.id]?.[mk] !== undefined;
@@ -1616,9 +2164,11 @@ export default function Financeiro() {
                     const hnM = aEM[r.id]?.[mk]?.hn || 0;
                     const hasAdicionaisM = heM > 0 || hnM > 0;
                     const displayHTotal = displayH + heM + hnM;
-                    const effectiveCsr = horaMode === "estabilizacao" ? (csrEstabOverrides[r.id] ?? r.csrRate) : r.csrRate;
-                    // Use pre-computed precise value (from raw hours) as base; add HE/HN on top
-                    const baseVal = horaMode === "estabilizacao" ? r2(estabH * effectiveCsr) : r.monthValues[mi];
+                    const effectiveCsr = horaMode === "estabilizacao"
+                      ? (csrEstabOverrides[r.id] ?? r.csrRate)
+                      : (csrEstimaOverrides[r.id] ?? r.csrRate);
+                    // Use hours × effective CSR as base value
+                    const baseVal = horaMode === "estabilizacao" ? r2(estabH * effectiveCsr) : r2(h * effectiveCsr);
                     const val = r2(baseVal + r2((heM + hnM) * effectiveCsr));
                     if (horaMode === "estabilizacao" && viewMode === "horas") {
                       return (
@@ -1677,7 +2227,9 @@ export default function Financeiro() {
                       const addHN = months.reduce((acc, { ps }) => acc + (aE[r.id]?.[ps.slice(0,7)]?.hn || 0), 0);
                       const totalH = baseH + addHE + addHN;
                       const totalV = r1(totalH * r.csrRate);
-                      const effectiveCsrTotal = horaMode === "estabilizacao" ? (csrEstabOverrides[r.id] ?? r.csrRate) : r.csrRate;
+                      const effectiveCsrTotal = horaMode === "estabilizacao"
+                        ? (csrEstabOverrides[r.id] ?? r.csrRate)
+                        : (csrEstimaOverrides[r.id] ?? r.csrRate);
                       const totalV2 = r1(totalH * effectiveCsrTotal);
                       return <span style={{ fontWeight: 700, color: "var(--indigo-11)", fontVariantNumeric: "tabular-nums" }}>{viewMode === "horas" ? `${totalH}h` : fmtCurrency(totalV2)}</span>;
                     })()}

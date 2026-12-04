@@ -263,6 +263,48 @@ service cloud.firestore {
       allow write: if isAuthenticated();
     }
 
+    // Financeiro G/L Accounts — categories for Actual Line enrichment
+    match /financeiro_gl_accounts/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Financeiro Fiscal Years — fiscal year month calendar
+    match /financeiro_fiscal_years/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Estimativa CSR overrides — per-period CSR adjustments for the estimativa view
+    match /financeiro_hora_estimativa_csr/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Estimativa snapshot — per-period projection history (main doc + revisions subcollection)
+    match /financeiro_hora_estimativa_snapshot/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Resumo snapshot — per-period aggregated totals
+    match /financeiro_resumo_snapshot/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Expenses snapshot — per-period history
+    match /financeiro_expenses_snapshot/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Receita snapshot — per-period history
+    match /financeiro_receita_snapshot/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
     match /financeiro_snapshots/{document=**} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated();

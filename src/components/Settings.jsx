@@ -43,6 +43,7 @@ import SquadRolesManagerModal from './SquadRolesManagerModal';
 import OperacaoConfig from './operacao/OperacaoConfig';
 import OperacaoCarga from './operacao/OperacaoCarga';
 import AuditDashboard from './AuditDashboard';
+import FinanceiroSettings from './FinanceiroSettings';
 import { db, auth, createAuthUser } from '../firebase';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { writeBatch, doc, collection, getDocs, query, orderBy } from 'firebase/firestore';
@@ -855,6 +856,7 @@ const Settings = ({ userRole = 'admin' }) => {
               <Tabs.Trigger value="secopsPermissions"><Key size={14} style={{ display: 'inline', marginRight: 4 }}/> Permissões</Tabs.Trigger>
               <Tabs.Trigger value="jiraOperacao"><Database size={14} style={{ display: 'inline', marginRight: 4 }}/> Jira Operação</Tabs.Trigger>
               <Tabs.Trigger value="auditoria"><ShieldCheck size={14} style={{ display: 'inline', marginRight: 4 }}/> Auditoria</Tabs.Trigger>
+              <Tabs.Trigger value="financeiro"><span style={{ display: 'inline', marginRight: 4 }}>💰</span> Financeiro</Tabs.Trigger>
             </Tabs.List>
           </Box>
 
@@ -878,6 +880,7 @@ const Settings = ({ userRole = 'admin' }) => {
                 <Select.Item value="secopsPermissions">SECOPS - Permissões</Select.Item>
                 <Select.Item value="jiraOperacao">Jira Operação</Select.Item>
                 <Select.Item value="auditoria">Auditoria</Select.Item>
+                <Select.Item value="financeiro">💰 Financeiro</Select.Item>
               </Select.Content>
             </Select.Root>
           </Box>
@@ -1846,6 +1849,10 @@ const Settings = ({ userRole = 'admin' }) => {
 
             <Tabs.Content value="auditoria">
               <AuditDashboard userRole={userRole} />
+            </Tabs.Content>
+
+            <Tabs.Content value="financeiro">
+              <FinanceiroSettings />
             </Tabs.Content>
           </Box>
         </Tabs.Root>

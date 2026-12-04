@@ -261,6 +261,115 @@ export async function saveHoraEstab(periodoYM, overrides, savedBy, csrOverrides 
   logFinanceiroChange({ tab: "HORA", action: "save_hora_estab", periodo: periodoYM, details: `Estabilização de horas salva por ${savedBy}` });
 }
 
+/* ─── ESTIMATIVA — SNAPSHOT ─────────────────────────
+   Collection: financeiro_hora_estimativa_snapshot
+   Doc ID: periodoYM (YYYY-MM) — latest snapshot for the 6-month window starting that month.
+   Each save also appends a revision to the subcollection "revisions/{auto-id}".
+────────────────────────────────────────────────────── */
+export function subscribeToEstimativaSnapshot(periodoYM, callback) {
+  if (!periodoYM) return () => {};
+  const ref = doc(db, "financeiro_hora_estimativa_snapshot", periodoYM);
+  return onSnapshot(ref, (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
+}
+
+export async function saveEstimativaSnapshot(periodoYM, snapshotData, savedBy) {
+  if (!periodoYM) return;
+  const payload = {
+    ...snapshotData,
+    startMonth: periodoYM,
+    capturedAt: serverTimestamp(),
+    capturedBy: savedBy,
+  };
+  // Overwrite the latest snapshot document
+  const ref = doc(db, "financeiro_hora_estimativa_snapshot", periodoYM);
+  await setDoc(ref, payload, { merge: false });
+  // Append to revision history subcollection
+  await addDoc(collection(db, "financeiro_hora_estimativa_snapshot", periodoYM, "revisions"), payload);
+  logFinanceiroChange({ tab: "HORA", action: "save_estimativa_snapshot", periodo: periodoYM, details: `Snapshot de estimativa salvo por ${savedBy}` });
+}
+
+/** Load all revisions for a period in descending order (up to 20) */
+export async function loadEstimativaSnapshotRevisions(periodoYM) {
+  if (!periodoYM) return [];
+  try {
+    const q = query(
+      collection(db, "financeiro_hora_estimativa_snapshot", periodoYM, "revisions"),
+      orderBy("capturedAt", "desc"),
+      limit(20)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch { return []; }
+}
+
+/* ─── EXPENSES — SNAPSHOT ───────────────────────────
+   Collection: financeiro_expenses_snapshot
+   Doc ID: periodoYM — allData keyed by projectCode.
+────────────────────────────────────────────────────── */
+export function subscribeToExpensesSnapshot(periodoYM, callback) {
+  if (!periodoYM) return () => {};
+  const ref = doc(db, "financeiro_expenses_snapshot", periodoYM);
+  return onSnapshot(ref, (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
+}
+
+export async function saveExpensesSnapshot(periodoYM, allData, savedBy) {
+  if (!periodoYM) return;
+  const ref = doc(db, "financeiro_expenses_snapshot", periodoYM);
+  await setDoc(ref, { startMonth: periodoYM, allData, capturedAt: serverTimestamp(), capturedBy: savedBy }, { merge: false });
+  logFinanceiroChange({ tab: "EXPENSES", action: "save_expenses_snapshot", periodo: periodoYM, details: `Snapshot de expenses salvo por ${savedBy}` });
+}
+
+/* ─── RECEITA — SNAPSHOT ────────────────────────────
+   Collection: financeiro_receita_snapshot
+   Doc ID: periodoYM — allData keyed by projectCode.
+────────────────────────────────────────────────────── */
+export function subscribeToReceitaSnapshot(periodoYM, callback) {
+  if (!periodoYM) return () => {};
+  const ref = doc(db, "financeiro_receita_snapshot", periodoYM);
+  return onSnapshot(ref, (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
+}
+
+export async function saveReceitaSnapshot(periodoYM, allData, savedBy) {
+  if (!periodoYM) return;
+  const ref = doc(db, "financeiro_receita_snapshot", periodoYM);
+  await setDoc(ref, { startMonth: periodoYM, allData, capturedAt: serverTimestamp(), capturedBy: savedBy }, { merge: false });
+  logFinanceiroChange({ tab: "RECEITA", action: "save_receita_snapshot", periodo: periodoYM, details: `Snapshot de receita salvo por ${savedBy}` });
+}
+
+/* ─── RESUMO — SNAPSHOT ──────────────────────────────
+   Collection: financeiro_resumo_snapshot
+   Doc ID: periodoYM — aggregated totals per projectCode.
+────────────────────────────────────────────────────── */
+export function subscribeToResumoSnapshot(periodoYM, callback) {
+  if (!periodoYM) return () => {};
+  const ref = doc(db, "financeiro_resumo_snapshot", periodoYM);
+  return onSnapshot(ref, (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
+}
+
+/* ─── ESTIMATIVA — CSR OVERRIDES ────────────────────
+   Collection: financeiro_hora_estimativa_csr
+   Doc ID: periodoYM — CSR overrides per member for the estimativa view.
+────────────────────────────────────────────────────── */
+export function subscribeToEstimaCSR(periodoYM, callback) {
+  if (!periodoYM) return () => {};
+  const ref = doc(db, "financeiro_hora_estimativa_csr", periodoYM);
+  return onSnapshot(ref, (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
+}
+
+export async function saveEstimaCSR(periodoYM, csrOverrides, savedBy) {
+  if (!periodoYM) return;
+  const ref = doc(db, "financeiro_hora_estimativa_csr", periodoYM);
+  await setDoc(ref, { periodo: periodoYM, csrOverrides, savedAt: serverTimestamp(), savedBy }, { merge: false });
+  logFinanceiroChange({ tab: "HORA", action: "save_estima_csr", periodo: periodoYM, details: `CSR Estimativa salvo por ${savedBy}` });
+}
+
+export async function saveResumoSnapshot(periodoYM, snapshotData, savedBy) {
+  if (!periodoYM) return;
+  const ref = doc(db, "financeiro_resumo_snapshot", periodoYM);
+  await setDoc(ref, { startMonth: periodoYM, ...snapshotData, capturedAt: serverTimestamp(), capturedBy: savedBy }, { merge: false });
+  logFinanceiroChange({ tab: "RESUMO", action: "save_resumo_snapshot", periodo: periodoYM, details: `Snapshot de resumo salvo por ${savedBy}` });
+}
+
 /** Merge saved data with defaults (ensures new fields get defaults) */
 export function mergeWithDefaults(saved, projectCode, months) {
   const base = buildEmptyExpenses(projectCode, months);
@@ -278,5 +387,7 @@ export function mergeWithDefaults(saved, projectCode, months) {
       }
     }
   }
+  // Preserve actual line import detail for expandable view
+  if (saved.actualLineDetail) base.actualLineDetail = saved.actualLineDetail;
   return base;
 }
