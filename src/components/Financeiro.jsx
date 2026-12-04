@@ -2019,7 +2019,9 @@ export default function Financeiro() {
               <th style={THL}>CONTRATO</th>
               <th style={THR}>CSR</th>
               {months.map((mo, i) => {
-                const effTots = (horaMode === "estimativa" && estimativaSubMode === "snapshot" && snapshotColTotals) ? snapshotColTotals : colTotalsDisplay;
+                // Always use colTotalsDisplay for column headers — it includes live HE/HN addons.
+                // snapshotColTotals lacks HE/HN since they are never snapshotted.
+                const effTots = colTotalsDisplay;
                 return (
                 <th key={mo.ps} style={{ ...THR, lineHeight: 1.3 }}>
                   <div>{mo.label.toUpperCase()}</div>
@@ -2036,10 +2038,7 @@ export default function Financeiro() {
               <th style={{ ...THR, color: "var(--indigo-11)", lineHeight: 1.3 }}>
                 <div>TOTAL</div>
                 <div style={{ fontSize: 11, fontWeight: 600, color: viewMode === "horas" ? "var(--indigo-11)" : "var(--teal-11)", marginTop: 2 }}>
-                  {(() => {
-                    const effTots = (horaMode === "estimativa" && estimativaSubMode === "snapshot" && snapshotColTotals) ? snapshotColTotals : colTotalsDisplay;
-                    return viewMode === "horas" ? `${r1(effTots.grand)}h` : fmtCurrency(effTots.grandVal);
-                  })()}
+                  {viewMode === "horas" ? `${r1(colTotalsDisplay.grand)}h` : fmtCurrency(colTotalsDisplay.grandVal)}
                 </div>
               </th>
             </tr>
