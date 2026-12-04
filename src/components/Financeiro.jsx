@@ -528,6 +528,20 @@ export default function Financeiro() {
     }
   }, [startMonth, estimativaSnapshotMeta]);
 
+  /* auto-force EXPENSES snapshot mode for past periods — prevents live edits from showing contaminated data */
+  useEffect(() => {
+    if (startMonth < todayYM() && expensesSnapshotMeta) {
+      setExpensesSubMode("snapshot");
+    }
+  }, [startMonth, expensesSnapshotMeta]);
+
+  /* auto-force RECEITA snapshot mode for past periods — prevents live edits from showing contaminated data */
+  useEffect(() => {
+    if (startMonth < todayYM() && receitaSnapshotMeta) {
+      setReceitaSubMode("snapshot");
+    }
+  }, [startMonth, receitaSnapshotMeta]);
+
   /* load expenses + revenue for export — must come after projectCodeOptions useMemo */
   useEffect(() => {
     if (!projectCodeOptions?.length) return;
