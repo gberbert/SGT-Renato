@@ -103,6 +103,51 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
     setDirty(true);
   }, []);
 
+  // ── ACTUAL LINE DETAIL inline editing helpers ──────────────────────────────
+  const updateDetailRow = useCallback((rowIdx, patch) => {
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      next.actualLineDetail[rowIdx] = { ...next.actualLineDetail[rowIdx], ...patch };
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
+  const deleteDetailRow = useCallback((rowIdx) => {
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      next.actualLineDetail.splice(rowIdx, 1);
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
+  const renameDetailGroup = useCallback((oldName, newName) => {
+    if (!newName.trim() || newName === oldName) return;
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      next.actualLineDetail = next.actualLineDetail.map(r =>
+        r.nomeAmigavel === oldName ? { ...r, nomeAmigavel: newName.trim() } : r
+      );
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
+  const renameDetailSub = useCallback((groupName, oldSub, newSub) => {
+    if (!newSub.trim() || newSub === oldSub) return;
+    setData((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      next.actualLineDetail = next.actualLineDetail.map(r =>
+        r.nomeAmigavel === groupName && (r.subcategoria || '—') === oldSub
+          ? { ...r, subcategoria: newSub.trim() === '—' ? '' : newSub.trim() }
+          : r
+      );
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
   const setFieldRemoved = useCallback((catName, fieldKey, removed) => {
     setData((prev) => {
       const next = JSON.parse(JSON.stringify(prev));
@@ -895,7 +940,15 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
                         <span style={{ display:'flex', alignItems:'center', gap:4, fontWeight:700, fontSize:13, color:'var(--cyan-11)', flexShrink:0 }}>
                           {isCardOpen ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
                         </span>
-                        <span style={{ fontWeight:700, fontSize:13, color:'var(--cyan-11)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{nome}</span>
+                        {!readOnly ? (
+                          <input key={nome} defaultValue={nome}
+                            onClick={e => e.stopPropagation()}
+                            onBlur={e => renameDetailGroup(nome, e.target.value)}
+                            style={{ flex:1, fontWeight:700, fontSize:13, color:'var(--cyan-11)', background:'transparent', border:'1px solid rgba(6,182,212,0.4)', borderRadius:4, padding:'1px 6px', outline:'none', minWidth:0 }}
+                          />
+                        ) : (
+                          <span style={{ fontWeight:700, fontSize:13, color:'var(--cyan-11)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{nome}</span>
+                        )}
                         <span style={{ fontSize:11, color:'var(--gray-7)', whiteSpace:'nowrap', flexShrink:0 }}>({groupRows.length})</span>
                       </div>
                       <div style={{ display:'flex', gap:0, flex:'1 1 auto' }}>
@@ -925,7 +978,16 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
                                   style={{ display:'flex', alignItems:'center', gap:8, padding:'5px 14px 5px 20px', background:'rgba(109,40,217,0.06)', borderTop:'1px solid rgba(109,40,217,0.2)', cursor:'pointer', flexWrap:'wrap' }}>
                                   <div style={{ flex:'0 0 300px', width:300, display:'flex', alignItems:'center', gap:4, overflow:'hidden', flexShrink:0, paddingLeft:14 }}>
                                   <span style={{ opacity:0.7, flexShrink:0 }}>{isL2Open ? <ChevronDown size={11}/> : <ChevronRight size={11}/>}</span>
-                                  {sub!=='—' ? <span style={{ fontSize:11, fontWeight:600, padding:'1px 7px', borderRadius:4, background:'var(--violet-3)', color:'var(--violet-11)', border:'1px solid var(--violet-6)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{sub}</span> : <span style={{ fontSize:11, color:'var(--gray-7)' }}>—</span>}
+                                  {!readOnly ? (
+                                    <input key={nome+'::'+sub} defaultValue={sub === '—' ? '' : sub}
+                                      onClick={e => e.stopPropagation()}
+                                      onBlur={e => renameDetailSub(nome, sub, e.target.value || '—')}
+                                      placeholder="Subcategoria…"
+                                      style={{ flex:1, fontWeight:600, fontSize:11, color:'var(--violet-11)', background:'transparent', border:'1px solid rgba(109,40,217,0.4)', borderRadius:4, padding:'1px 6px', outline:'none', minWidth:0 }}
+                                    />
+                                  ) : (
+                                    sub!=='—' ? <span style={{ fontSize:11, fontWeight:600, padding:'1px 7px', borderRadius:4, background:'var(--violet-3)', color:'var(--violet-11)', border:'1px solid var(--violet-6)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{sub}</span> : <span style={{ fontSize:11, color:'var(--gray-7)' }}>—</span>
+                                  )}
                                   <span style={{ fontSize:10, color:'var(--gray-7)', flexShrink:0 }}>({subRows3.length})</span>
                                   </div>
                                   <div style={{ display:'flex', gap:0, flex:'1 1 auto' }}>
@@ -938,17 +1000,50 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
                                   </div>
                                 </div>
                                 {isL2Open && subRows3.map((r, ri) => {
+                                  const detailRowIdx = detail.indexOf(r);
                                   return (
                                     <div key={ri} style={{ display:'flex', alignItems:'center', borderTop:'1px solid rgba(109,40,217,0.08)', background:'rgba(109,40,217,0.01)' }}>
-                                      <div style={{ flex:'0 0 300px', width:300, padding:'4px 8px 4px 32px', display:'flex', alignItems:'center', gap:4, overflow:'hidden', minWidth:0 }}>
+                                      <div style={{ flex:'0 0 300px', width:300, padding:'4px 8px 4px 28px', display:'flex', alignItems:'center', gap:4, overflow:'hidden', minWidth:0 }}>
+                                        {!readOnly && (
+                                          <button type="button" title="Excluir linha" onClick={() => deleteDetailRow(detailRowIdx)}
+                                            style={{ flexShrink:0, width:16, height:16, borderRadius:3, border:'none', background:'transparent', color:'var(--gray-7)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, lineHeight:1, padding:0, opacity:0.4 }}
+                                            onMouseEnter={e => { e.currentTarget.style.color='var(--red-11)'; e.currentTarget.style.opacity='1'; e.currentTarget.style.background='var(--red-2)'; }}
+                                            onMouseLeave={e => { e.currentTarget.style.color='var(--gray-7)'; e.currentTarget.style.opacity='0.4'; e.currentTarget.style.background='transparent'; }}>
+                                            ✕
+                                          </button>
+                                        )}
                                         <span style={{ color:'var(--gray-7)', fontSize:10, flexShrink:0 }}>↳</span>
-                                        <span title={r.comment || r.nomeAmigavel} style={{ fontSize:10, color:'var(--gray-10)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flex:'1 1 0', minWidth:0 }}>{r.comment || r.nomeAmigavel || '—'}</span>
-                                        {r.tipoCusto && <span style={{ fontSize:8, fontWeight:600, padding:'0px 4px', borderRadius:999, background:r.tipoCusto==='Fixo'?'var(--blue-3)':'var(--amber-3)', color:r.tipoCusto==='Fixo'?'var(--blue-11)':'var(--amber-11)', border:'1px solid '+(r.tipoCusto==='Fixo'?'var(--blue-6)':'var(--amber-6)'), flexShrink:0, whiteSpace:'nowrap' }}>{r.tipoCusto}</span>}
+                                        {!readOnly ? (
+                                          <input type="text" value={r.comment || ''}
+                                            placeholder={r.nomeAmigavel || 'Descrição…'}
+                                            onChange={e => updateDetailRow(detailRowIdx, { comment: e.target.value })}
+                                            style={{ flex:1, fontSize:11, fontWeight:500, color:'var(--gray-11)', background:'transparent', border:'1px solid rgba(109,40,217,0.3)', borderRadius:4, padding:'1px 5px', outline:'none', minWidth:0 }}
+                                          />
+                                        ) : (
+                                          <span title={r.comment || r.nomeAmigavel} style={{ fontSize:10, color:'var(--gray-10)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flex:'1 1 0', minWidth:0 }}>{r.comment || r.nomeAmigavel || '—'}</span>
+                                        )}
+                                        {!readOnly ? (
+                                          <select value={r.tipoCusto||''} onChange={e => updateDetailRow(detailRowIdx, { tipoCusto: e.target.value })}
+                                            style={{ flexShrink:0, padding:'1px 3px', fontSize:9, fontWeight:700, borderRadius:4, border:'1px solid rgba(109,40,217,0.3)', background:'var(--gray-2)', color:r.tipoCusto==='Fixo'?'var(--blue-11)':r.tipoCusto==='Variável'?'var(--amber-11)':'var(--gray-9)', outline:'none', cursor:'pointer', maxWidth:70 }}>
+                                            <option value="">—</option>
+                                            <option value="Fixo">Fixo</option>
+                                            <option value="Variável">Variável</option>
+                                          </select>
+                                        ) : (
+                                          r.tipoCusto && <span style={{ fontSize:8, fontWeight:600, padding:'0px 4px', borderRadius:999, background:r.tipoCusto==='Fixo'?'var(--blue-3)':'var(--amber-3)', color:r.tipoCusto==='Fixo'?'var(--blue-11)':'var(--amber-11)', border:'1px solid '+(r.tipoCusto==='Fixo'?'var(--blue-6)':'var(--amber-6)'), flexShrink:0, whiteSpace:'nowrap' }}>{r.tipoCusto}</span>
+                                        )}
                                       </div>
                                       <div style={{ display:'flex', gap:0, flex:'1 1 auto' }}>
                                         {months.map(mo => { const ym=mo.ps.slice(0,7); const v=r.values?.[ym]||0; return (
-                                          <div key={mo.ps} style={{ textAlign:'center', flex:'1 1 0', minWidth:90, padding:'4px 2px' }}>
-                                            <div style={{ fontSize:11, color:v?(v>0?'var(--green-11)':'var(--red-11)'):'var(--gray-6)' }}>{v?fmtD(v):'—'}</div>
+                                          <div key={mo.ps} style={{ textAlign:'center', flex:'1 1 0', minWidth:90, padding:'2px' }}>
+                                            {!readOnly ? (
+                                              <input type="number" step="0.01" value={v||''} placeholder="0"
+                                                onChange={e => { const nv=parseFloat(e.target.value)||0; updateDetailRow(detailRowIdx, { values: { ...r.values, [ym]: nv } }); }}
+                                                style={{ width:'100%', padding:'2px 5px', fontSize:11, borderRadius:4, border:'1px solid rgba(109,40,217,0.3)', background:'transparent', color:v?(v>0?'var(--green-11)':'var(--red-11)'):'var(--gray-6)', textAlign:'right', outline:'none', fontWeight:v?600:400 }}
+                                              />
+                                            ) : (
+                                              <div style={{ fontSize:11, color:v?(v>0?'var(--green-11)':'var(--red-11)'):'var(--gray-6)' }}>{v?fmtD(v):'—'}</div>
+                                            )}
                                           </div>
                                         ); })}
                                       </div>
