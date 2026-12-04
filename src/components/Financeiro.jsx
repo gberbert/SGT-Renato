@@ -1173,13 +1173,15 @@ export default function Financeiro() {
         </div>
 
         <Card size="2" style={{ borderBottom: "none", boxShadow: "none" }}>
-          <Flex mb="3" align="center" gap="3" wrap="wrap">
-            <TextField.Root placeholder="Pesquisar por nome ou id..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} style={{ flexGrow: 1, minWidth: 260 }} />
-            <button type="button" onClick={() => setFiltersCollapsed((v) => !v)} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 12px", borderRadius: 999, fontSize: 12, fontWeight: 600, border: filtersCollapsed ? "1px solid var(--indigo-7)" : "1px solid var(--gray-6)", background: filtersCollapsed ? "var(--indigo-3)" : "var(--gray-2)", color: filtersCollapsed ? "var(--indigo-11)" : "var(--gray-10)", cursor: "pointer", whiteSpace: "nowrap", transition: "all 0.15s" }}>
-              <ChevronDown size={14} style={{ transform: filtersCollapsed ? "rotate(-90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
-              {filtersCollapsed ? "Filtros" : "Recolher"}
+          <Flex mb="2" align="center" gap="2" wrap="wrap">
+            {/* Filter icon-only toggle — compact, top-left of search row */}
+            <button type="button" title={filtersCollapsed ? "Mostrar filtros" : "Ocultar filtros"} onClick={() => setFiltersCollapsed((v) => !v)}
+              style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: 8, border: filtersCollapsed ? "1px solid var(--indigo-7)" : "1px solid var(--gray-5)", background: filtersCollapsed ? "var(--indigo-3)" : (hasFilters ? "var(--amber-3)" : "var(--gray-2)"), color: filtersCollapsed ? "var(--indigo-11)" : (hasFilters ? "var(--amber-11)" : "var(--gray-9)"), cursor: "pointer", transition: "all 0.15s", position: "relative" }}>
+              <Filter size={14} />
+              {hasFilters && <span style={{ position: "absolute", top: -3, right: -3, width: 8, height: 8, borderRadius: "50%", background: "var(--red-9)", border: "1px solid var(--gray-1)" }} />}
             </button>
-            {hasFilters && <button type="button" onClick={clearAll} style={{ padding: "5px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, border: "1px solid var(--red-7)", background: "var(--red-3)", color: "var(--red-11)", cursor: "pointer", whiteSpace: "nowrap", letterSpacing: "0.04em" }}>✕ Limpar filtros</button>}
+            <TextField.Root placeholder="Pesquisar por nome ou id..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} style={{ flex: "1 1 220px" }} />
+            {hasFilters && <button type="button" onClick={clearAll} style={{ padding: "5px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700, border: "1px solid var(--red-7)", background: "var(--red-3)", color: "var(--red-11)", cursor: "pointer", whiteSpace: "nowrap", letterSpacing: "0.04em" }}>✕ Limpar</button>}
           </Flex>
 
           <div style={{ overflow: "hidden", maxHeight: filtersCollapsed ? "0" : "600px", opacity: filtersCollapsed ? 0 : 1, transition: "max-height 0.25s ease, opacity 0.2s ease", pointerEvents: filtersCollapsed ? "none" : undefined }}>

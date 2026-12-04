@@ -468,6 +468,52 @@ export default function FinanceiroExpenses({ projectCodes, months, readOnly = fa
       {selectedCode === "__TODOS__" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ fontSize: 11, color: "var(--gray-8)" }}>Totais agregados por categoria — somente leitura. Selecione um projeto para editar.</div>
+          {/* ── TOTAL GERAL row — sums all categories + actualLineDetail across all project codes ── */}
+          {(() => {
+            const grandTotByMonth = months.map(mo => {
+              const mk = mo.ps.slice(0, 7);
+              const catSum = projectCodes.reduce((sum, code) => {
+                const d = effectiveAllData[code];
+                if (!d?.categories) return sum;
+                return sum + DEFAULT_CATEGORIES.reduce((cs, cat) => {
+                  return cs + (cat.fields || []).reduce((fs, f) => {
+                    if (d.categories[cat.name]?.[f.key]?.removed) return fs;
+                    return fs + numVal(d.categories[cat.name]?.[f.key]?.values?.[mk]);
+                  }, 0);
+                }, 0);
+              }, 0);
+              const detailSum = projectCodes.reduce((sum, code) => {
+                const d = effectiveAllData[code];
+                return sum + (d?.actualLineDetail || []).reduce((s, r) => s + (r.values?.[mk] || 0), 0);
+              }, 0);
+              return Math.round((catSum + detailSum) * 100) / 100;
+            });
+            const grandTotal = grandTotByMonth.reduce((s, v) => s + v, 0);
+            if (grandTotal === 0 && grandTotByMonth.every(v => v === 0)) return null;
+            return (
+              <div style={{ borderRadius: 8, background: "var(--gray-3)", border: "1px solid var(--gray-5)", overflow: "hidden" }}>
+                <div style={{ display: "flex", alignItems: "center", padding: "8px 14px" }}>
+                  <span style={{ fontWeight: 700, fontSize: 12, color: "var(--gray-11)", flexShrink: 0, width: 300, minWidth: 300 }}>TOTAL GERAL</span>
+                  <div style={{ display: "flex", gap: 0, flex: "1 1 auto" }}>
+                    {grandTotByMonth.map((v, i) => (
+                      <div key={months[i].ps} style={{ textAlign: "center", flex: "1 1 0", minWidth: 80 }}>
+                        <div style={{ fontSize: 9, fontWeight: 600, color: "var(--gray-9)" }}>{months[i].label.toUpperCase()}</div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: v !== 0 ? (v > 0 ? "var(--indigo-11)" : "var(--red-11)") : "var(--gray-7)" }}>
+                          {v !== 0 ? fmtCurrency(v) : "—"}
+                        </div>
+                      </div>
+                    ))}
+                    <div style={{ textAlign: "center", flex: "1 1 0", minWidth: 80, borderLeft: "1px solid var(--gray-5)", paddingLeft: 8 }}>
+                      <div style={{ fontSize: 9, fontWeight: 600, color: "var(--gray-9)" }}>TOTAL</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: grandTotal !== 0 ? (grandTotal > 0 ? "var(--indigo-11)" : "var(--red-11)") : "var(--gray-7)" }}>
+                        {grandTotal !== 0 ? fmtCurrency(grandTotal) : "—"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
           {/* actualLineDetail groups aggregated across all project codes */}
           {(() => {
             const fmtD = (v) => v ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(v) : '—';
