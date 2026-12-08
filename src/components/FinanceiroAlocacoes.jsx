@@ -98,23 +98,48 @@ function TermoPickerAlocacao({ userId, mesRef, currentTermoId, termos }) {
             style={{ width: "100%", padding: "8px 12px", textAlign: "left", fontSize: 12, border: "none", background: "none", cursor: "pointer", color: "var(--gray-9)", borderBottom: "1px solid var(--gray-4)" }}>
             — Nenhum —
           </button>
-          {termos.map(t => {
-            const mes = t.mesReferencia ? (() => { const [y,m] = t.mesReferencia.split("-").map(Number); return new Date(y, m-1, 1).toLocaleString("pt-BR", { month: "short", year: "2-digit" }).replace(".", ""); })() : "";
-            const short = (t.contratoNome || t.id || "").split("-").slice(-1)[0].trim() || (t.contratoNome || t.id);
-            return (
-              <button key={t.id} type="button" onMouseDown={e => { e.preventDefault(); e.stopPropagation(); select(t.id); }}
-                style={{ width: "100%", padding: "8px 12px", textAlign: "left", fontSize: 12, border: "none", background: t.id === current ? "var(--indigo-2)" : "none", cursor: "pointer", color: "var(--gray-12)", borderBottom: "1px solid var(--gray-3)", display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ width: 14, height: 14, borderRadius: 999, border: `2px solid ${t.id === current ? "var(--indigo-9)" : "var(--gray-6)"}`, background: t.id === current ? "var(--indigo-9)" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  {t.id === current && <span style={{ fontSize: 7, color: "#fff", fontWeight: 900 }}>✓</span>}
-                </span>
-                <div>
-                  {mes && <span style={{ fontSize: 10, fontWeight: 800, color: "var(--indigo-11)", marginRight: 4 }}>{mes}</span>}
-                  <span style={{ fontWeight: 600, fontSize: 11 }}>{short}</span>
-                  {t.codigoProjeto && <div style={{ fontSize: 9, color: "var(--gray-9)", marginTop: 1 }}>{t.codigoProjeto}</div>}
-                </div>
-              </button>
-            );
-          })}
+          {(() => {
+            const criados = termos.filter(t => !t.status || t.status === "Criado").sort((a, b) => (b.mesReferencia || "").localeCompare(a.mesReferencia || ""));
+            const others = termos.filter(t => t.status && t.status !== "Criado").sort((a, b) => (b.mesReferencia || "").localeCompare(a.mesReferencia || ""));
+            const sorted = [...criados, ...others];
+            return sorted.map((t, tidx) => {
+              const mes = t.mesReferencia ? (() => { const [y,m] = t.mesReferencia.split("-").map(Number); return new Date(y, m-1, 1).toLocaleString("pt-BR", { month: "short", year: "2-digit" }).replace(".", ""); })() : "";
+              const short = (t.contratoNome || t.id || "").split("-").slice(-1)[0].trim() || (t.contratoNome || t.id);
+              const isCriado = !t.status || t.status === "Criado";
+              const needsSeparator = !isCriado && (tidx === 0 || (!sorted[tidx-1].status || sorted[tidx-1].status === "Criado"));
+              const isSel = t.id === current;
+              if (!isCriado) {
+                return (
+                  <React.Fragment key={t.id}>
+                    {needsSeparator && <div style={{ padding: "5px 10px", fontSize: 9, fontWeight: 700, color: "var(--gray-7)", textTransform: "uppercase", letterSpacing: "0.07em", background: "var(--gray-3)", borderTop: "1px solid var(--gray-4)", borderBottom: "1px solid var(--gray-4)" }}>Outros termos (somente leitura)</div>}
+                    <div style={{ width: "100%", padding: "8px 12px", textAlign: "left", fontSize: 12, background: isSel ? "rgba(99,102,241,0.08)" : "none", color: "var(--gray-8)", borderBottom: "1px solid var(--gray-3)", display: "flex", alignItems: "center", gap: 8, opacity: 0.6, cursor: "default" }}>
+                      <span style={{ width: 14, height: 14, borderRadius: 999, border: `2px solid ${isSel ? "var(--indigo-7)" : "var(--gray-5)"}`, background: isSel ? "var(--indigo-6)" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        {isSel && <span style={{ fontSize: 7, color: "#fff", fontWeight: 900 }}>✓</span>}
+                      </span>
+                      <div>
+                        {mes && <span style={{ fontSize: 10, fontWeight: 800, color: "var(--gray-8)", marginRight: 4 }}>{mes}</span>}
+                        <span style={{ fontWeight: 600, fontSize: 11 }}>{t.contratoNome || short}</span>
+                        {t.status && <div style={{ fontSize: 9, color: "var(--gray-7)", marginTop: 1 }}>{t.status} 🔒</div>}
+                      </div>
+                    </div>
+                  </React.Fragment>
+                );
+              }
+              return (
+                <button key={t.id} type="button" onMouseDown={e => { e.preventDefault(); e.stopPropagation(); select(t.id); }}
+                  style={{ width: "100%", padding: "8px 12px", textAlign: "left", fontSize: 12, border: "none", background: isSel ? "var(--indigo-2)" : "none", cursor: "pointer", color: "var(--gray-12)", borderBottom: "1px solid var(--gray-3)", display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ width: 14, height: 14, borderRadius: 999, border: `2px solid ${isSel ? "var(--indigo-9)" : "var(--gray-6)"}`, background: isSel ? "var(--indigo-9)" : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    {isSel && <span style={{ fontSize: 7, color: "#fff", fontWeight: 900 }}>✓</span>}
+                  </span>
+                  <div>
+                    {mes && <span style={{ fontSize: 10, fontWeight: 800, color: "var(--indigo-11)", marginRight: 4 }}>{mes}</span>}
+                    <span style={{ fontWeight: 600, fontSize: 11 }}>{t.contratoNome || short}</span>
+                    {t.codigoProjeto && <div style={{ fontSize: 9, color: "var(--gray-9)", marginTop: 1 }}>{t.codigoProjeto}</div>}
+                  </div>
+                </button>
+              );
+            });
+          })()}
           {termos.length === 0 && <div style={{ padding: "10px", fontSize: 11, color: "var(--gray-8)" }}>Nenhum termo emitido.</div>}
         </div>
       )}
@@ -135,8 +160,9 @@ export default function FinanceiroAlocacoes() {
   useEffect(() => { return onSnapshot(query(collection(db, "squads")), s => setSquads(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => {}); }, []);
   useEffect(() => {
     return onSnapshot(collection(db, "financeiro_emissao_termos"), snap => {
-      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-        .filter(t => !t.status || t.status === "Criado");
+      // Load ALL termos so existing assignments display correct names.
+      // The picker separates selectable (Criado) from read-only (others).
+      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       all.sort((a, b) => {
         const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
         const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);

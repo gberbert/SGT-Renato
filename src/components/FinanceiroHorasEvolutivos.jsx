@@ -172,11 +172,12 @@ function TermoPicker({ ticketId, escopo, currentValue, termos }) {
     setOpen(false);
   };
 
-  // Sorted list (mesReferencia desc, most recent first)
-  const sortedTermos = useMemo(
-    () => [...termos].sort((a, b) => (b.mesReferencia || "").localeCompare(a.mesReferencia || "")),
-    [termos]
-  );
+  // Sorted list: Criado (selectable) first, then others (read-only), each group by mesReferencia desc
+  const sortedTermos = useMemo(() => {
+    const criados = termos.filter(t => !t.status || t.status === "Criado").sort((a, b) => (b.mesReferencia || "").localeCompare(a.mesReferencia || ""));
+    const others = termos.filter(t => t.status && t.status !== "Criado").sort((a, b) => (b.mesReferencia || "").localeCompare(a.mesReferencia || ""));
+    return [...criados, ...others];
+  }, [termos]);
   const labels = selected.map(id => {
     const t = termos.find(x => x.id === id);
     if (!t) return id;
@@ -217,7 +218,7 @@ function TermoPicker({ ticketId, escopo, currentValue, termos }) {
             style={{ width: "100%", padding: "7px 10px", textAlign: "left", fontSize: 11, border: "none", background: "none", cursor: "pointer", color: "var(--gray-9)", borderBottom: "1px solid var(--gray-4)" }}>
             — Nenhum —
           </button>
-          {sortedTermos.map(t => {
+          {sortedTermos.map((t, tidx) => {
             const mes = t.mesReferencia ? (() => {
               const [y, m] = t.mesReferencia.split("-").map(Number);
               return new Date(y, m - 1, 1).toLocaleString("pt-BR", { month: "short", year: "2-digit" }).replace(".", "");
@@ -227,8 +228,33 @@ function TermoPicker({ ticketId, escopo, currentValue, termos }) {
             const count = isDemanda ? selected.filter(id => id === t.id).length : (selected.includes(t.id) ? 1 : 0);
             const occupiedSlots = selected.map((id, i) => ({ id, i })).filter(x => x.id === t.id);
             const canAdd = selected.length < MAX_TERMOS;
+            const isCriado = !t.status || t.status === "Criado";
+            // Separator before the first non-Criado termo
+            const isFirstOther = !isCriado && (tidx === 0 || (!(!sortedTermos[tidx-1].status || sortedTermos[tidx-1].status === "Criado")));
+            const needsSeparator = !isCriado && (tidx === 0 || (!sortedTermos[tidx-1].status || sortedTermos[tidx-1].status === "Criado"));
             if (!isDemanda) {
               const isSel = count > 0;
+              if (!isCriado) {
+                // Non-Criado: read-only display, no interaction
+                return (
+                  <React.Fragment key={t.id}>
+                    {needsSeparator && <div style={{ padding: "5px 10px", fontSize: 9, fontWeight: 700, color: "var(--gray-7)", textTransform: "uppercase", letterSpacing: "0.07em", background: "var(--gray-3)", borderTop: "1px solid var(--gray-4)", borderBottom: "1px solid var(--gray-4)" }}>Outros termos (somente leitura)</div>}
+                    <div style={{ width: "100%", padding: "7px 10px", textAlign: "left", fontSize: 12, borderLeft: `3px solid ${cColor}66`, background: isSel ? `${cColor}10` : "none", color: "var(--gray-8)", borderBottom: "1px solid var(--gray-3)", display: "flex", alignItems: "center", gap: 7, opacity: 0.6, cursor: "default" }}>
+                      <span style={{ width: 14, height: 14, borderRadius: 999, border: `2px solid ${isSel ? cColor : "var(--gray-5)"}`, background: isSel ? `${cColor}60` : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        {isSel && <span style={{ fontSize: 8, color: "#fff", fontWeight: 900 }}>✓</span>}
+                      </span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "nowrap" }}>
+                          {mes && <span style={{ fontSize: 10, fontWeight: 800, color: `${cColor}99`, flexShrink: 0 }}>{mes}</span>}
+                          <span style={{ fontWeight: 600, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.contratoNome || short}</span>
+                        </div>
+                        {t.status && <div style={{ fontSize: 9, color: "var(--gray-7)", marginTop: 1 }}>{t.status}</div>}
+                      </div>
+                      <span style={{ fontSize: 9, color: "var(--gray-7)", flexShrink: 0 }}>🔒</span>
+                    </div>
+                  </React.Fragment>
+                );
+              }
               return (
                 <button key={t.id} type="button" onClick={() => toggleSingle(t.id)}
                   style={{ width: "100%", padding: "7px 10px", textAlign: "left", fontSize: 12, border: "none", borderLeft: `3px solid ${cColor}`, background: isSel ? `${cColor}15` : "none", cursor: "pointer", color: "var(--gray-12)", borderBottom: "1px solid var(--gray-3)", display: "flex", alignItems: "center", gap: 7 }}>
@@ -238,7 +264,7 @@ function TermoPicker({ ticketId, escopo, currentValue, termos }) {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "nowrap" }}>
                       {mes && <span style={{ fontSize: 10, fontWeight: 800, color: cColor, flexShrink: 0 }}>{mes}</span>}
-                      <span style={{ fontWeight: 600, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{short}</span>
+                      <span style={{ fontWeight: 600, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.contratoNome || short}</span>
                     </div>
                     {t.contratoNome && <div style={{ fontSize: 9, color: cColor, opacity: 0.8, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.contratoNome}</div>}
                     {t.codigoProjeto && <div style={{ fontSize: 9, color: "var(--gray-9)", marginTop: 1 }}>{t.codigoProjeto}</div>}
@@ -248,6 +274,24 @@ function TermoPicker({ ticketId, escopo, currentValue, termos }) {
             }
             // ── DEMANDA: +/− counter row per term ────────────────
             const nextSlotColor = MILESTONE_COLORS[selected.length] || "#a5b4fc";
+            if (!isCriado) {
+              // Non-Criado DEMANDA: read-only
+              return (
+                <React.Fragment key={t.id}>
+                  {needsSeparator && <div style={{ padding: "5px 10px", fontSize: 9, fontWeight: 700, color: "var(--gray-7)", textTransform: "uppercase", letterSpacing: "0.07em", background: "var(--gray-3)", borderTop: "1px solid var(--gray-4)", borderBottom: "1px solid var(--gray-4)" }}>Outros termos (somente leitura)</div>}
+                  <div style={{ padding: "6px 10px", borderLeft: `3px solid ${cColor}66`, borderBottom: "1px solid var(--gray-3)", display: "flex", alignItems: "center", gap: 8, opacity: 0.5, cursor: "default" }}>
+                    <div style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
+                      <div style={{ fontSize: 11, color: "var(--gray-10)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {mes && <span style={{ fontSize: 10, fontWeight: 800, color: `${cColor}99`, marginRight: 4 }}>{mes}</span>}
+                        <span style={{ fontWeight: 600 }}>{t.contratoNome || short}</span>
+                      </div>
+                      {t.status && <div style={{ fontSize: 9, color: "var(--gray-7)", marginTop: 1 }}>{t.status}</div>}
+                    </div>
+                    <span style={{ fontSize: 9, color: "var(--gray-7)", flexShrink: 0 }}>🔒</span>
+                  </div>
+                </React.Fragment>
+              );
+            }
             return (
               <div key={t.id} onClick={() => { if (canAdd) addTermo(t.id); }} style={{ padding: "6px 10px", borderLeft: `3px solid ${cColor}`, borderBottom: "1px solid var(--gray-3)", display: "flex", alignItems: "center", gap: 8, background: count > 0 ? `${cColor}15` : "none", cursor: canAdd ? "pointer" : "default" }}>
                 {/* Milestone badges for occupied slots */}
@@ -438,8 +482,9 @@ export default function FinanceiroHorasEvolutivos({ escopoFilter, hideCols = [],
   useEffect(() => {
     // No orderBy to avoid excluding docs without createdAt field
     return onSnapshot(collection(db, "financeiro_emissao_termos"), snap => {
-      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-        .filter(t => !t.status || t.status === "Criado");
+      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // Note: load ALL termos so existing assignments display correct names.
+      // The picker separates selectable (Criado) from read-only (others).
       all.sort((a, b) => {
         const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
         const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
