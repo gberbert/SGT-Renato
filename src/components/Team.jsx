@@ -313,8 +313,16 @@ export default function Team({ currentUser }) {
       const matchCode = code && selectedProjectCodes.has(code);
       if (!matchSemCodigo && !matchCode) return false;
     }
+    if (selectedRoles.size > 0) {
+      const userRoles = (membershipRoles.get(u.id) || []).map(r => r.role || "").filter(Boolean);
+      if (!userRoles.some(r => selectedRoles.has(r))) return false;
+    }
+    if (selectedEscopos.size > 0) {
+      const userEscopos = (membershipRoles.get(u.id) || []).map(r => r.escopoPrincipal || "").filter(Boolean);
+      if (!userEscopos.some(e => selectedEscopos.has(e))) return false;
+    }
     return true;
-  }), [userSearchTerm, usersSorted, selectedSquads, membership, selectedStatuses, selectedFoundations, selectedProjectCodes]);
+  }), [userSearchTerm, usersSorted, selectedSquads, membership, selectedStatuses, selectedFoundations, selectedProjectCodes, selectedRoles, selectedEscopos, membershipRoles]);
 
   const contratoBreakdown = useMemo(() => {
     const map = {};
