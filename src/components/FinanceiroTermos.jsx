@@ -365,6 +365,9 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
     return getTicketH(t);
   };
 
+  // Hours overrides per alocacao (key = alocacao.id) — overrides auto-calculated capacity hours
+  const [horasOverrides, setHorasOverrides] = useState(termo.horasOverrides || {});
+  const getEffectiveHoras = (aId, uId) => horasOverrides[aId] != null ? Number(horasOverrides[aId]) : calcHoras(uId);
   // RC overrides per alocacao (key = alocacao.id)
   const [rcOverrides, setRcOverrides] = useState(termo.rcOverrides || {});
   // Hours overrides per ticket (key = ticket.id) for DEMANDA and DEMANDA FAST blocks
@@ -382,8 +385,8 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
   };
 
   const arcTotal   = arcDisplay.reduce((s, x) => s + numVal(String(x.valorBase || 0)), 0);
-  const alocHrsTotal = r1t(alocacoes.reduce((s, a) => s + calcHoras(a.userId), 0));
-  const alocTotal  = alocacoes.reduce((s, a) => { const u = allUsers.find(x => x.id === a.userId); const baseRc = parseFloat(String(u?.rc || "0").replace(",", ".")) || 0; const rc = rcOverrides[a.id] != null ? Number(rcOverrides[a.id]) : baseRc; return s + calcHoras(a.userId) * rc; }, 0);
+  const alocHrsTotal = r1t(alocacoes.reduce((s, a) => s + getEffectiveHoras(a.id, a.userId), 0));
+  const alocTotal  = alocacoes.reduce((s, a) => { const u = allUsers.find(x => x.id === a.userId); const baseRc = parseFloat(String(u?.rc || "0").replace(",", ".")) || 0; const rc = rcOverrides[a.id] != null ? Number(rcOverrides[a.id]) : baseRc; return s + getEffectiveHoras(a.id, a.userId) * rc; }, 0);
   const demHrsTotal = r1t(ticketsDemanda.reduce((s, t) => s + getEffectiveTicketH(t), 0));
   const demTotal   = ticketsDemanda.reduce((s, t) => s + getEffectiveTicketH(t) * valorBase, 0);
   const fastHrsTotal = r1t(ticketsFast.reduce((s, t) => s + getEffectiveTicketH(t), 0));
@@ -444,6 +447,7 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
       await onSave(termo.id, {
         contratoId, contratoNome, mesReferencia, codigoProjeto, status,
         valorHoraBase: valorHoraOverride != null ? Number(valorHoraOverride) : null,
+        horasOverrides: Object.keys(horasOverrides).length > 0 ? horasOverrides : null,
         rcOverrides: Object.keys(rcOverrides).length > 0 ? rcOverrides : null,
         demHrsOverrides: Object.keys(demHrsOverrides).length > 0 ? demHrsOverrides : null,
         itensAdicionais: itensAdicionais.map(x => ({ id: x.id || uid(), descricao: x.descricao || "", observacao: x.observacao || "", valor: numVal(String(x.valor || 0)) })),
@@ -698,7 +702,27 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
                               </span>
                             )}
                           </td>
-                          <td style={TDR}>{h}h</td>
+                          <td style={{ ...TDR, background: horasOverrides[a.id] != null ? "rgba(167,139,250,0.08)" : undefined, color: horasOverrides[a.id] != null ? "#a78bfa" : undefined }}>
+                            {editing ? (
+                              <div style={{ display: "flex", alignItems: "center", gap: 3, justifyContent: "flex-end" }}>
+                                <input type="number" min={0} step={0.5}
+                                  value={horasOverrides[a.id] != null ? horasOverrides[a.id] : h}
+                                  onChange={e => setHorasOverrides(p => ({ ...p, [a.id]: e.target.value !== "" ? Number(e.target.value) : null }))}
+                                  style={{ width: 68, padding: "2px 5px", textAlign: "right", fontSize: 12, fontWeight: 700, borderRadius: 5, border: horasOverrides[a.id] != null ? "1px solid rgba(167,139,250,0.7)" : "1px solid var(--gray-6)", background: horasOverrides[a.id] != null ? "rgba(167,139,250,0.08)" : "var(--gray-1)", color: horasOverrides[a.id] != null ? "#a78bfa" : "var(--gray-12)", outline: "none" }}
+                                />
+                                {horasOverrides[a.id] != null && (
+                                  <button type="button" title={`Resetar para ${h}h (calculado)`}
+                                    onClick={() => setHorasOverrides(p => { const n = { ...p }; delete n[a.id]; return n; })}
+                                    style={{ padding: "1px 4px", borderRadius: 4, border: "1px solid rgba(167,139,250,0.5)", background: "rgba(167,139,250,0.1)", color: "#a78bfa", fontSize: 9, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>↺</button>
+                                )}
+                              </div>
+                            ) : (
+                              <span>
+                                {getEffectiveHoras(a.id, a.userId)}h
+                                {horasOverrides[a.id] != null && <span style={{ marginLeft: 3, fontSize: 9, fontWeight: 900, color: "#a78bfa" }}>✎</span>}
+                              </span>
+                            )}
+                          </td>
                           <td style={{ ...TDR, color: "#a78bfa" }}>{fmtCurrency(v)}</td>
                         </tr>
                       );
