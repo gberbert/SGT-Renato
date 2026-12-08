@@ -133,6 +133,7 @@ export default function Team({ currentUser }) {
   const [selectedFoundations, setSelectedFoundations] = useState(new Set());
   const [selectedProjectCodes, setSelectedProjectCodes] = useState(new Set());
   const [selectedRoles, setSelectedRoles] = useState(new Set());
+  const [selectedEscopos, setSelectedEscopos] = useState(new Set());
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
@@ -220,9 +221,10 @@ export default function Team({ currentUser }) {
       for (const member of (Array.isArray(squad.users) ? squad.users : [])) {
         const uid = typeof member === 'string' ? member : member?.id;
         const role = typeof member === 'string' ? '' : (member?.role || '');
+        const escopoPrincipal = typeof member === 'string' ? '' : (member?.escopoPrincipal || '');
         if (!uid) continue;
         if (!map.has(uid)) map.set(uid, []);
-        map.get(uid).push({ squadId: squad.id, squadName: squad.name || squad.key || squad.sigla || squad.id, role });
+        map.get(uid).push({ squadId: squad.id, squadName: squad.name || squad.key || squad.sigla || squad.id, role, escopoPrincipal });
       }
     }
     return map;
@@ -284,8 +286,12 @@ export default function Team({ currentUser }) {
       const userRoles = (membershipRoles.get(u.id) || []).map(r => r.role || "").filter(Boolean);
       if (!userRoles.some(r => selectedRoles.has(r))) return false;
     }
+    if (selectedEscopos.size > 0) {
+      const userEscopos = (membershipRoles.get(u.id) || []).map(r => r.escopoPrincipal || "").filter(Boolean);
+      if (!userEscopos.some(e => selectedEscopos.has(e))) return false;
+    }
     return true;
-  }), [userSearchTerm, usersSorted, selectedSquads, membership, selectedStatuses, selectedContracts, selectedFoundations, selectedProjectCodes, selectedRoles, membershipRoles]);
+  }), [userSearchTerm, usersSorted, selectedSquads, membership, selectedStatuses, selectedContracts, selectedFoundations, selectedProjectCodes, selectedRoles, selectedEscopos, membershipRoles]);
 
   // Breakdown for stat cards: use all filters EXCEPT contract so cards always stay visible
   const usersFilteredNoContract = useMemo(() => usersSorted.filter((u) => {
@@ -465,7 +471,7 @@ export default function Team({ currentUser }) {
                 {filtersCollapsed ? "Filtros" : "Recolher"}
               </button>
 
-              {(userSearchTerm || selectedStatuses.size > 0 || selectedSquads.size > 0 || selectedContracts.size > 0 || selectedFoundations.size > 0 || selectedProjectCodes.size > 0 || selectedRoles.size > 0) && (
+              {(userSearchTerm || selectedStatuses.size > 0 || selectedSquads.size > 0 || selectedContracts.size > 0 || selectedFoundations.size > 0 || selectedProjectCodes.size > 0 || selectedRoles.size > 0 || selectedEscopos.size > 0) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -476,6 +482,7 @@ export default function Team({ currentUser }) {
                     setSelectedFoundations(new Set());
                     setSelectedProjectCodes(new Set());
                     setSelectedRoles(new Set());
+                    setSelectedEscopos(new Set());
                   }}
                   style={{
                     padding: "5px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700,
@@ -558,7 +565,7 @@ export default function Team({ currentUser }) {
               )}
             </Flex>
 
-            {/* Row 3: PAPEL NA SQUAD */}
+            {/* Row 3: PAPEL NA SQUAD | ESCOPO PRINCIPAL */}
             <Flex mb="1" align="center" gap="3" wrap="wrap">
               <Flex align="center" gap="2" wrap="wrap">
                 <Text size="1" weight="bold" style={{ textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--gray-10)" }}>PAPEL NA SQUAD</Text>
@@ -572,6 +579,21 @@ export default function Team({ currentUser }) {
                 })()}
                 {selectedRoles.size > 0 && (
                   <button type="button" onClick={() => setSelectedRoles(new Set())} style={clearStyle}>✕</button>
+                )}
+              </Flex>
+              <div style={{ width: 1, height: 20, background: "var(--gray-5)", flexShrink: 0 }} />
+              <Flex align="center" gap="2" wrap="wrap">
+                <Text size="1" weight="bold" style={{ textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--gray-10)" }}>ESCOPO PRINCIPAL</Text>
+                {(() => {
+                  const escopoSet = new Set();
+                  usersSorted.forEach(u => { (membershipRoles.get(u.id) || []).forEach(r => { if (r.escopoPrincipal) escopoSet.add(r.escopoPrincipal); }); });
+                  return [...escopoSet].sort().map((e) => (
+                    <button key={e} type="button" onClick={() => makeToggle(setSelectedEscopos)(e)}
+                      style={tagStyle(selectedEscopos.has(e), "teal")}>{e}</button>
+                  ));
+                })()}
+                {selectedEscopos.size > 0 && (
+                  <button type="button" onClick={() => setSelectedEscopos(new Set())} style={clearStyle}>✕</button>
                 )}
               </Flex>
             </Flex>
