@@ -438,7 +438,8 @@ export default function FinanceiroHorasEvolutivos({ escopoFilter, hideCols = [],
   useEffect(() => {
     // No orderBy to avoid excluding docs without createdAt field
     return onSnapshot(collection(db, "financeiro_emissao_termos"), snap => {
-      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(t => !t.status || t.status === "Criado");
       all.sort((a, b) => {
         const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
         const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
