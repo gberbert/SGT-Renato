@@ -132,6 +132,7 @@ export default function Team({ currentUser }) {
   const [selectedContracts, setSelectedContracts] = useState(new Set());
   const [selectedFoundations, setSelectedFoundations] = useState(new Set());
   const [selectedProjectCodes, setSelectedProjectCodes] = useState(new Set());
+  const [selectedRoles, setSelectedRoles] = useState(new Set());
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
@@ -279,8 +280,12 @@ export default function Team({ currentUser }) {
       const matchCode = code && selectedProjectCodes.has(code);
       if (!matchSemCodigo && !matchCode) return false;
     }
+    if (selectedRoles.size > 0) {
+      const userRoles = (membershipRoles.get(u.id) || []).map(r => r.role || "").filter(Boolean);
+      if (!userRoles.some(r => selectedRoles.has(r))) return false;
+    }
     return true;
-  }), [userSearchTerm, usersSorted, selectedSquads, membership, selectedStatuses, selectedContracts, selectedFoundations, selectedProjectCodes]);
+  }), [userSearchTerm, usersSorted, selectedSquads, membership, selectedStatuses, selectedContracts, selectedFoundations, selectedProjectCodes, selectedRoles, membershipRoles]);
 
   // Breakdown for stat cards: use all filters EXCEPT contract so cards always stay visible
   const usersFilteredNoContract = useMemo(() => usersSorted.filter((u) => {
@@ -460,7 +465,7 @@ export default function Team({ currentUser }) {
                 {filtersCollapsed ? "Filtros" : "Recolher"}
               </button>
 
-              {(userSearchTerm || selectedStatuses.size > 0 || selectedSquads.size > 0 || selectedContracts.size > 0 || selectedFoundations.size > 0 || selectedProjectCodes.size > 0) && (
+              {(userSearchTerm || selectedStatuses.size > 0 || selectedSquads.size > 0 || selectedContracts.size > 0 || selectedFoundations.size > 0 || selectedProjectCodes.size > 0 || selectedRoles.size > 0) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -470,6 +475,7 @@ export default function Team({ currentUser }) {
                     setSelectedContracts(new Set());
                     setSelectedFoundations(new Set());
                     setSelectedProjectCodes(new Set());
+                    setSelectedRoles(new Set());
                   }}
                   style={{
                     padding: "5px 14px", borderRadius: 999, fontSize: 12, fontWeight: 700,
@@ -552,7 +558,25 @@ export default function Team({ currentUser }) {
               )}
             </Flex>
 
-            {/* Row 3: CÓD. PROJETO */}
+            {/* Row 3: PAPEL NA SQUAD */}
+            <Flex mb="1" align="center" gap="3" wrap="wrap">
+              <Flex align="center" gap="2" wrap="wrap">
+                <Text size="1" weight="bold" style={{ textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--gray-10)" }}>PAPEL NA SQUAD</Text>
+                {(() => {
+                  const roleSet = new Set();
+                  usersSorted.forEach(u => { (membershipRoles.get(u.id) || []).forEach(r => { if (r.role) roleSet.add(r.role); }); });
+                  return [...roleSet].sort().map((role) => (
+                    <button key={role} type="button" onClick={() => makeToggle(setSelectedRoles)(role)}
+                      style={tagStyle(selectedRoles.has(role), "amber")}>{role}</button>
+                  ));
+                })()}
+                {selectedRoles.size > 0 && (
+                  <button type="button" onClick={() => setSelectedRoles(new Set())} style={clearStyle}>✕</button>
+                )}
+              </Flex>
+            </Flex>
+
+            {/* Row 4: CÓD. PROJETO */}
             <Flex mb="1" align="center" gap="3" wrap="wrap">
               <Flex align="center" gap="2" wrap="wrap">
                 <Text size="1" weight="bold" style={{ textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--gray-10)" }}>CÓD. PROJETO</Text>
