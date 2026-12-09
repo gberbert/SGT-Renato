@@ -434,6 +434,102 @@ export const deleteGrupoAtendimento = async (grupoId) => {
   }
 };
 
+// ── Equipes ──────────────────────────────────────────────────────────────────
+export const subscribeToEquipes = (callback) => {
+  const q = query(collection(db, 'equipes'), orderBy('nome', 'asc'));
+  return onSnapshot(q, (snapshot) => {
+    callback(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+  });
+};
+
+export const saveEquipe = async (data) => {
+  try {
+    const payload = { nome: data.nome, updatedAt: serverTimestamp() };
+    if (data.id) {
+      await updateDoc(doc(db, 'equipes', data.id), payload);
+    } else {
+      await addDoc(collection(db, 'equipes'), { ...payload, createdAt: serverTimestamp() });
+    }
+  } catch (e) { console.error('Erro ao salvar equipe:', e); throw e; }
+};
+
+export const deleteEquipe = async (id) => {
+  try { await deleteDoc(doc(db, 'equipes', id)); }
+  catch (e) { console.error('Erro ao excluir equipe:', e); throw e; }
+};
+
+// ── Classificação Sistemas ───────────────────────────────────────────────────
+export const subscribeToClassificacaoSistemas = (callback) => {
+  const q = query(collection(db, 'classificacaoSistemas'), orderBy('nome', 'asc'));
+  return onSnapshot(q, (snapshot) => {
+    callback(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+  });
+};
+
+export const saveClassificacaoSistema = async (data) => {
+  try {
+    const payload = { nome: data.nome, updatedAt: serverTimestamp() };
+    if (data.id) {
+      await updateDoc(doc(db, 'classificacaoSistemas', data.id), payload);
+    } else {
+      await addDoc(collection(db, 'classificacaoSistemas'), { ...payload, createdAt: serverTimestamp() });
+    }
+  } catch (e) { console.error('Erro ao salvar classificação:', e); throw e; }
+};
+
+export const deleteClassificacaoSistema = async (id) => {
+  try { await deleteDoc(doc(db, 'classificacaoSistemas', id)); }
+  catch (e) { console.error('Erro ao excluir classificação:', e); throw e; }
+};
+
+// ── Tipo Atendimento ─────────────────────────────────────────────────────────
+export const subscribeToTiposAtendimento = (callback) => {
+  const q = query(collection(db, 'tipoAtendimento'), orderBy('nome', 'asc'));
+  return onSnapshot(q, (snapshot) => {
+    callback(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+  });
+};
+
+export const saveTipoAtendimento = async (data) => {
+  try {
+    const payload = { nome: data.nome, updatedAt: serverTimestamp() };
+    if (data.id) {
+      await updateDoc(doc(db, 'tipoAtendimento', data.id), payload);
+    } else {
+      await addDoc(collection(db, 'tipoAtendimento'), { ...payload, createdAt: serverTimestamp() });
+    }
+  } catch (e) { console.error('Erro ao salvar tipo atendimento:', e); throw e; }
+};
+
+export const deleteTipoAtendimento = async (id) => {
+  try { await deleteDoc(doc(db, 'tipoAtendimento', id)); }
+  catch (e) { console.error('Erro ao excluir tipo atendimento:', e); throw e; }
+};
+
+// ── ARC/RRC ──────────────────────────────────────────────────────────────────
+export const subscribeToArcRrc = (callback) => {
+  const q = query(collection(db, 'arcRrc'), orderBy('nome', 'asc'));
+  return onSnapshot(q, (snapshot) => {
+    callback(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+  });
+};
+
+export const saveArcRrc = async (data) => {
+  try {
+    const payload = { nome: data.nome, updatedAt: serverTimestamp() };
+    if (data.id) {
+      await updateDoc(doc(db, 'arcRrc', data.id), payload);
+    } else {
+      await addDoc(collection(db, 'arcRrc'), { ...payload, createdAt: serverTimestamp() });
+    }
+  } catch (e) { console.error('Erro ao salvar ARC/RRC:', e); throw e; }
+};
+
+export const deleteArcRrc = async (id) => {
+  try { await deleteDoc(doc(db, 'arcRrc', id)); }
+  catch (e) { console.error('Erro ao excluir ARC/RRC:', e); throw e; }
+};
+
 // Seed Squad Roles from Cloud Function
 export const seedSquadRoles = async () => {
   try {

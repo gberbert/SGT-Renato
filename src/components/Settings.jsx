@@ -33,6 +33,18 @@ import {
   subscribeToGruposAtendimento,
   saveGrupoAtendimento,
   deleteGrupoAtendimento,
+  subscribeToEquipes,
+  saveEquipe,
+  deleteEquipe,
+  subscribeToClassificacaoSistemas,
+  saveClassificacaoSistema,
+  deleteClassificacaoSistema,
+  subscribeToTiposAtendimento,
+  saveTipoAtendimento,
+  deleteTipoAtendimento,
+  subscribeToArcRrc,
+  saveArcRrc,
+  deleteArcRrc,
 } from '../services/settingsService';
 import { Loader2, Trash2, Settings2, Database, Edit2, Zap, Shield, Key, Search, ShieldCheck, Download } from 'lucide-react';
 import { Users, LayoutGrid, CheckSquare, Layers, Plus, Briefcase, Bot, Brain } from 'lucide-react';
@@ -76,6 +88,26 @@ const Settings = ({ userRole = 'admin' }) => {
   const [gruposAtendimento, setGruposAtendimento] = useState([]);
   const [loadingGrupos, setLoadingGrupos] = useState(true);
   const [grupoNameFilter, setGrupoNameFilter] = useState('');
+
+  // ── Parâmetros de Sistemas ────────────────────────────────────────────────
+  const [systemsSubTab, setSystemsSubTab] = useState('sistemas');
+
+  const [equipes, setEquipes] = useState([]);
+  const [loadingEquipes, setLoadingEquipes] = useState(true);
+
+  const [classificacaoSistemas, setClassificacaoSistemas] = useState([]);
+  const [loadingClassificacao, setLoadingClassificacao] = useState(true);
+
+  const [tiposAtendimento, setTiposAtendimento] = useState([]);
+  const [loadingTiposAtendimento, setLoadingTiposAtendimento] = useState(true);
+
+  const [arcRrcList, setArcRrcList] = useState([]);
+  const [loadingArcRrc, setLoadingArcRrc] = useState(true);
+
+  // Generic modal for all 4 param collections
+  const [isParamModalOpen, setIsParamModalOpen] = useState(false);
+  const [paramModalConfig, setParamModalConfig] = useState({ title: '', collection: '', data: { id: '', nome: '' } });
+  const [savingParam, setSavingParam] = useState(false);
 
   const [components, setComponents] = useState([]);
   const [loadingComponents, setLoadingComponents] = useState(true);
@@ -183,6 +215,22 @@ const Settings = ({ userRole = 'admin' }) => {
       setGruposAtendimento(data);
       setLoadingGrupos(false);
     });
+    const unsubscribeEquipes = subscribeToEquipes((data) => {
+      setEquipes(data);
+      setLoadingEquipes(false);
+    });
+    const unsubscribeClassificacao = subscribeToClassificacaoSistemas((data) => {
+      setClassificacaoSistemas(data);
+      setLoadingClassificacao(false);
+    });
+    const unsubscribeTiposAtendimento = subscribeToTiposAtendimento((data) => {
+      setTiposAtendimento(data);
+      setLoadingTiposAtendimento(false);
+    });
+    const unsubscribeArcRrc = subscribeToArcRrc((data) => {
+      setArcRrcList(data);
+      setLoadingArcRrc(false);
+    });
     const unsubscribeSquads = subscribeToProjectSquads('all', (data) => {
       setSquads(data);
     });
@@ -240,6 +288,10 @@ const Settings = ({ userRole = 'admin' }) => {
       unsubscribeUsers();
       unsubscribeSystems();
       unsubscribeGrupos();
+      unsubscribeEquipes();
+      unsubscribeClassificacao();
+      unsubscribeTiposAtendimento();
+      unsubscribeArcRrc();
       unsubscribeSquads();
       unsubscribeComponents();
       unsubscribeCustomFields();
@@ -419,6 +471,47 @@ const Settings = ({ userRole = 'admin' }) => {
       } catch (error) {
         alert("Erro ao enviar e-mail: " + error.message);
       }
+    }
+  };
+
+  // ── Parâmetros de Sistemas handlers ──────────────────────────────────────
+  const openNewParamModal = (title, collectionKey) => {
+    setParamModalConfig({ title, collection: collectionKey, data: { id: '', nome: '' } });
+    setIsParamModalOpen(true);
+  };
+
+  const openEditParamModal = (title, collectionKey, item) => {
+    setParamModalConfig({ title, collection: collectionKey, data: { id: item.id, nome: item.nome || '' } });
+    setIsParamModalOpen(true);
+  };
+
+  const handleSaveParam = async (e) => {
+    e.preventDefault();
+    if (!paramModalConfig.data.nome.trim()) return;
+    setSavingParam(true);
+    try {
+      const { collection: col, data } = paramModalConfig;
+      if (col === 'equipes') await saveEquipe(data);
+      else if (col === 'classificacaoSistemas') await saveClassificacaoSistema(data);
+      else if (col === 'tipoAtendimento') await saveTipoAtendimento(data);
+      else if (col === 'arcRrc') await saveArcRrc(data);
+      setIsParamModalOpen(false);
+    } catch (err) {
+      alert('Erro ao salvar. Verifique o console.');
+    } finally {
+      setSavingParam(false);
+    }
+  };
+
+  const handleDeleteParam = async (collectionKey, id) => {
+    if (!confirm('Deseja realmente excluir este item?')) return;
+    try {
+      if (collectionKey === 'equipes') await deleteEquipe(id);
+      else if (collectionKey === 'classificacaoSistemas') await deleteClassificacaoSistema(id);
+      else if (collectionKey === 'tipoAtendimento') await deleteTipoAtendimento(id);
+      else if (collectionKey === 'arcRrc') await deleteArcRrc(id);
+    } catch (err) {
+      alert('Erro ao excluir. Verifique o console.');
     }
   };
 
@@ -989,6 +1082,46 @@ const Settings = ({ userRole = 'admin' }) => {
 
             {/* SYSTEMS TAB */}
             <Tabs.Content value="systems">
+
+              {/* Sub-navigation bar — estilo similar ao anexo */}
+              <Flex gap="2" wrap="wrap" mb="5" style={{ borderBottom: '1px solid var(--gray-4)', paddingBottom: '12px' }}>
+                {[
+                  { key: 'sistemas', label: '🖥️ Gerenciar Sistemas' },
+                  { key: 'equipes', label: '👥 Equipe' },
+                  { key: 'classificacao', label: '🏷️ Classificação Sistemas' },
+                  { key: 'tipoAtendimento', label: '📋 Tipo Atendimento' },
+                  { key: 'arcRrc', label: '⚡ ARC/RRC' },
+                ].map(({ key, label }) => {
+                  const isActive = systemsSubTab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSystemsSubTab(key)}
+                      style={{
+                        padding: '7px 18px',
+                        borderRadius: 8,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        letterSpacing: '0.03em',
+                        cursor: 'pointer',
+                        border: isActive ? '2px solid var(--accent-9)' : '1.5px solid var(--gray-6)',
+                        background: isActive ? 'var(--accent-2)' : 'var(--gray-2)',
+                        color: isActive ? 'var(--accent-11)' : 'var(--gray-11)',
+                        transition: 'all 0.15s',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </Flex>
+
+              {/* ── Gerenciar Sistemas ── */}
+              {systemsSubTab === 'sistemas' && (<>
               <Flex justify="between" align="center" mb="4">
                 <Text as="h2" size="4" weight="bold">Sistemas</Text>
                 <Flex gap="2">
@@ -1224,8 +1357,7 @@ const Settings = ({ userRole = 'admin' }) => {
                 ) : null;
               })()}
 
-              {loadingSystems ? <Loader2 className="spinner-icon" /> : (
-                  <>
+              {loadingSystems ? <Loader2 className="spinner-icon" /> : (<>
                     {(() => {
                       const filtered = systems.filter(sys => {
                         const matchName = systemNameFilter
@@ -1307,8 +1439,98 @@ const Settings = ({ userRole = 'admin' }) => {
                       </>
                     );
                   })()}
-                </>
-              )}
+              </>)}
+              </>)}
+
+              {/* ── Parâmetros: helper component ── */}
+              {(['equipes', 'classificacao', 'tipoAtendimento', 'arcRrc'].includes(systemsSubTab)) && (() => {
+                const cfgMap = {
+                  equipes: {
+                    title: 'Equipe',
+                    colKey: 'equipes',
+                    items: equipes,
+                    loading: loadingEquipes,
+                    description: 'Cadastre as equipes que podem ser vinculadas aos sistemas.',
+                    icon: '👥',
+                  },
+                  classificacao: {
+                    title: 'Classificação Sistemas',
+                    colKey: 'classificacaoSistemas',
+                    items: classificacaoSistemas,
+                    loading: loadingClassificacao,
+                    description: 'Defina as classificações disponíveis para categorizar os sistemas.',
+                    icon: '🏷️',
+                  },
+                  tipoAtendimento: {
+                    title: 'Tipo Atendimento',
+                    colKey: 'tipoAtendimento',
+                    items: tiposAtendimento,
+                    loading: loadingTiposAtendimento,
+                    description: 'Configure os tipos de atendimento vinculáveis aos sistemas.',
+                    icon: '📋',
+                  },
+                  arcRrc: {
+                    title: 'ARC/RRC',
+                    colKey: 'arcRrc',
+                    items: arcRrcList,
+                    loading: loadingArcRrc,
+                    description: 'Cadastre os valores ARC/RRC para associação com sistemas.',
+                    icon: '⚡',
+                  },
+                };
+                const cfg = cfgMap[systemsSubTab];
+                return (
+                  <>
+                    <Flex justify="between" align="center" mb="4">
+                      <Box>
+                        <Text as="h2" size="4" weight="bold">{cfg.icon} {cfg.title}</Text>
+                        <Text color="gray" as="p" size="2">{cfg.description}</Text>
+                      </Box>
+                      <Button size="2" onClick={() => openNewParamModal(cfg.title, cfg.colKey)}>
+                        <Plus size={16} /> Novo {cfg.title}
+                      </Button>
+                    </Flex>
+
+                    {cfg.loading ? (
+                      <Flex justify="center" p="6"><Loader2 className="spinner-icon" /></Flex>
+                    ) : (
+                      <Table.Root variant="surface">
+                        <Table.Header>
+                          <Table.Row>
+                            <Table.ColumnHeaderCell>Nome</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell align="right">Ações</Table.ColumnHeaderCell>
+                          </Table.Row>
+                        </Table.Header>
+                        <Table.Body>
+                          {cfg.items.map(item => (
+                            <Table.Row key={item.id} align="center">
+                              <Table.Cell><Text weight="bold">{item.nome}</Text></Table.Cell>
+                              <Table.Cell justify="end">
+                                <Flex gap="2" justify="end">
+                                  <Button size="1" variant="soft" onClick={() => openEditParamModal(cfg.title, cfg.colKey, item)}>
+                                    <Edit2 size={14} /> Editar
+                                  </Button>
+                                  <Button size="1" color="red" variant="soft" onClick={() => handleDeleteParam(cfg.colKey, item.id)}>
+                                    <Trash2 size={14} /> Excluir
+                                  </Button>
+                                </Flex>
+                              </Table.Cell>
+                            </Table.Row>
+                          ))}
+                          {cfg.items.length === 0 && (
+                            <Table.Row>
+                              <Table.Cell colSpan={2}>
+                                <Text color="gray" size="2">Nenhum item cadastrado. Clique em "Novo {cfg.title}" para adicionar.</Text>
+                              </Table.Cell>
+                            </Table.Row>
+                          )}
+                        </Table.Body>
+                      </Table.Root>
+                    )}
+                  </>
+                );
+              })()}
+
             </Tabs.Content>
 
             {/* GRUPOS DE ATENDIMENTO TAB */}
@@ -2307,6 +2529,42 @@ const Settings = ({ userRole = 'admin' }) => {
               </Dialog.Close>
               <Button type="submit" disabled={savingRole}>
                 {savingRole ? <Loader2 size={14} className="spinner-icon"/> : "Salvar"}
+              </Button>
+            </Flex>
+          </form>
+        </Dialog.Content>
+      </Dialog.Root>
+
+      {/* Param Modal (Equipe / Classificação / Tipo Atendimento / ARC-RRC) */}
+      <Dialog.Root open={isParamModalOpen} onOpenChange={setIsParamModalOpen}>
+        <Dialog.Content maxWidth="400px" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
+          <Dialog.Title>
+            {paramModalConfig.data.id ? `Editar ${paramModalConfig.title}` : `Novo ${paramModalConfig.title}`}
+          </Dialog.Title>
+          <form onSubmit={handleSaveParam}>
+            <Flex direction="column" gap="3">
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Nome <span style={{ color: 'red' }}>*</span></Text>
+                <TextField.Root
+                  required
+                  autoFocus
+                  value={paramModalConfig.data.nome}
+                  onChange={(e) =>
+                    setParamModalConfig(prev => ({
+                      ...prev,
+                      data: { ...prev.data, nome: e.target.value },
+                    }))
+                  }
+                  placeholder={`Digite o nome do(a) ${paramModalConfig.title}...`}
+                />
+              </label>
+            </Flex>
+            <Flex gap="3" mt="4" justify="end">
+              <Dialog.Close>
+                <Button variant="soft" color="gray" type="button">Cancelar</Button>
+              </Dialog.Close>
+              <Button type="submit" disabled={savingParam}>
+                {savingParam ? <Loader2 size={14} className="spinner-icon" /> : 'Salvar'}
               </Button>
             </Flex>
           </form>

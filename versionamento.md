@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.586
+- **Feature (Configurações — Sistemas — Parâmetros):** Sub-navegação adicionada dentro da aba Sistemas com 5 botões no estilo do layout de referência: 🖥️ Gerenciar Sistemas (lista existente), 👥 Equipe, 🏷️ Classificação Sistemas, 📋 Tipo Atendimento e ⚡ ARC/RRC. Cada seção exibe tabela com CRUD completo (adicionar, editar, excluir) persistido em Firestore com subscriptions em tempo real. Novas coleções: `equipes`, `classificacaoSistemas`, `tipoAtendimento`, `arcRrc`.
+
 ## v0.1.571
 - **EXPENSES**: coluna 1 aumentada para 300px — textos longos como "Traspaso RC Cost Oct'26" exibidos integralmente
 - **EXPENSES / TODOS**: alinhamento das colunas de meses corrigido nos cards de actualLineDetail (layout flex com 300px fixo)
