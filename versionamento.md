@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.587
+- **Feature (Configurações — Sistemas — Campos vinculados):** Modal de Gerenciar Sistema agora inclui 4 novos combobox de seleção única: Equipe, Classificação Sistemas, Tipo Atendimento e ARC/RRC. Tabelas de cada parâmetro exibem coluna **Descrição** (Equipe/Classificação/TipoAtendimento) e colunas de pricing (Preço, Total Sistemas, Vl. Mensal, Vl. Anual, Vl. Total 3 anos) para ARC/RRC. Modal de cadastro ARC/RRC inclui campo Preço e painel de totais calculados (read-only). Modais de Equipe, Classificação e Tipo Atendimento incluem campo Descrição.
+
 ## v0.1.586
 - **Feature (Configurações — Sistemas — Parâmetros):** Sub-navegação adicionada dentro da aba Sistemas com 5 botões no estilo do layout de referência: 🖥️ Gerenciar Sistemas (lista existente), 👥 Equipe, 🏷️ Classificação Sistemas, 📋 Tipo Atendimento e ⚡ ARC/RRC. Cada seção exibe tabela com CRUD completo (adicionar, editar, excluir) persistido em Firestore com subscriptions em tempo real. Novas coleções: `equipes`, `classificacaoSistemas`, `tipoAtendimento`, `arcRrc`.
 
