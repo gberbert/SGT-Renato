@@ -476,12 +476,15 @@ const Settings = ({ userRole = 'admin' }) => {
 
   // ── Parâmetros de Sistemas handlers ──────────────────────────────────────
   const openNewParamModal = (title, collectionKey) => {
-    setParamModalConfig({ title, collection: collectionKey, data: { id: '', nome: '' } });
+    setParamModalConfig({ title, collection: collectionKey, data: { id: '', nome: '', descricao: '', preco: 0, totalSistemas: 0 } });
     setIsParamModalOpen(true);
   };
 
   const openEditParamModal = (title, collectionKey, item) => {
-    setParamModalConfig({ title, collection: collectionKey, data: { id: item.id, nome: item.nome || '' } });
+    const totalSistemas = collectionKey === 'arcRrc'
+      ? systems.filter(s => s.arcRrcId === item.id).length
+      : 0;
+    setParamModalConfig({ title, collection: collectionKey, data: { id: item.id, nome: item.nome || '', descricao: item.descricao || '', preco: item.preco || 0, totalSistemas } });
     setIsParamModalOpen(true);
   };
 
@@ -546,13 +549,22 @@ const Settings = ({ userRole = 'admin' }) => {
   };
 
   const openNewSystemModal = () => {
-    setSystemData({ name: '', projectId: '', grupoSuporte: '', squadId: '', contratoId: '', contratoNome: '' });
+    setSystemData({
+      name: '', projectId: '', grupoSuporte: '', squadId: '', contratoId: '', contratoNome: '',
+      equipeId: '', equipeNome: '', classificacaoId: '', classificacaoNome: '',
+      tipoAtendimentoId: '', tipoAtendimentoNome: '', arcRrcId: '', arcRrcNome: '',
+    });
     setProjectContratos([]);
     setIsSystemModalOpen(true);
   };
 
   const openEditSystemModal = (sys) => {
-    setSystemData({ grupoSuporte: '', squadId: '', contratoId: '', contratoNome: '', ...sys });
+    setSystemData({
+      grupoSuporte: '', squadId: '', contratoId: '', contratoNome: '',
+      equipeId: '', equipeNome: '', classificacaoId: '', classificacaoNome: '',
+      tipoAtendimentoId: '', tipoAtendimentoNome: '', arcRrcId: '', arcRrcNome: '',
+      ...sys,
+    });
     setIsSystemModalOpen(true);
   };
 
@@ -1498,6 +1510,18 @@ const Settings = ({ userRole = 'admin' }) => {
                         <Table.Header>
                           <Table.Row>
                             <Table.ColumnHeaderCell>Nome</Table.ColumnHeaderCell>
+                            {['equipes', 'classificacao', 'tipoAtendimento'].includes(systemsSubTab) && (
+                              <Table.ColumnHeaderCell>Descrição</Table.ColumnHeaderCell>
+                            )}
+                            {systemsSubTab === 'arcRrc' && (
+                              <>
+                                <Table.ColumnHeaderCell>Preço</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell>Total Sist.</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell>Vl. Mensal</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell>Vl. Anual</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell>Vl. Total (3a)</Table.ColumnHeaderCell>
+                              </>
+                            )}
                             <Table.ColumnHeaderCell align="right">Ações</Table.ColumnHeaderCell>
                           </Table.Row>
                         </Table.Header>
@@ -1505,6 +1529,26 @@ const Settings = ({ userRole = 'admin' }) => {
                           {cfg.items.map(item => (
                             <Table.Row key={item.id} align="center">
                               <Table.Cell><Text weight="bold">{item.nome}</Text></Table.Cell>
+                              {['equipes', 'classificacao', 'tipoAtendimento'].includes(systemsSubTab) && (
+                                <Table.Cell><Text size="2" color="gray">{item.descricao || '-'}</Text></Table.Cell>
+                              )}
+                              {systemsSubTab === 'arcRrc' && (() => {
+                                const preco = Number(item.preco) || 0;
+                                const totalSistemas = systems.filter(s => s.arcRrcId === item.id).length;
+                                const valorMensal = preco * totalSistemas;
+                                const valorAnual = valorMensal * 12;
+                                const valorTotal = valorAnual * 3;
+                                const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                                return (
+                                  <>
+                                    <Table.Cell><Text size="2">{fmt(preco)}</Text></Table.Cell>
+                                    <Table.Cell><Badge color="indigo" variant="soft">{totalSistemas}</Badge></Table.Cell>
+                                    <Table.Cell><Text size="2">{fmt(valorMensal)}</Text></Table.Cell>
+                                    <Table.Cell><Text size="2">{fmt(valorAnual)}</Text></Table.Cell>
+                                    <Table.Cell><Text size="2" weight="bold" color="indigo">{fmt(valorTotal)}</Text></Table.Cell>
+                                  </>
+                                );
+                              })()}
                               <Table.Cell justify="end">
                                 <Flex gap="2" justify="end">
                                   <Button size="1" variant="soft" onClick={() => openEditParamModal(cfg.title, cfg.colKey, item)}>
@@ -1519,7 +1563,7 @@ const Settings = ({ userRole = 'admin' }) => {
                           ))}
                           {cfg.items.length === 0 && (
                             <Table.Row>
-                              <Table.Cell colSpan={2}>
+                              <Table.Cell colSpan={systemsSubTab === 'arcRrc' ? 7 : 3}>
                                 <Text color="gray" size="2">Nenhum item cadastrado. Clique em "Novo {cfg.title}" para adicionar.</Text>
                               </Table.Cell>
                             </Table.Row>
@@ -2321,6 +2365,75 @@ const Settings = ({ userRole = 'admin' }) => {
                   </Select.Content>
                 </Select.Root>
               </label>
+
+              {/* ── Parâmetros vinculados ── */}
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Equipe</Text>
+                <Select.Root
+                  value={systemData.equipeId || ''}
+                  onValueChange={(val) => {
+                    const eq = equipes.find(e => e.id === val);
+                    setSystemData({ ...systemData, equipeId: val, equipeNome: eq?.nome || '' });
+                  }}
+                >
+                  <Select.Trigger placeholder="Selecione a equipe..." style={{ width: '100%' }} />
+                  <Select.Content>
+                    <Select.Item value="">Nenhuma</Select.Item>
+                    {equipes.map(e => <Select.Item key={e.id} value={e.id}>{e.nome}</Select.Item>)}
+                  </Select.Content>
+                </Select.Root>
+              </label>
+
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Classificação Sistemas</Text>
+                <Select.Root
+                  value={systemData.classificacaoId || ''}
+                  onValueChange={(val) => {
+                    const cl = classificacaoSistemas.find(c => c.id === val);
+                    setSystemData({ ...systemData, classificacaoId: val, classificacaoNome: cl?.nome || '' });
+                  }}
+                >
+                  <Select.Trigger placeholder="Selecione a classificação..." style={{ width: '100%' }} />
+                  <Select.Content>
+                    <Select.Item value="">Nenhuma</Select.Item>
+                    {classificacaoSistemas.map(c => <Select.Item key={c.id} value={c.id}>{c.nome}</Select.Item>)}
+                  </Select.Content>
+                </Select.Root>
+              </label>
+
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Tipo Atendimento</Text>
+                <Select.Root
+                  value={systemData.tipoAtendimentoId || ''}
+                  onValueChange={(val) => {
+                    const ta = tiposAtendimento.find(t => t.id === val);
+                    setSystemData({ ...systemData, tipoAtendimentoId: val, tipoAtendimentoNome: ta?.nome || '' });
+                  }}
+                >
+                  <Select.Trigger placeholder="Selecione o tipo de atendimento..." style={{ width: '100%' }} />
+                  <Select.Content>
+                    <Select.Item value="">Nenhum</Select.Item>
+                    {tiposAtendimento.map(t => <Select.Item key={t.id} value={t.id}>{t.nome}</Select.Item>)}
+                  </Select.Content>
+                </Select.Root>
+              </label>
+
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">ARC/RRC</Text>
+                <Select.Root
+                  value={systemData.arcRrcId || ''}
+                  onValueChange={(val) => {
+                    const ar = arcRrcList.find(a => a.id === val);
+                    setSystemData({ ...systemData, arcRrcId: val, arcRrcNome: ar?.nome || '' });
+                  }}
+                >
+                  <Select.Trigger placeholder="Selecione o ARC/RRC..." style={{ width: '100%' }} />
+                  <Select.Content>
+                    <Select.Item value="">Nenhum</Select.Item>
+                    {arcRrcList.map(a => <Select.Item key={a.id} value={a.id}>{a.nome}</Select.Item>)}
+                  </Select.Content>
+                </Select.Root>
+              </label>
             </Flex>
             <Flex gap="3" mt="4" justify="end">
               <Dialog.Close>
@@ -2558,6 +2671,65 @@ const Settings = ({ userRole = 'admin' }) => {
                   placeholder={`Digite o nome do(a) ${paramModalConfig.title}...`}
                 />
               </label>
+
+              {/* Descrição — Equipe, Classificação, Tipo Atendimento */}
+              {['equipes', 'classificacaoSistemas', 'tipoAtendimento'].includes(paramModalConfig.collection) && (
+                <label>
+                  <Text as="div" size="2" mb="1" weight="bold">Descrição</Text>
+                  <TextArea
+                    value={paramModalConfig.data.descricao || ''}
+                    onChange={(e) => setParamModalConfig(prev => ({ ...prev, data: { ...prev.data, descricao: e.target.value } }))}
+                    placeholder="Descrição opcional..."
+                    rows={3}
+                  />
+                </label>
+              )}
+
+              {/* Preço + totais calculados — ARC/RRC */}
+              {paramModalConfig.collection === 'arcRrc' && (() => {
+                const preco = Number(paramModalConfig.data.preco) || 0;
+                const totalSistemas = Number(paramModalConfig.data.totalSistemas) || 0;
+                const valorMensal = preco * totalSistemas;
+                const valorAnual = valorMensal * 12;
+                const valorTotal = valorAnual * 3;
+                const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                return (
+                  <>
+                    <label>
+                      <Text as="div" size="2" mb="1" weight="bold">Preço (R$/sistema/mês)</Text>
+                      <TextField.Root
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={paramModalConfig.data.preco || ''}
+                        onChange={(e) => setParamModalConfig(prev => ({ ...prev, data: { ...prev.data, preco: e.target.value } }))}
+                        placeholder="Ex: 150.00"
+                      />
+                    </label>
+                    <Box style={{ background: 'var(--gray-2)', borderRadius: 8, padding: '12px', border: '1px solid var(--gray-4)' }}>
+                      <Text as="div" size="1" weight="bold" color="gray" mb="2" style={{ textTransform: 'uppercase', letterSpacing: '0.07em' }}>Totais Calculados</Text>
+                      <Flex direction="column" gap="2">
+                        <Flex justify="between">
+                          <Text size="2" color="gray">Total de Sistemas vinculados:</Text>
+                          <Badge color="indigo">{totalSistemas}</Badge>
+                        </Flex>
+                        <Flex justify="between">
+                          <Text size="2" color="gray">Valor Mensal (Preço × Sistemas):</Text>
+                          <Text size="2" weight="bold">{fmt(valorMensal)}</Text>
+                        </Flex>
+                        <Flex justify="between">
+                          <Text size="2" color="gray">Valor Anual (× 12):</Text>
+                          <Text size="2" weight="bold">{fmt(valorAnual)}</Text>
+                        </Flex>
+                        <Flex justify="between">
+                          <Text size="2" color="gray">Valor Total (× 3 anos):</Text>
+                          <Text size="2" weight="bold" color="indigo">{fmt(valorTotal)}</Text>
+                        </Flex>
+                      </Flex>
+                    </Box>
+                  </>
+                );
+              })()}
             </Flex>
             <Flex gap="3" mt="4" justify="end">
               <Dialog.Close>

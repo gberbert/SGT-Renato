@@ -444,7 +444,7 @@ export const subscribeToEquipes = (callback) => {
 
 export const saveEquipe = async (data) => {
   try {
-    const payload = { nome: data.nome, updatedAt: serverTimestamp() };
+    const payload = { nome: data.nome, descricao: data.descricao || '', updatedAt: serverTimestamp() };
     if (data.id) {
       await updateDoc(doc(db, 'equipes', data.id), payload);
     } else {
@@ -468,7 +468,7 @@ export const subscribeToClassificacaoSistemas = (callback) => {
 
 export const saveClassificacaoSistema = async (data) => {
   try {
-    const payload = { nome: data.nome, updatedAt: serverTimestamp() };
+    const payload = { nome: data.nome, descricao: data.descricao || '', updatedAt: serverTimestamp() };
     if (data.id) {
       await updateDoc(doc(db, 'classificacaoSistemas', data.id), payload);
     } else {
@@ -492,7 +492,7 @@ export const subscribeToTiposAtendimento = (callback) => {
 
 export const saveTipoAtendimento = async (data) => {
   try {
-    const payload = { nome: data.nome, updatedAt: serverTimestamp() };
+    const payload = { nome: data.nome, descricao: data.descricao || '', updatedAt: serverTimestamp() };
     if (data.id) {
       await updateDoc(doc(db, 'tipoAtendimento', data.id), payload);
     } else {
@@ -516,7 +516,11 @@ export const subscribeToArcRrc = (callback) => {
 
 export const saveArcRrc = async (data) => {
   try {
-    const payload = { nome: data.nome, updatedAt: serverTimestamp() };
+    const payload = {
+      nome: data.nome,
+      preco: data.preco !== undefined ? Number(data.preco) : 0,
+      updatedAt: serverTimestamp(),
+    };
     if (data.id) {
       await updateDoc(doc(db, 'arcRrc', data.id), payload);
     } else {
