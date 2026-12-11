@@ -36,7 +36,7 @@ function hasSystemMatch(ticket, sisNome) {
 
 // ── Layout constants (same PAGE_W as RoadmapGeralPdfExport) ──────────────
 const PAGE_W = 1280;
-const TIX_W  = 250;  // escopo badge + key + title
+const TIX_W  = 200;  // escopo badge + key + title  (reduzido de 250)
 const SQ_W   = 55;
 const ST_W   = 85;
 const IMP_W  = 18;
@@ -46,13 +46,13 @@ const PT_W   = 32;
 const FT_W   = 70;
 const DC_W   = 70;
 const TP_W   = 28; // each Plano de Teste column
-const NI_W   = 90; // Natureza da Iniciativa (full value)
-const SA_W   = 68; // Situação Atual
-const DIH_W  = 65; // Data Início Homologação
-const DH_W   = 65; // Data Fim Homologação
-const PCH_W  = 30; // % Conclusão Homologação
-const PAC_W  = 130; // Pacote (Release)
-const AA_W   = 130; // Ambientes Afetados
+const NI_W   = 80; // Natureza da Iniciativa (reduzido de 90)
+const SA_W   = 60; // Situação Atual (reduzido de 68)
+const DIH_W  = 58; // Data Início Homologação (reduzido de 65)
+const DH_W   = 58; // Data Fim Homologação (reduzido de 65)
+const PCH_W  = 28; // % Conclusão Homologação
+const PAC_W  = 88; // Pacote (Release) — reduzido de 130
+const AA_W   = 88; // Ambientes Afetados — reduzido de 130
 const LEFT_W = TIX_W + SQ_W + ST_W + IMP_W + PR_W + PC_W + PT_W + FT_W + DC_W; // 664 (DIH_W and DH_W are right-side extras)
 const MOT_W  = PAGE_W - LEFT_W; // 616 (motivo + flex)
 const ROW_H  = 22;
