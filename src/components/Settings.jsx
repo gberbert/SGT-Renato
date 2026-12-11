@@ -1393,55 +1393,79 @@ const Settings = ({ userRole = 'admin' }) => {
                         <Text size="1" color="gray" mb="2" style={{ display: 'block' }}>
                           {filtered.length} sistema(s) exibido(s){systems.length !== filtered.length ? ` de ${systems.length}` : ''}
                         </Text>
-                        <Table.Root variant="surface">
+                        <Table.Root variant="surface" style={{ tableLayout: 'fixed', width: '100%' }}>
                           <Table.Header>
                             <Table.Row>
-                              <Table.ColumnHeaderCell>Nome</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell>Projeto</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell>Grupo de Suporte</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell>Squad</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell>Contrato</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell align="right">Ações</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 72 }}>AÇÕES</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell>NOME</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 160 }}>GRUPO SUPORTE</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 120 }}>SQUAD</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 130 }}>CONTRATO</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 130 }}>EQUIPE</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 140 }}>CLASSIFICAÇÃO</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 140 }}>TIPO ATEND.</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 130 }}>ARC/RRC</Table.ColumnHeaderCell>
                             </Table.Row>
                           </Table.Header>
                           <Table.Body>
                             {filtered.map(sys => {
-                              const proj = projects.find(p => p.id === sys.projectId);
                               const squad = squads.find(s => s.id === sys.squadId);
                               return (
                                 <Table.Row key={sys.id} align="center">
                                   <Table.Cell>
-                                    <Flex direction="column" gap="0">
-                                      <Text weight="bold">
-                                        {sys.name === sys.grupoSuporte
-                                          ? sys.name.replace(/^TI_/i, '').replace(/_/g, ' ')
-                                          : sys.name}
-                                      </Text>
-                                      {sys.name === sys.grupoSuporte && (
-                                        <Text size="1" color="gray">{sys.name}</Text>
-                                      )}
+                                    <Flex gap="1">
+                                      <IconButton size="1" variant="ghost" onClick={() => openEditSystemModal(sys)} title="Editar">
+                                        <Edit2 size={14} />
+                                      </IconButton>
+                                      <IconButton size="1" variant="ghost" color="red" onClick={() => handleDeleteSystem(sys.id)} title="Excluir">
+                                        <Trash2 size={14} />
+                                      </IconButton>
                                     </Flex>
                                   </Table.Cell>
-                                  <Table.Cell>{proj ? proj.name : '-'}</Table.Cell>
-                                  <Table.Cell>{sys.grupoSuporte || <Text color="gray">-</Text>}</Table.Cell>
-                                  <Table.Cell>{squad ? squad.name : <Text color="gray">-</Text>}</Table.Cell>
-                                  <Table.Cell>{sys.contratoNome ? <Badge color="indigo" variant="soft">{sys.contratoNome}</Badge> : <Text color="gray">-</Text>}</Table.Cell>
-                                  <Table.Cell justify="end">
-                                    <Flex gap="2" justify="end">
-                                      <Button size="1" variant="soft" onClick={() => openEditSystemModal(sys)}>
-                                        <Edit2 size={14} /> Editar
-                                      </Button>
-                                      <Button size="1" color="red" variant="soft" onClick={() => handleDeleteSystem(sys.id)}>
-                                        <Trash2 size={14} /> Excluir
-                                      </Button>
-                                    </Flex>
+                                  <Table.Cell>
+                                    <Text weight="bold" size="2">{sys.name}</Text>
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {sys.grupoSuporte
+                                      ? <Text size="1" color="gray">{sys.grupoSuporte}</Text>
+                                      : <Text color="gray" size="1">—</Text>}
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {squad
+                                      ? <Badge color="indigo" variant="soft">{squad.name}</Badge>
+                                      : <Text color="gray" size="1">—</Text>}
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {sys.contratoNome
+                                      ? <Badge color="violet" variant="soft">{sys.contratoNome}</Badge>
+                                      : <Text color="gray" size="1">—</Text>}
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {sys.equipeNome
+                                      ? <Badge color="cyan" variant="soft">{sys.equipeNome}</Badge>
+                                      : <Text color="gray" size="1">—</Text>}
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {sys.classificacaoNome
+                                      ? <Badge color="orange" variant="soft">{sys.classificacaoNome}</Badge>
+                                      : <Text color="gray" size="1">—</Text>}
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {sys.tipoAtendimentoNome
+                                      ? <Badge color="green" variant="soft">{sys.tipoAtendimentoNome}</Badge>
+                                      : <Text color="gray" size="1">—</Text>}
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {sys.arcRrcNome
+                                      ? <Badge color="amber" variant="soft">{sys.arcRrcNome}</Badge>
+                                      : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
                                 </Table.Row>
                               );
                             })}
                             {filtered.length === 0 && (
                               <Table.Row>
-                                <Table.Cell colSpan={5}>
+                                <Table.Cell colSpan={9}>
                                   <Text color="gray" size="2">Nenhum sistema encontrado com os filtros aplicados.</Text>
                                 </Table.Cell>
                               </Table.Row>
