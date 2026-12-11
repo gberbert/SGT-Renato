@@ -52,6 +52,7 @@ const DIH_W  = 65; // Data Início Homologação
 const DH_W   = 65; // Data Fim Homologação
 const PCH_W  = 30; // % Conclusão Homologação
 const PAC_W  = 130; // Pacote (Release)
+const AA_W   = 130; // Ambientes Afetados
 const LEFT_W = TIX_W + SQ_W + ST_W + IMP_W + PR_W + PC_W + PT_W + FT_W + DC_W; // 664 (DIH_W and DH_W are right-side extras)
 const MOT_W  = PAGE_W - LEFT_W; // 616 (motivo + flex)
 const ROW_H  = 22;
@@ -97,6 +98,16 @@ function resolveSquad(t) {
   return g ? g.replace(/^\d+\s*-\s*/,'').trim() : '';
 }
 function trunc(str, max) { const s=String(str||''); return s.length>max?s.slice(0,max-1)+'…':s; }
+function getAmbientesAfetados(ticket) {
+  const afetados = ticket.sistemasAfetados;
+  if (Array.isArray(afetados) && afetados.length > 0) {
+    return afetados
+      .map(s => (typeof s === 'object' && s !== null) ? (s.nome || '') : String(s || ''))
+      .filter(Boolean)
+      .join(', ');
+  }
+  return '';
+}
 
 // ── Situação Atual (lógica condicional por status/percentuais) ────────────
 function situacaoAtual(ticket) {
@@ -275,6 +286,18 @@ function TicketRow({ ticket, rowBg, includeObservacao, includePlanoTeste, includ
           }
         </div>
       )}
+      {/* Ambientes Afetados */}
+      {includeRelease && !includeCAB && (() => {
+        const aa = getAmbientesAfetados(ticket);
+        return (
+          <div style={{ ...cellBase, width:AA_W, padding:'0 3px' }}>
+            {aa
+              ? <span style={{ fontSize:6.5, fontWeight:600, color:'#0369a1', background:'rgba(14,165,233,0.08)', border:'1px solid rgba(14,165,233,0.25)', borderRadius:4, padding:'1px 4px', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth:AA_W-8, display:'block' }}>{trunc(aa, 24)}</span>
+              : <span style={{ fontSize:7, color:'#94a3b8' }}>—</span>
+            }
+          </div>
+        );
+      })()}
 
       {/* Imp icon — após Natureza da Iniciativa */}
       <div style={{ ...cellBase, width:IMP_W }}>{isImp && <span style={{ fontSize:11 }}>⚠</span>}</div>
@@ -657,6 +680,7 @@ function ColHeaders({ includeObservacao, includePlanoTeste, includeRelease, incl
           );
         })}
         {includeRelease && !includeCAB && hCell(PAC_W,'Pacote','Release')}
+        {includeRelease && !includeCAB && hCell(AA_W,'Ambientes','Afetados')}
 
         {hCell(IMP_W,'⚠','Imp')}
         {includePlanoTeste && (
