@@ -762,14 +762,8 @@ const OperacaoHome = ({ userRole }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEscopoTab]);
 
-  // Auto-carrega todos os escopos GERAL ao abrir a aba
-  useEffect(() => {
-    if (activeEscopoTab !== 'GERAL') return;
-    const KEY_GERAL = ['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'];
-    const allLoaded = KEY_GERAL.every(e => loadedEscopos.has(e));
-    if (!allLoaded) loadTicketsData(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeEscopoTab, loadedEscopos.size]);
+  // GERAL: load is now triggered lazily by user interaction (card click),
+  // not automatically on tab activation, to avoid blocking the initial render.
 
   // Auto-carrega TODOS os escopos quando OBSERVABILIDADE ou EFICIENCIA ficam ativos e o cache está incompleto
   useEffect(() => {
@@ -1076,20 +1070,17 @@ const OperacaoHome = ({ userRole }) => {
         </Callout.Root>
       )}
 
+      {/* Slim non-blocking loading bar */}
       {(bootLoading || ticketsCacheLoading) && (
-        <Box mb="4" className="operacao-radar-boot-progress">
-          <Text size="2" color="gray" mb="2">
-            {bootLoading ? 'Carregando totais do radar… ' : 'Aguarde enquanto consolidamos os dados… '}
-            {bootLoading && (
-              <Text as="span" size="2" color="indigo">
-                {bootProgress}%
-              </Text>
-            )}
-          </Text>
-          <Progress value={bootLoading ? bootProgress : 60} />
-          <Text size="1" color="gray" mt="2">
-            Enquanto os dados estão sendo processados, os filtros ficam bloqueados para evitar travamentos.
-          </Text>
+        <Box mb="2" style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+          <div style={{ height: 3, background: 'rgba(99,102,241,0.15)', borderRadius: 99, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: bootLoading ? `${bootProgress}%` : '60%', background: 'linear-gradient(90deg,#6366f1,#22d3ee)', borderRadius: 99, transition: 'width 0.3s ease' }} />
+          </div>
+          {bootLoading && (
+            <Text size="1" color="gray" style={{ marginTop: 2, opacity: 0.6 }}>
+              Carregando totais… {bootProgress}%
+            </Text>
+          )}
         </Box>
       )}
 
@@ -1102,7 +1093,7 @@ const OperacaoHome = ({ userRole }) => {
         </Callout.Root>
       )}
 
-      {!bootLoading && (
+      {true && (
         <>
           <RadixTabs.Root
             value={activeEscopoTab}
@@ -1352,6 +1343,9 @@ const OperacaoHome = ({ userRole }) => {
                         {/* Gráfico de barras verticais: Tickets Criados por Período */}
                         <OperacaoTicketsByPeriodChart
                           filteredTickets={filteredTickets}
+                          radarEscopos={radar.escopos}
+                          ticketsLoading={ticketsCacheLoading}
+                          onLoadTickets={() => loadTicketsData(null)}
                           geralDateFrom={geralDateFrom}
                           geralDateTo={geralDateTo}
                           onDrillDirect={openDrillDirect}

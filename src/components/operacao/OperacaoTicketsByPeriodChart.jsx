@@ -117,8 +117,20 @@ function SBtn({ label, active, color, onClick }) {
   );
 }
 
+// Map radarEscopos keys → ESCOPOS_META colors (for immediate display before tickets load)
+const RADAR_ESCOPO_META = {
+  'PROBLEMAS':    { key: 'PROBLEMAS',    label: 'PROBLEMAS',    color: '#ff4d4f' },
+  'DEMANDA FAST': { key: 'DEMANDA FAST', label: 'DEMANDA FAST', color: '#ff9f43' },
+  'DEMANDA':      { key: 'DEMANDA',      label: 'DEMANDA',      color: '#3b82f6' },
+  'INCIDENTE':    { key: 'INCIDENTE',    label: 'INCIDENTE',    color: '#2ecc71' },
+  'SOLICITACAO':  { key: 'SOLICITACAO',  label: 'SOLICITACAO',  color: '#00c2ff' },
+};
+
 export default function OperacaoTicketsByPeriodChart({
   filteredTickets = [],
+  radarEscopos = [],
+  ticketsLoading = false,
+  onLoadTickets,
   geralDateFrom,
   geralDateTo,
   onDrillDirect,
@@ -134,14 +146,30 @@ export default function OperacaoTicketsByPeriodChart({
   const toggleEscopo = key =>
     setSelectedEscopos(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
 
+  // Use radarEscopos (from bootstrap, available instantly) when filteredTickets is empty
   const totals = useMemo(() => {
-    const c = {};
-    for (const t of filteredTickets) {
-      const k = String(t.escopo || '').toUpperCase();
-      if (k) c[k] = (c[k] || 0) + 1;
+    // If we have ticket-level data, count from there for accuracy
+    if (filteredTickets.length > 0) {
+      const c = {};
+      for (const t of filteredTickets) {
+        const k = String(t.escopo || '').toUpperCase();
+        if (k) c[k] = (c[k] || 0) + 1;
+      }
+      return ESCOPOS_META.map(e => ({ ...e, count: c[e.key] || 0 })).filter(e => e.count > 0);
     }
-    return ESCOPOS_META.map(e => ({ ...e, count: c[e.key] || 0 })).filter(e => e.count > 0);
-  }, [filteredTickets]);
+    // Fall back to radarEscopos (from statsRadar bootstrap — single Firestore read, available fast)
+    if (Array.isArray(radarEscopos) && radarEscopos.length > 0) {
+      return radarEscopos
+        .map(e => {
+          const meta = RADAR_ESCOPO_META[String(e.key || '').toUpperCase()];
+          if (!meta) return null;
+          return { ...meta, count: e.total || 0 };
+        })
+        .filter(Boolean)
+        .filter(e => e.count > 0);
+    }
+    return [];
+  }, [filteredTickets, radarEscopos]);
 
   const chartTickets = useMemo(() => {
     if (!selectedEscopos.length) return [];
@@ -244,8 +272,21 @@ export default function OperacaoTicketsByPeriodChart({
             </button>
           </Flex>
 
+          {/* If tickets haven't loaded, show a load prompt instead of the chart */}
+          {filteredTickets.length === 0 && selectedEscopos.length > 0 && (
+            <Flex direction="column" align="center" justify="center" gap="3" style={{ padding: '32px 20px', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
+              <Text size="2" color="gray">Os dados detalhados ainda não foram carregados para o gráfico temporal.</Text>
+              {onLoadTickets && (
+                <button type="button" onClick={onLoadTickets} disabled={ticketsLoading}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 18px', borderRadius: 10, border: '1px solid rgba(99,102,241,0.5)', background: 'rgba(99,102,241,0.12)', color: '#a5b4fc', fontSize: 13, fontWeight: 600, cursor: ticketsLoading ? 'default' : 'pointer', opacity: ticketsLoading ? 0.6 : 1 }}>
+                  {ticketsLoading ? '⏳ Carregando…' : '⚡ Carregar dados para o gráfico'}
+                </button>
+              )}
+            </Flex>
+          )}
+
           {/* Body */}
-          <div style={{ display: 'flex', minHeight: 360 }}>
+          <div style={{ display: 'flex', minHeight: filteredTickets.length === 0 ? 0 : 360 }}>
             {/* Left sidebar */}
             <div style={{ width: 180, flexShrink: 0, padding: '16px 12px', borderRight: '1px solid rgba(255,255,255,.06)', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
               <div>
