@@ -1,221 +1,330 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Box, Flex, Text } from '@radix-ui/themes';
+import { BarChart2, X } from 'lucide-react';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  Tooltip as RTooltip, ResponsiveContainer, LabelList,
+} from 'recharts';
 
-const ESCOPO_BAR_COLORS = {
-  'PROBLEMAS':    '#ff4d4f',
-  'DEMANDA FAST': '#ff9f43',
-  'DEMANDA':      '#3b82f6',
-  'INCIDENTE':    '#2ecc71',
-  'SOLICITACAO':  '#00c2ff',
-};
-const ESCOPOS_ORDER = ['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'];
-const ESCOPO_SHORT = {
-  'SOLICITACAO': 'Solic.',
-  'DEMANDA FAST': 'D.Fast',
-  'DEMANDA': 'Demanda',
-  'INCIDENTE': 'Inc.',
-  'PROBLEMAS': 'Prob.',
-};
+const ESCOPOS_META = [
+  { key: 'PROBLEMAS',    label: 'PROBLEMAS',    color: '#ff4d4f' },
+  { key: 'DEMANDA FAST', label: 'DEMANDA FAST', color: '#ff9f43' },
+  { key: 'DEMANDA',      label: 'DEMANDA',      color: '#3b82f6' },
+  { key: 'INCIDENTE',    label: 'INCIDENTE',    color: '#2ecc71' },
+  { key: 'SOLICITACAO',  label: 'SOLICITACAO',  color: '#00c2ff' },
+];
 
-function getGroupKey(dateStr, groupBy) {
-  if (!dateStr) return null;
-  const d = new Date(dateStr.slice(0, 10) + 'T12:00:00');
-  if (isNaN(d.getTime())) return null;
-  if (groupBy === 'day') return dateStr.slice(0, 10);
-  if (groupBy === 'week') {
-    const day = d.getDay();
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-    const mon = new Date(d);
-    mon.setDate(diff);
-    return mon.toISOString().slice(0, 10);
-  }
-  return dateStr.slice(0, 7);
+const COLOR_TOTAL     = '#22d3ee';
+const COLOR_CONCLUIDO = '#4ade80';
+const COLOR_CANCELADO = '#f97316';
+
+const GR = [
+  { value: 'day',      label: 'Dia' },
+  { value: 'week',     label: 'Semana' },
+  { value: 'month',    label: 'Mês' },
+  { value: 'quarter',  label: 'Trimestre' },
+  { value: 'semester', label: 'Semestre' },
+  { value: 'year',     label: 'Ano' },
+];
+
+function pd(v) {
+  if (!v) return null;
+  if (typeof v === 'object' && typeof v.toDate === 'function') return v.toDate();
+  if (typeof v === 'object' && v._seconds != null) return new Date(v._seconds * 1000);
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
 }
 
-function formatKey(key, groupBy) {
-  if (!key) return '';
-  if (groupBy === 'month') {
-    const [y, m] = key.split('-');
-    const months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-    return `${months[parseInt(m, 10) - 1]}/${y.slice(2)}`;
-  }
-  if (groupBy === 'week') {
-    const d = new Date(key + 'T12:00:00');
-    return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
-  }
-  const [, m, dd] = key.split('-');
-  return `${dd}/${m}`;
+function isoW(d) {
+  const j4 = new Date(d.getFullYear(), 0, 4);
+  const s = new Date(j4);
+  s.setDate(j4.getDate() - ((j4.getDay() + 6) % 7));
+  return Math.max(1, Math.min(Math.floor((d - s) / 86400000 / 7) + 1, 53));
 }
 
-export default function OperacaoTicketsByPeriodChart({ filteredTickets = [], geralDateFrom, geralDateTo, onDrillDirect }) {
-  const { buckets, sortedKeys, maxTotal, groupBy, activeEscopos } = useMemo(() => {
-    if (!filteredTickets.length) return { buckets: new Map(), sortedKeys: [], maxTotal: 1, groupBy: 'day', activeEscopos: [] };
+function bk(date, g) {
+  const y = date.getFullYear(), m = date.getMonth(), day = date.getDate();
+  if (g === 'day')      return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  if (g === 'week')     return y + '-W' + String(isoW(date)).padStart(2, '0');
+  if (g === 'month')    return y + '-' + String(m + 1).padStart(2, '0');
+  if (g === 'quarter')  return y + '-Q' + (Math.floor(m / 3) + 1);
+  if (g === 'semester') return y + '-S' + (m < 6 ? 1 : 2);
+  return String(y);
+}
 
-    const fromD = geralDateFrom ? new Date(geralDateFrom + 'T00:00:00') : new Date('2024-01-01');
-    const toD   = geralDateTo   ? new Date(geralDateTo   + 'T23:59:59') : new Date();
-    const rangeDays = Math.max(1, Math.round((toD - fromD) / 86400000));
-    const groupBy = rangeDays <= 62 ? 'day' : rangeDays <= 365 ? 'week' : 'month';
+const MO = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
-    const buckets = new Map();
+function fl(k, g) {
+  if (!k) return k;
+  if (g === 'day')   { const p = k.split('-'); return p.length === 3 ? p[2]+'/'+p[1]+'/'+p[0] : k; }
+  if (g === 'week')  return k.replace('-W', ' W');
+  if (g === 'month') { const p = k.split('-'); return p.length === 2 ? MO[+p[1]-1]+'/'+p[0] : k; }
+  return k;
+}
+
+function normSt(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function isConcluido(t) { const s = normSt(t.status); return s.includes('concluido') || s.includes('fechad') || s === 'done' || s === 'closed' || s.includes('resolvid'); }
+function isCancelado(t) { return normSt(t.status).includes('cancelad'); }
+
+function mkData(tix, g) {
+  const b = {};
+  for (const t of tix) {
+    const d = pd(t.createdAt);
+    if (!d) continue;
+    const k = bk(d, g);
+    if (!b[k]) b[k] = { total: 0, concluidos: 0, cancelados: 0 };
+    b[k].total++;
+    if (isConcluido(t)) b[k].concluidos++;
+    if (isCancelado(t)) b[k].cancelados++;
+  }
+  return Object.entries(b)
+    .sort(([a], [c]) => a.localeCompare(c))
+    .map(([k, v]) => ({ key: k, label: fl(k, g), ...v }));
+}
+
+const fN = v => Number(v || 0).toLocaleString('pt-BR');
+
+function Tip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{ background: 'rgba(10,10,15,.95)', border: '1px solid rgba(255,255,255,.12)', borderRadius: 8, padding: '8px 14px', fontSize: 13 }}>
+      <div style={{ color: 'var(--gray-10)', marginBottom: 6, fontWeight: 600 }}>{label}</div>
+      {payload.map(p => (
+        <div key={p.dataKey} style={{ color: p.fill, fontWeight: 700, display: 'flex', justifyContent: 'space-between', gap: 16, marginBottom: 2 }}>
+          <span>{p.name}</span><span>{fN(p.value)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SBtn({ label, active, color, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        textAlign: 'left', padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12,
+        border: active ? '1px solid ' + color : '1px solid transparent',
+        background: active ? color + '22' : 'transparent',
+        color: active ? color : 'var(--gray-10)',
+        fontWeight: active ? 700 : 400,
+        transition: 'all .12s',
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+export default function OperacaoTicketsByPeriodChart({
+  filteredTickets = [],
+  geralDateFrom,
+  geralDateTo,
+  onDrillDirect,
+}) {
+  const [selectedEscopos, setSelectedEscopos] = useState([]);
+  const [groupBy, setGroupBy] = useState('month');
+  const [rangeStart, setRangeStart] = useState(geralDateFrom || '2024-01-01');
+  const [rangeEnd, setRangeEnd] = useState(geralDateTo || '');
+
+  React.useEffect(() => { if (geralDateFrom) setRangeStart(geralDateFrom); }, [geralDateFrom]);
+  React.useEffect(() => { if (geralDateTo)   setRangeEnd(geralDateTo);     }, [geralDateTo]);
+
+  const toggleEscopo = key =>
+    setSelectedEscopos(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
+
+  const totals = useMemo(() => {
+    const c = {};
     for (const t of filteredTickets) {
-      const key = getGroupKey(t.createdAt, groupBy);
-      if (!key) continue;
-      if (!buckets.has(key)) buckets.set(key, { total: 0, byEscopo: {} });
-      const b = buckets.get(key);
-      b.total++;
-      const esc = String(t.escopo || 'OUTROS').toUpperCase();
-      b.byEscopo[esc] = (b.byEscopo[esc] || 0) + 1;
+      const k = String(t.escopo || '').toUpperCase();
+      if (k) c[k] = (c[k] || 0) + 1;
     }
+    return ESCOPOS_META.map(e => ({ ...e, count: c[e.key] || 0 })).filter(e => e.count > 0);
+  }, [filteredTickets]);
 
-    const sortedKeys = [...buckets.keys()].sort();
-    const maxTotal = Math.max(...sortedKeys.map(k => buckets.get(k).total), 1);
-    const activeEscopos = ESCOPOS_ORDER.filter(e =>
-      sortedKeys.some(k => (buckets.get(k)?.byEscopo[e] || 0) > 0)
-    );
+  const chartTickets = useMemo(() => {
+    if (!selectedEscopos.length) return [];
+    return filteredTickets.filter(t => {
+      const k = String(t.escopo || '').toUpperCase();
+      if (!selectedEscopos.includes(k)) return false;
+      const d = pd(t.createdAt);
+      if (!d) return false;
+      const iso = d.toISOString().slice(0, 10);
+      if (rangeStart && iso < rangeStart) return false;
+      if (rangeEnd   && iso > rangeEnd)   return false;
+      return true;
+    });
+  }, [filteredTickets, selectedEscopos, rangeStart, rangeEnd]);
 
-    return { buckets, sortedKeys, maxTotal, groupBy, activeEscopos };
-  }, [filteredTickets, geralDateFrom, geralDateTo]);
+  const chartData = useMemo(() => mkData(chartTickets, groupBy), [chartTickets, groupBy]);
+  const selMeta   = ESCOPOS_META.filter(e => selectedEscopos.includes(e.key));
+  const ndNoDate  = chartTickets.filter(t => !pd(t.createdAt)).length;
 
-  if (!sortedKeys.length) return null;
+  if (!totals.length) return null;
 
-  const CHART_H = 130;
-  const LABEL_H = sortedKeys.length > 30 ? 36 : 22;
-  const YAXIS_W = 32;
-  const BAR_W = Math.max(6, Math.min(32, Math.floor(560 / sortedKeys.length)));
-  const GAP   = Math.max(1, Math.min(5, Math.floor(BAR_W * 0.25)));
-  const totalSvgW = sortedKeys.length * (BAR_W + GAP) + YAXIS_W + 8;
-
-  // Y-axis ticks
-  const rawTick = maxTotal <= 5 ? 1 : maxTotal <= 20 ? 5 : maxTotal <= 50 ? 10 : maxTotal <= 200 ? 25 : maxTotal <= 500 ? 50 : 100;
-  const yTicks = [];
-  for (let v = 0; v <= maxTotal; v += rawTick) yTicks.push(v);
-  if (yTicks[yTicks.length - 1] < maxTotal) yTicks.push(Math.ceil(maxTotal / rawTick) * rawTick);
-  const yMax = yTicks[yTicks.length - 1] || 1;
-
-  const groupLabel = groupBy === 'day' ? 'Dia' : groupBy === 'week' ? 'Semana' : 'Mês';
+  const IS = {
+    width: '100%', background: 'var(--gray-3)', border: '1px solid var(--gray-6)',
+    borderRadius: 6, padding: '4px 8px', fontSize: 12, color: 'var(--gray-12)', outline: 'none',
+  };
+  const CT = COLOR_TOTAL;
+  const CC = COLOR_CONCLUIDO;
+  const CX = COLOR_CANCELADO;
+  const ctix = chartTickets;
+  const cdata = chartData;
+  const gr = groupBy;
+  const rs = rangeStart;
+  const re = rangeEnd;
+  const setRs = setRangeStart;
+  const setRe = setRangeEnd;
 
   return (
-    <Box mt="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '16px 20px' }}>
-      <Flex align="center" justify="between" mb="3" wrap="wrap" gap="2">
-        <Box>
-          <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)', display: 'block' }}>
-            Tickets Criados por {groupLabel}
-          </Text>
-          <Text size="1" color="gray">
-            {filteredTickets.length} tickets no período · agrupado por {groupLabel.toLowerCase()}
-          </Text>
-        </Box>
-        <Flex align="center" gap="3" wrap="wrap">
-          {activeEscopos.map(e => (
-            <Flex key={e} align="center" gap="1">
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: ESCOPO_BAR_COLORS[e], flexShrink: 0, display: 'inline-block' }} />
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>{ESCOPO_SHORT[e] || e}</span>
-            </Flex>
-          ))}
-        </Flex>
+    <Box mt="4">
+      {/* Escopo total cards */}
+      <Text
+        size="1" weight="bold" color="gray"
+        style={{ textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 10 }}
+      >
+        Totais por Escopo — clique para distribuição temporal
+        {selectedEscopos.length > 1 && (
+          <span style={{ marginLeft: 8, color: 'var(--gray-8)', fontWeight: 400, textTransform: 'none', letterSpacing: 'normal' }}>
+            ({selectedEscopos.length} escopos selecionados)
+          </span>
+        )}
+      </Text>
+
+      <Flex gap="3" wrap="wrap" mb="4">
+        {totals.map(e => {
+          const sel = selectedEscopos.includes(e.key);
+          return (
+            <button
+              key={e.key}
+              type="button"
+              onClick={() => toggleEscopo(e.key)}
+              style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4,
+                padding: '12px 18px', borderRadius: 12, minWidth: 130, outline: 'none', cursor: 'pointer',
+                border: sel ? '2px solid ' + e.color : '1px solid rgba(255,255,255,.08)',
+                background: sel ? e.color + '22' : 'rgba(255,255,255,.02)',
+                transition: 'all .15s',
+              }}
+            >
+              <Flex align="center" gap="1">
+                <BarChart2 size={13} color={e.color} />
+                <Text size="1" style={{ color: e.color, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{e.label}</Text>
+              </Flex>
+              <Text size="6" weight="bold" style={{ color: sel ? e.color : 'var(--gray-12)', lineHeight: 1 }}>{fN(e.count)}</Text>
+              {sel && <Text size="1" color="gray" style={{ marginTop: 2 }}>selecionado</Text>}
+            </button>
+          );
+        })}
       </Flex>
-      <Box style={{ overflowX: 'auto', overflowY: 'hidden' }}>
-        <svg
-          width={Math.max(560, totalSvgW)}
-          height={CHART_H + LABEL_H + 8}
-          style={{ display: 'block' }}
-        >
-          {/* Y-axis grid lines + labels */}
-          {yTicks.map(v => {
-            const y = CHART_H - (v / yMax) * CHART_H;
-            return (
-              <g key={v}>
-                <line
-                  x1={YAXIS_W} y1={y}
-                  x2={Math.max(560, totalSvgW)} y2={y}
-                  stroke="rgba(255,255,255,0.06)" strokeWidth={1}
-                />
-                <text
-                  x={YAXIS_W - 4} y={y + 4}
-                  textAnchor="end"
-                  style={{ fontSize: 9, fill: 'rgba(255,255,255,0.3)', fontFamily: 'monospace' }}
-                >
-                  {v}
-                </text>
-              </g>
-            );
-          })}
 
-          {/* Bars */}
-          {sortedKeys.map((key, i) => {
-            const b = buckets.get(key);
-            const x = YAXIS_W + 4 + i * (BAR_W + GAP);
-            let yOffset = CHART_H;
-            const segments = [
-              ...ESCOPOS_ORDER.map(esc => ({ esc, count: b.byEscopo[esc] || 0 })).filter(s => s.count > 0),
-              ...Object.keys(b.byEscopo)
-                .filter(esc => !ESCOPOS_ORDER.includes(esc) && b.byEscopo[esc] > 0)
-                .map(esc => ({ esc, count: b.byEscopo[esc] })),
-            ];
-            const barH = (b.total / yMax) * CHART_H;
-            const label = formatKey(key, groupBy);
-            const rotate = sortedKeys.length > 30;
+      {/* Chart panel */}
+      {selectedEscopos.length > 0 && (
+        <Box style={{ border: '1px solid rgba(255,255,255,.15)', borderRadius: 16, background: 'rgba(255,255,255,.02)', overflow: 'hidden' }}>
+          {/* Header */}
+          <Flex
+            align="center" justify="between" wrap="wrap" gap="3"
+            style={{ padding: '12px 18px', borderBottom: '1px solid rgba(255,255,255,.06)', background: 'rgba(255,255,255,.03)' }}
+          >
+            <Flex align="center" gap="2" wrap="wrap">
+              {selMeta.map(sm => (
+                <Flex key={sm.key} align="center" gap="1">
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: sm.color }} />
+                  <Text size="2" weight="bold" style={{ color: sm.color }}>{sm.label}</Text>
+                </Flex>
+              ))}
+              <Text size="2" color="gray">
+                {'— ' + fN(chartTickets.length) + ' ticket(s) · por Data de Criação' + (ndNoDate > 0 ? ' · ' + ndNoDate + ' sem data' : '')}
+              </Text>
+            </Flex>
+            <button type="button" onClick={() => setSelectedEscopos([])} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--gray-9)' }}>
+              <X size={16} />
+            </button>
+          </Flex>
 
-            return (
-              <g
-                key={key}
-                style={{ cursor: 'pointer' }}
-                onClick={() => {
-                  if (!onDrillDirect) return;
-                  const hits = filteredTickets.filter(t => getGroupKey(t.createdAt, groupBy) === key);
-                  onDrillDirect(hits, `Criados em ${label}`);
-                }}
-              >
-                <title>{`${label}: ${b.total} ticket(s)`}</title>
-                {/* Hover rect */}
-                <rect
-                  x={x - 1} y={0} width={BAR_W + 2} height={CHART_H}
-                  fill="transparent"
-                  onMouseEnter={e => { e.currentTarget.style.fill = 'rgba(255,255,255,0.03)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.fill = 'transparent'; }}
-                />
-                {/* Stacked bar segments */}
-                {segments.map(({ esc, count }) => {
-                  const segH = (count / yMax) * CHART_H;
-                  yOffset -= segH;
-                  const col = ESCOPO_BAR_COLORS[esc] || '#888';
-                  return (
-                    <rect
-                      key={esc}
-                      x={x} y={yOffset}
-                      width={BAR_W} height={Math.max(0.5, segH)}
-                      fill={col}
-                      rx={BAR_W > 10 ? 2 : 1}
-                      opacity={0.85}
-                    />
-                  );
-                })}
-                {/* Value on top — only if tall enough */}
-                {barH > 14 && (
-                  <text
-                    x={x + BAR_W / 2}
-                    y={CHART_H - barH - 2}
-                    textAnchor="middle"
-                    style={{ fontSize: Math.max(8, Math.min(10, BAR_W - 1)), fill: 'rgba(255,255,255,0.7)', fontWeight: 700, fontFamily: 'monospace' }}
-                  >
-                    {b.total}
-                  </text>
-                )}
-                {/* X-axis label */}
-                <text
-                  x={x + BAR_W / 2}
-                  y={CHART_H + 14}
-                  textAnchor={rotate ? 'end' : 'middle'}
-                  transform={rotate ? `rotate(-45, ${x + BAR_W / 2}, ${CHART_H + 14})` : undefined}
-                  style={{ fontSize: Math.max(8, Math.min(10, BAR_W + 2)), fill: 'rgba(255,255,255,0.35)', fontFamily: 'monospace' }}
-                >
-                  {label}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </Box>
+          {/* Body */}
+          <div style={{ display: 'flex', minHeight: 360 }}>
+            {/* Left sidebar */}
+            <div style={{ width: 180, flexShrink: 0, padding: '16px 12px', borderRight: '1px solid rgba(255,255,255,.06)', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
+              <div>
+                <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 8 }}>Agrupamento</Text>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  {GR.map(g => (
+                    <SBtn key={g.value} label={g.label} active={groupBy === g.value} color={COLOR_TOTAL} onClick={() => setGroupBy(g.value)} />
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 8 }}>
+                  {'Per\u00edodo'}
+                </Text>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div>
+                    <Text size="1" color="gray" style={{ display: 'block', marginBottom: 3 }}>De</Text>
+                    <input type="date" value={rs} onChange={e => setRs(e.target.value)} style={IS} />
+                  </div>
+                  <div>
+                    <Text size="1" color="gray" style={{ display: 'block', marginBottom: 3 }}>{'At\u00e9'}</Text>
+                    <input type="date" value={re} onChange={e => setRe(e.target.value)} style={IS} />
+                  </div>
+                  {(rs || re) && (
+                    <button type="button" onClick={() => { setRs(''); setRe(''); }}
+                      style={{ fontSize: 11, padding: '3px 8px', background: 'none', border: '1px solid rgba(255,255,255,.12)', borderRadius: 6, cursor: 'pointer', color: 'var(--gray-9)', textAlign: 'center' }}>
+                      {'\u00d7 Limpar per\u00edodo'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 8 }}>Legenda</Text>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <Flex align="center" gap="2"><div style={{ width: 10, height: 10, borderRadius: 2, background: CT, flexShrink: 0 }} /><Text size="1" color="gray">Total</Text></Flex>
+                  <Flex align="center" gap="2"><div style={{ width: 10, height: 10, borderRadius: 2, background: CC, flexShrink: 0 }} /><Text size="1" color="gray">{'Conclu\u00eddos'}</Text></Flex>
+                  <Flex align="center" gap="2"><div style={{ width: 10, height: 10, borderRadius: 2, background: CX, flexShrink: 0 }} /><Text size="1" color="gray">Cancelados</Text></Flex>
+                </div>
+              </div>
+            </div>
+
+            {/* Chart area */}
+            <div style={{ flex: 1, padding: '20px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+              {cdata.length === 0 ? (
+                <Flex direction="column" align="center" justify="center" style={{ height: 280, gap: 8 }}>
+                  <BarChart2 size={36} color="var(--gray-6)" />
+                  <Text size="2" color="gray">Nenhum ticket com Data de Cria{'c\u0327'}{'a\u0303'}o preenchida.</Text>
+                </Flex>
+              ) : (
+                <>
+                  <Text size="1" color="gray" mb="2" style={{ display: 'block' }}>
+                    {cdata.length} {'per\u00edodo(s)'} {'\u00b7'} {fN(cdata.reduce((s, d) => s + d.total, 0))} tickets com data
+                  </Text>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={cdata} margin={{ top: 8, right: 16, left: 0, bottom: cdata.length > 12 ? 40 : 16 }} barCategoryGap="20%">
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.06)" />
+                      <XAxis dataKey="label" tick={{ fill: 'var(--gray-9)', fontSize: 11 }} angle={cdata.length > 8 ? -35 : 0} textAnchor={cdata.length > 8 ? 'end' : 'middle'} interval={0} />
+                      <YAxis tick={{ fill: 'var(--gray-9)', fontSize: 11 }} allowDecimals={false} />
+                      <RTooltip content={<Tip />} />
+                      <Bar dataKey="total" name="Total" fill={CT} radius={[4, 4, 0, 0]} maxBarSize={36}
+                        onClick={(d) => { if (onDrillDirect && d?.key) { const hits = ctix.filter(t => { const dd = pd(t.createdAt); if (!dd) return false; return bk(dd, gr) === d.key; }); onDrillDirect(hits, 'Criados em ' + d.label); } }}>
+                        <LabelList dataKey="total" position="top" fill={CT} fontSize={10} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''} />
+                      </Bar>
+                      <Bar dataKey="concluidos" name={'Conclu\u00eddos'} fill={CC} radius={[4, 4, 0, 0]} maxBarSize={36}>
+                        <LabelList dataKey="concluidos" position="top" fill={CC} fontSize={10} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''} />
+                      </Bar>
+                      <Bar dataKey="cancelados" name="Cancelados" fill={CX} radius={[4, 4, 0, 0]} maxBarSize={36}>
+                        <LabelList dataKey="cancelados" position="top" fill={CX} fontSize={10} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </>
+              )}
+            </div>
+          </div>
+        </Box>
+      )}
     </Box>
   );
 }
