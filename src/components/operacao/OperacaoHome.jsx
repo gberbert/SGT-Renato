@@ -762,8 +762,14 @@ const OperacaoHome = ({ userRole }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEscopoTab]);
 
-  // GERAL: load is now triggered lazily by user interaction (card click),
-  // not automatically on tab activation, to avoid blocking the initial render.
+  // Auto-carrega todos os escopos GERAL ao abrir a aba (apenas se ainda não carregados)
+  useEffect(() => {
+    if (activeEscopoTab !== 'GERAL') return;
+    const KEY_GERAL = ['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'];
+    const allLoaded = KEY_GERAL.every(e => loadedEscopos.has(e));
+    if (!allLoaded) loadTicketsData(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeEscopoTab, loadedEscopos.size]);
 
   // Auto-carrega TODOS os escopos quando OBSERVABILIDADE ou EFICIENCIA ficam ativos e o cache está incompleto
   useEffect(() => {
