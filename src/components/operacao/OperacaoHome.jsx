@@ -473,6 +473,11 @@ const OperacaoHome = ({ userRole }) => {
   const [selectedNaturezaFilter, setSelectedNaturezaFilter] = useState(() => new Set());
   const [progressHistoryMap, setProgressHistoryMap] = useState(null);
   const [progressHistoryLoading, setProgressHistoryLoading] = useState(false);
+  // GERAL tab: expand/collapse for chart sections
+  const [geralChartCollapsed, setGeralChartCollapsed] = useState({ donut: false, escopo: false, status: false });
+  const toggleGeralChart = (key) => setGeralChartCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
+  // GERAL tab: active escopo card selection (filters all charts below)
+  const [geralActiveEscopo, setGeralActiveEscopo] = useState(null);
 
   // Pre-compute squad per issueKey as soon as drillTickets + systems + squads are available
   const squadByIssueKey = useMemo(() => {
@@ -697,31 +702,37 @@ const OperacaoHome = ({ userRole }) => {
     setDrillError('');
   };
 
-  // Auto-populate geralStatusFilter with non-excluded statuses when tickets first load
-  useEffect(() => {
-    if (!Array.isArray(ticketsCache) || ticketsCache.length === 0) return;
-    if (geralStatusFilter.size > 0) return; // Already has a selection
-    const statuses = new Set();
-    for (const t of ticketsCache) {
-      const s = t.status ? String(t.status).trim() : '';
-      if (s && !GERAL_STATUS_EXCLUIDOS.has(s)) statuses.add(s);
-    }
-    if (statuses.size > 0) setGeralStatusFilter(statuses);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ticketsCache]);
+  // Handler: clicking an escopo card → filter all charts + open drill table
+  const handleGeralEscopoCardClick = useCallback((key) => {
+    setGeralActiveEscopo(prev => {
+      const next = prev === key ? null : key;
+      // Update geralEscopoFilter
+      setGeralEscopoFilter(next ? new Set([next]) : new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']));
+      // Open drill table with escopo tickets
+      const tickets = (Array.isArray(ticketsCache) ? ticketsCache : []).filter(t => {
+        const esc = String(t.escopo || '').toUpperCase();
+        if (!next) return false; // clearing selection → no drill
+        if (esc !== next) return false;
+        const sRaw = t.status ? String(t.status).trim() : '';
+        if (geralStatusFilter.size === 0 && GERAL_STATUS_EXCLUIDOS.has(sRaw)) return false;
+        if (geralStatusFilter.size > 0 && !geralStatusFilter.has(sRaw)) return false;
+        if (geralDateFrom) { const c = t.createdAt ? String(t.createdAt).slice(0, 10) : null; if (!c || c < geralDateFrom) return false; }
+        if (geralDateTo)   { const c = t.createdAt ? String(t.createdAt).slice(0, 10) : null; if (!c || c > geralDateTo)   return false; }
+        return true;
+      });
+      if (next) {
+        // slight defer so state updates propagate first
+        setTimeout(() => openDrillDirect(tickets, next), 0);
+      }
+      return next;
+    });
+  }, [ticketsCache, geralStatusFilter, geralDateFrom, geralDateTo, openDrillDirect]);
 
-  // Auto-populate geralGrupoSolucionadorFilter excluding the predefined groups when tickets first load
-  useEffect(() => {
-    if (!Array.isArray(ticketsCache) || ticketsCache.length === 0) return;
-    if (geralGrupoSolucionadorFilter.size > 0) return; // Already has a selection (user changed it)
-    const grupos = new Set();
-    for (const t of ticketsCache) {
-      const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
-      if (gs && !GRUPO_SOLUCIONADOR_EXCLUIDOS.has(gs)) grupos.add(gs);
-    }
-    if (grupos.size > 0) setGeralGrupoSolucionadorFilter(grupos);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ticketsCache]);
+  // NOTE: geralStatusFilter and geralGrupoSolucionadorFilter are NOT auto-populated from ticketsCache.
+  // When empty (size=0), the filter logic falls back to excluding GERAL_STATUS_EXCLUIDOS (terminal statuses).
+  // Auto-population was removed because it caused a race condition: sessionStorage-restored tickets
+  // (partial, without DEMANDA) would populate the filter before the full global load completed,
+  // permanently excluding DEMANDA active statuses from the GERAL view.
 
   // Auto-bootstrap on mount so GERAL totals load immediately
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1355,6 +1366,8 @@ const OperacaoHome = ({ userRole }) => {
                           geralDateFrom={geralDateFrom}
                           geralDateTo={geralDateTo}
                           onDrillDirect={openDrillDirect}
+                          onCardClick={handleGeralEscopoCardClick}
+                          activeEscopoKey={geralActiveEscopo}
                         />
 
                         {/* Donut chart: Com quem está a bola (by fila) */}
@@ -1365,6 +1378,7 @@ const OperacaoHome = ({ userRole }) => {
                             'CPFL Prevista':'#f59e0b',
                             'Sem fila':     'rgba(255,255,255,0.15)',
                           };
+                          // eslint-disable-next-line no-unused-vars
                           const filaCounts = {};
                           for (const t of filteredTickets) {
                             const esc = String(t.escopo || '').toUpperCase();
@@ -1386,11 +1400,15 @@ const OperacaoHome = ({ userRole }) => {
                           });
                           if (totalFila === 0) return null;
                           return (
-                            <Box mt="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 20 }}>
-                              <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)', display: 'block', marginBottom: 2 }}>Distribuição por Fila Responsável</Text>
-                              <Text size="1" color="gray" style={{ display: 'block', marginBottom: 20 }}>
-                                Do total filtrado, quanto está com cada fila responsável
-                              </Text>
+                            <Box mt="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, overflow: 'hidden' }}>
+                              <Flex align="center" justify="between" style={{ padding: '14px 20px', cursor: 'pointer', borderBottom: geralChartCollapsed.donut ? 'none' : '1px solid rgba(255,255,255,0.06)' }} onClick={() => toggleGeralChart('donut')}>
+                                <div>
+                                  <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)', display: 'block' }}>Distribuição por Fila Responsável</Text>
+                                  <Text size="1" color="gray">Do total filtrado, quanto está com cada fila responsável</Text>
+                                </div>
+                                <span style={{ fontSize: 18, color: 'var(--gray-9)', marginLeft: 12 }}>{geralChartCollapsed.donut ? '▶' : '▼'}</span>
+                              </Flex>
+                              {!geralChartCollapsed.donut && <Box style={{ padding: 20 }}>
                               <Flex align="center" gap="8" justify="center" wrap="wrap">
                                 {/* SVG Donut */}
                                 <Box style={{ position: 'relative', width: 200, height: 200, flexShrink: 0 }}>
@@ -1461,6 +1479,7 @@ const OperacaoHome = ({ userRole }) => {
                                   })}
                                 </Box>
                               </Flex>
+                              </Box>}
                             </Box>
                           );
                         })()}
@@ -1488,18 +1507,22 @@ const OperacaoHome = ({ userRole }) => {
                           if (escopoEntries.length === 0) return null;
                           const maxEscopoTotal = escopoEntries[0].total || 1;
                           return (
-                            <Box mt="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 20 }}>
-                              <Flex align="center" justify="between" mb="3">
-                                <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)' }}>Por Escopo</Text>
+                            <Box mt="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, overflow: 'hidden' }}>
+                              <Flex align="center" justify="between" style={{ padding: '14px 20px', cursor: 'pointer', borderBottom: geralChartCollapsed.escopo ? 'none' : '1px solid rgba(255,255,255,0.06)' }} onClick={() => toggleGeralChart('escopo')}>
                                 <Flex align="center" gap="3">
-                                  {FILA_ORDER.map(f => (
-                                    <Flex key={f} align="center" gap="1">
-                                      <span style={{ width: 8, height: 8, borderRadius: 2, background: FILA_COLORS[f], flexShrink: 0, display: 'inline-block' }} />
-                                      <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>{f}</span>
-                                    </Flex>
-                                  ))}
+                                  <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)' }}>Por Escopo</Text>
+                                  <Flex align="center" gap="3">
+                                    {FILA_ORDER.map(f => (
+                                      <Flex key={f} align="center" gap="1">
+                                        <span style={{ width: 8, height: 8, borderRadius: 2, background: FILA_COLORS[f], flexShrink: 0, display: 'inline-block' }} />
+                                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>{f}</span>
+                                      </Flex>
+                                    ))}
+                                  </Flex>
                                 </Flex>
+                                <span style={{ fontSize: 18, color: 'var(--gray-9)' }}>{geralChartCollapsed.escopo ? '▶' : '▼'}</span>
                               </Flex>
+                              {!geralChartCollapsed.escopo && <Box style={{ padding: 20 }}>
                               <Box style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                                 {escopoEntries.map(({ esc, total, filaCounts }) => {
                                   const barW = (total / maxEscopoTotal) * 100;
@@ -1523,6 +1546,7 @@ const OperacaoHome = ({ userRole }) => {
                                   );
                                 })}
                               </Box>
+                              </Box>}
                             </Box>
                           );
                         })()}
@@ -1549,12 +1573,16 @@ const OperacaoHome = ({ userRole }) => {
                           if (globalMax === 0) return null;
                           const totalAll2 = filteredTickets.length || 1;
                           return (
-                            <Box mt="4">
-                              <Flex align="center" justify="between" mb="3">
-                                <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)' }}>Por Status</Text>
-                                <Text size="1" color="gray">Todas as barras usam a mesma escala, o tamanho é proporcional ao volume</Text>
+                            <Box mt="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, overflow: 'hidden' }}>
+                              <Flex align="center" justify="between" style={{ padding: '14px 20px', cursor: 'pointer', borderBottom: geralChartCollapsed.status ? 'none' : '1px solid rgba(255,255,255,0.06)' }} onClick={() => toggleGeralChart('status')}>
+                                <div>
+                                  <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)', display: 'block' }}>Por Status</Text>
+                                  <Text size="1" color="gray">Todas as barras usam a mesma escala, o tamanho é proporcional ao volume</Text>
+                                </div>
+                                <span style={{ fontSize: 18, color: 'var(--gray-9)', marginLeft: 12 }}>{geralChartCollapsed.status ? '▶' : '▼'}</span>
                               </Flex>
-                              <Box style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                              {!geralChartCollapsed.status && <Box style={{ padding: '0 20px 20px' }}>
+                              <Box style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16 }}>
                                 {FILA_DEFS2.map(({ fila, color, border, bg, label }) => {
                                   const statusMap = filaStatusData[fila] || {};
                                   const statusEntries2 = Object.entries(statusMap).sort((a, b) => b[1] - a[1]);
@@ -1605,6 +1633,7 @@ const OperacaoHome = ({ userRole }) => {
                                   );
                                 })}
                               </Box>
+                              </Box>}
                             </Box>
                           );
                         })()}

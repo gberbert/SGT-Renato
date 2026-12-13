@@ -134,6 +134,8 @@ export default function OperacaoTicketsByPeriodChart({
   geralDateFrom,
   geralDateTo,
   onDrillDirect,
+  onCardClick,
+  activeEscopoKey,
 }) {
   const [selectedEscopos, setSelectedEscopos] = useState([]);
   const [groupBy, setGroupBy] = useState('month');
@@ -228,7 +230,7 @@ export default function OperacaoTicketsByPeriodChart({
             <button
               key={e.key}
               type="button"
-              onClick={() => toggleEscopo(e.key)}
+              onClick={() => { toggleEscopo(e.key); onCardClick?.(e.key); }}
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4,
                 padding: '12px 18px', borderRadius: 12, minWidth: 130, outline: 'none', cursor: 'pointer',
