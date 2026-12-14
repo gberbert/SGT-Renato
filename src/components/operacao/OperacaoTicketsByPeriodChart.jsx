@@ -148,18 +148,10 @@ export default function OperacaoTicketsByPeriodChart({
   const toggleEscopo = key =>
     setSelectedEscopos(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
 
-  // Use radarEscopos (from bootstrap, available instantly) when filteredTickets is empty
+  // Always use radarEscopos for card display (shows all escopos, enables dimming of non-selected)
+  // Fall back to counting from filteredTickets if radarEscopos is not available
   const totals = useMemo(() => {
-    // If we have ticket-level data, count from there for accuracy
-    if (filteredTickets.length > 0) {
-      const c = {};
-      for (const t of filteredTickets) {
-        const k = String(t.escopo || '').toUpperCase();
-        if (k) c[k] = (c[k] || 0) + 1;
-      }
-      return ESCOPOS_META.map(e => ({ ...e, count: c[e.key] || 0 })).filter(e => e.count > 0);
-    }
-    // Fall back to radarEscopos (from statsRadar bootstrap — single Firestore read, available fast)
+    // Prefer radarEscopos — it always has all escopos regardless of active filter
     if (Array.isArray(radarEscopos) && radarEscopos.length > 0) {
       return radarEscopos
         .map(e => {
@@ -169,6 +161,15 @@ export default function OperacaoTicketsByPeriodChart({
         })
         .filter(Boolean)
         .filter(e => e.count > 0);
+    }
+    // Fallback: count from filteredTickets (may miss escopos when filtered)
+    if (filteredTickets.length > 0) {
+      const c = {};
+      for (const t of filteredTickets) {
+        const k = String(t.escopo || '').toUpperCase();
+        if (k) c[k] = (c[k] || 0) + 1;
+      }
+      return ESCOPOS_META.map(e => ({ ...e, count: c[e.key] || 0 })).filter(e => e.count > 0);
     }
     return [];
   }, [filteredTickets, radarEscopos]);
@@ -237,6 +238,7 @@ export default function OperacaoTicketsByPeriodChart({
                 border: sel ? '2px solid ' + e.color : '1px solid rgba(255,255,255,.08)',
                 background: sel ? e.color + '22' : 'rgba(255,255,255,.02)',
                 transition: 'all .15s',
+                opacity: (activeEscopoKey && e.key !== activeEscopoKey) ? 0.35 : 1,
               }}
             >
               <Flex align="center" gap="1">
