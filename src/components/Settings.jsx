@@ -590,12 +590,21 @@ const Settings = ({ userRole = 'admin' }) => {
         const names = systemData.name.split('\n').map(n => n.trim()).filter(n => n);
         for (const name of names) {
           await saveSystem({
+            ...systemData,
             name,
             projectId: systemData.projectId,
             grupoSuporte: systemData.grupoSuporte || '',
             squadId: systemData.squadId || '',
             contratoId: systemData.contratoId || '',
             contratoNome: systemData.contratoNome || '',
+            equipeId: systemData.equipeId || '',
+            equipeNome: systemData.equipeNome || '',
+            classificacaoId: systemData.classificacaoId || '',
+            classificacaoNome: systemData.classificacaoNome || '',
+            tipoAtendimentoId: systemData.tipoAtendimentoId || '',
+            tipoAtendimentoNome: systemData.tipoAtendimentoNome || '',
+            arcRrcId: systemData.arcRrcId || '',
+            arcRrcNome: systemData.arcRrcNome || '',
           });
         }
       }
