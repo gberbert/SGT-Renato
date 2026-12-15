@@ -341,6 +341,7 @@ export default function Team({ currentUser }) {
       const userSquadsList = membershipRoles.get(u.id) || [];
       const squadsStr = userSquadsList.map((r) => r.squadName).join("; ");
       const rolesStr = userSquadsList.map((r) => r.role || "—").join("; ");
+      const escoposStr = [...new Set(userSquadsList.map((r) => r.escopoPrincipal || "").filter(Boolean))].join(" + ");
       return {
         "Nome": getUserLabel(u),
         "Email": u?.email || "",
@@ -349,6 +350,7 @@ export default function Team({ currentUser }) {
         "Foundation": u?.foundation || "",
         "Squad(s)": squadsStr,
         "Papel na Squad": rolesStr,
+        "Escopo Principal": escoposStr,
         "Nascimento": formatDate(u?.dataNascimento),
         "Telefone": u?.phone || u?.telefone || "",
         "Cargo": u?.cargo || u?.role || "",
@@ -729,16 +731,17 @@ export default function Team({ currentUser }) {
                   <th style={TH}>Status</th>
                   <th style={TH}>Squad</th>
                   <th style={TH}>Papel na Squad</th>
+                  <th style={TH}>Escopo Principal</th>
                   <th style={TH}>Contrato</th>
                   <th style={TH}>Foundation</th>
                   <th style={TH}>Nascimento</th>
-                  <th style={TH}>Email</th>
+                  <th style={{ ...TH, maxWidth: 130 }}>Email</th>
                 </tr>
               </thead>
               <tbody>
                 {usersFiltered.length === 0 && (
                   <tr>
-                    <td colSpan={10} style={{ ...TD, textAlign: "center", color: "var(--gray-8)", padding: "32px" }}>
+                    <td colSpan={11} style={{ ...TD, textAlign: "center", color: "var(--gray-8)", padding: "32px" }}>
                       Nenhum membro encontrado.
                     </td>
                   </tr>
@@ -766,9 +769,9 @@ export default function Team({ currentUser }) {
                       <td style={{ ...TD, maxWidth: 180, overflow: "hidden" }}>
                         <div style={{ fontWeight: 600, color: "var(--gray-12)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={getUserLabel(u)}>{getUserLabel(u)}</div>
                       </td>
-                      <td style={{ ...TD, maxWidth: 150, overflow: "hidden" }}>
+                      <td style={TD}>
                         {u?.projectCode
-                          ? <span style={{ fontSize: 12, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-3)", border: "1px solid var(--amber-7)", borderRadius: 6, padding: "2px 8px", letterSpacing: "0.04em", display: "inline-block", maxWidth: 140, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={u.projectCode}>{u.projectCode}</span>
+                          ? <span style={{ fontSize: 12, fontWeight: 700, color: "var(--amber-11)", background: "var(--amber-3)", border: "1px solid var(--amber-7)", borderRadius: 6, padding: "2px 8px", letterSpacing: "0.04em", display: "inline-block", whiteSpace: "nowrap" }}>{u.projectCode}</span>
                           : <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
                       </td>
                       <td style={TD}><Badge label={u?.status || "—"} color={statusColor(u?.status)} /></td>
@@ -797,6 +800,21 @@ export default function Team({ currentUser }) {
                             ))}
                         </div>
                       </td>
+                      <td style={TD}>
+                        {(() => {
+                          const escopos = [...new Set((membershipRoles.get(u.id) || []).map(r => r.escopoPrincipal || "").filter(Boolean))];
+                          if (escopos.length === 0) return <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>;
+                          return (
+                            <span style={{
+                              display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11,
+                              fontWeight: 700, letterSpacing: "0.04em", whiteSpace: "nowrap",
+                              background: "var(--teal-3)", border: "1px solid var(--teal-7)", color: "var(--teal-11)",
+                            }} title={escopos.join(" + ")}>
+                              {escopos.join(" + ")}
+                            </span>
+                          );
+                        })()}
+                      </td>
                       <td style={TD}><Badge label={u?.contract || "—"} color={contractColor(u?.contract)} /></td>
                       <td style={{ ...TD, maxWidth: 110, overflow: "hidden" }}>
                         {u?.foundation && u.foundation !== "—"
@@ -804,7 +822,9 @@ export default function Team({ currentUser }) {
                           : <span style={{ color: "var(--gray-7)" }}>—</span>}
                       </td>
                       <td style={TD}><span style={{ fontSize: 12, color: "var(--gray-10)" }}>{formatDate(u?.dataNascimento)}</span></td>
-                      <td style={TD}><span style={{ fontSize: 12, color: "var(--gray-10)" }}>{u?.email || "—"}</span></td>
+                      <td style={{ ...TD, maxWidth: 130, overflow: "hidden" }}>
+                        <span style={{ fontSize: 12, color: "var(--gray-10)", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={u?.email || ""}>{u?.email || "—"}</span>
+                      </td>
                     </tr>
                   );
                 })}

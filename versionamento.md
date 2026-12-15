@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.598
+- **Feature (Team — Tabela TEAM — Escopo Principal):** Coluna **Escopo Principal** adicionada à tabela da aba TEAM (badge teal), exibindo os escopos únicos do membro combinados com " + " (ex: Susten + Dem). Coluna **Cód. Projeto** revisada para exibir o valor completo sem truncamento. Coluna **Email** reduzida com truncamento via ellipsis. Exportação XLSX inclui coluna **Escopo Principal** após "Papel na Squad".
+
 ## v0.1.587
 - **Feature (Configurações — Sistemas — Campos vinculados):** Modal de Gerenciar Sistema agora inclui 4 novos combobox de seleção única: Equipe, Classificação Sistemas, Tipo Atendimento e ARC/RRC. Tabelas de cada parâmetro exibem coluna **Descrição** (Equipe/Classificação/TipoAtendimento) e colunas de pricing (Preço, Total Sistemas, Vl. Mensal, Vl. Anual, Vl. Total 3 anos) para ARC/RRC. Modal de cadastro ARC/RRC inclui campo Preço e painel de totais calculados (read-only). Modais de Equipe, Classificação e Tipo Atendimento incluem campo Descrição.
 
