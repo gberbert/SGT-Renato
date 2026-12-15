@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.600
+- **Feature (Planejamento de Ciclos — Detalhes do Ticket — Classificação):** Campo **CLASSIFICAÇÃO** adicionado ao lado do campo IMPEDIDO na aba GERAL do `DemandaDetailsModal`. Em modo edição, apresenta dropdown filtrado pelos itens cadastrados em Configurações → Classificações com `escopoRelacionado` igual ao escopo do ticket (ex: ticket DEMANDA mostra apenas classificações de DEMANDA). Em modo leitura, exibe badge teal. Valor salvo no campo `classificacao` do documento `tickets_global`.
+
 ## v0.1.599
 - **Feature (Configurações — Classificações):** Nova aba **🏷️ Classificações** em Configurações. Permite cadastrar classificações para os escopos dos tickets com os campos: **Escopo Relacionado** (DEMANDA, DEMANDA FAST, PROBLEMA, INCIDENTE, SOLICITACOES), **Tipo** (IMPEDIMENTO, FUNCIONAL) e **Classificação** (texto livre). Tabela com filtros por Escopo e Tipo. Modal de criação/edição. Dados persistidos na nova coleção Firestore `ticket_classificacoes`. Regra de segurança adicionada em `firestore.rules`.
 

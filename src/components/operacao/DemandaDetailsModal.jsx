@@ -36,6 +36,22 @@ function useSistemasAlterados() {
   return list;
 }
 
+function useTicketClassificacoes() {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    const q = query(collection(db, 'ticket_classificacoes'), orderBy('createdAt', 'desc'));
+    return onSnapshot(q, snap => setList(snap.docs.map(d => ({ id: d.id, ...d.data() }))), () => {});
+  }, []);
+  return list;
+}
+
+function normalizeEscopoForMatch(e) {
+  const s = String(e || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (s === 'PROBLEMAS') return 'PROBLEMA';
+  if (s === 'SOLICITACAO') return 'SOLICITACOES';
+  return s;
+}
+
 function getUserLabel(u) {
   return u?.displayName || u?.shortName || u?.name || u?.email || u?.id || '';
 }
@@ -1077,6 +1093,7 @@ export default function DemandaDetailsModal({ ticket, mode, onClose, onSave, tic
   const squads = useSquads();
   const releases = useReleases();
   const sistemasAlterados = useSistemasAlterados();
+  const ticketClassificacoes = useTicketClassificacoes();
   const [sistemasAfetados, setSistemasAfetados] = useState(ticket?.sistemasAfetados || []);
   const hasPending = Object.keys(pendingChanges).length > 0;
 
@@ -1632,13 +1649,45 @@ const handleSave = useCallback(async () => {
               </div>
 
 
-              {/* Row 4: IMPEDIDO + MOTIVO IMPEDIMENTO */}
+              {/* Row 4: IMPEDIDO + CLASSIFICAÇÃO + MOTIVO IMPEDIMENTO */}
               <div className="dmd-row">
                 {isEdit ? (
                   <EditToggle label="IMPEDIDO" fieldKey="impedimento" value={ticket.impedimento} onSave={save} />
                 ) : (
                   <ReadField label="IMPEDIDO" value={ticket.impedimento ? 'Sim' : 'Não'} />
                 )}
+                {(() => {
+                  const escopoNorm = normalizeEscopoForMatch(ticket.escopo);
+                  const classifOptions = ticketClassificacoes
+                    .filter(c => c.escopoRelacionado === escopoNorm)
+                    .map(c => ({ value: c.classificacao, label: `[${c.tipo}] ${c.classificacao}` }));
+                  const currentVal = pendingChanges.classificacao !== undefined
+                    ? pendingChanges.classificacao
+                    : (ticket.classificacao || '');
+                  if (isEdit) {
+                    return (
+                      <EditSelect
+                        label="CLASSIFICAÇÃO"
+                        fieldKey="classificacao"
+                        options={classifOptions}
+                        value={currentVal}
+                        onSave={save}
+                        placeholder="— Selecionar —"
+                      />
+                    );
+                  }
+                  if (!ticket.classificacao) return <ReadField label="CLASSIFICAÇÃO" value="—" />;
+                  return (
+                    <div className="dmd-field">
+                      <FieldLabel>CLASSIFICAÇÃO</FieldLabel>
+                      <div className="dmd-field-value">
+                        <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, background: 'rgba(20,184,166,0.12)', border: '1px solid rgba(20,184,166,0.35)', color: '#2dd4bf' }}>
+                          {ticket.classificacao}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {isEdit ? (
                   <EditText label="MOTIVO IMPEDIMENTO" fieldKey="observacaoAdicional" value={ticket.observacaoAdicional} onSave={save} wide />
                 ) : (
