@@ -168,6 +168,69 @@ function EditNumber({ label, fieldKey, value, onSave }) {
   );
 }
 
+function EditClassifSelect({ label, fieldKey, options, value, onSave, placeholder }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    if (open) document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const selected = options.find((o) => String(o.value) === String(value ?? ''));
+  const tipoStyle = (tipo) => {
+    if (tipo === 'IMPEDIMENTO') return { bg: 'rgba(251,191,36,0.15)', border: 'rgba(251,191,36,0.4)', color: '#fbbf24' };
+    if (tipo === 'FUNCIONAL')   return { bg: 'rgba(20,184,166,0.12)', border: 'rgba(20,184,166,0.35)', color: '#2dd4bf' };
+    return { bg: 'rgba(156,163,175,0.1)', border: 'rgba(156,163,175,0.3)', color: '#9ca3af' };
+  };
+
+  return (
+    <div className="dmd-field" ref={wrapRef} style={{ position: 'relative' }}>
+      <FieldLabel>{label}</FieldLabel>
+      <button
+        type="button"
+        className="dmd-combobox-trigger"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className={selected ? 'dmd-combobox-value' : 'dmd-combobox-placeholder'}>
+          {selected ? selected.label : (placeholder || '—')}
+        </span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="dmd-combobox-dropdown">
+          <div className="dmd-combobox-list">
+            <button type="button" className="dmd-combobox-item dmd-combobox-item--clear"
+              onClick={() => { onSave(fieldKey, null); setOpen(false); }}>
+              {placeholder || '—'}
+            </button>
+            {options.map((o) => {
+              const ts = tipoStyle(o.tipo);
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  className={`dmd-combobox-item${selected?.value === String(o.value) ? ' dmd-combobox-item--selected' : ''}`}
+                  onClick={() => { onSave(fieldKey, o.value); setOpen(false); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 7 }}
+                >
+                  <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 4, flexShrink: 0, background: ts.bg, border: `1px solid ${ts.border}`, color: ts.color, letterSpacing: '0.05em' }}>
+                    {o.tipo}
+                  </span>
+                  <span style={{ flex: 1, textAlign: 'left' }}>{o.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function EditSelect({ label, fieldKey, options, value, onSave, placeholder }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
@@ -1660,13 +1723,13 @@ const handleSave = useCallback(async () => {
                   const escopoNorm = normalizeEscopoForMatch(ticket.escopo);
                   const classifOptions = ticketClassificacoes
                     .filter(c => c.escopoRelacionado === escopoNorm)
-                    .map(c => ({ value: c.classificacao, label: `[${c.tipo}] ${c.classificacao}` }));
+                    .map(c => ({ value: c.classificacao, label: c.classificacao, tipo: c.tipo }));
                   const currentVal = pendingChanges.classificacao !== undefined
                     ? pendingChanges.classificacao
                     : (ticket.classificacao || '');
                   if (isEdit) {
                     return (
-                      <EditSelect
+                      <EditClassifSelect
                         label="CLASSIFICAÇÃO"
                         fieldKey="classificacao"
                         options={classifOptions}
@@ -1677,11 +1740,21 @@ const handleSave = useCallback(async () => {
                     );
                   }
                   if (!ticket.classificacao) return <ReadField label="CLASSIFICAÇÃO" value="—" />;
+                  const readOpt = classifOptions.find(o => o.value === ticket.classificacao);
+                  const readTipo = readOpt?.tipo || ticketClassificacoes.find(c => c.classificacao === ticket.classificacao)?.tipo;
+                  const tipoReadBg = readTipo === 'IMPEDIMENTO' ? 'rgba(251,191,36,0.15)' : 'rgba(20,184,166,0.12)';
+                  const tipoReadBorder = readTipo === 'IMPEDIMENTO' ? 'rgba(251,191,36,0.4)' : 'rgba(20,184,166,0.35)';
+                  const tipoReadColor = readTipo === 'IMPEDIMENTO' ? '#fbbf24' : '#2dd4bf';
                   return (
                     <div className="dmd-field">
                       <FieldLabel>CLASSIFICAÇÃO</FieldLabel>
-                      <div className="dmd-field-value">
-                        <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, background: 'rgba(20,184,166,0.12)', border: '1px solid rgba(20,184,166,0.35)', color: '#2dd4bf' }}>
+                      <div className="dmd-field-value" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', paddingTop: 2 }}>
+                        {readTipo && (
+                          <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 4, background: tipoReadBg, border: `1px solid ${tipoReadBorder}`, color: tipoReadColor, letterSpacing: '0.05em' }}>
+                            {readTipo}
+                          </span>
+                        )}
+                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-12)' }}>
                           {ticket.classificacao}
                         </span>
                       </div>
