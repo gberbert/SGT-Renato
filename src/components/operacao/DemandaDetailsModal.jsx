@@ -1712,13 +1712,22 @@ const handleSave = useCallback(async () => {
               </div>
 
 
-              {/* Row 4: IMPEDIDO + CLASSIFICAÇÃO + MOTIVO IMPEDIMENTO */}
+              {/* Row 4: IMPEDIDO + MOTIVO IMPEDIMENTO */}
               <div className="dmd-row">
                 {isEdit ? (
                   <EditToggle label="IMPEDIDO" fieldKey="impedimento" value={ticket.impedimento} onSave={save} />
                 ) : (
                   <ReadField label="IMPEDIDO" value={ticket.impedimento ? 'Sim' : 'Não'} />
                 )}
+                {isEdit ? (
+                  <EditText label="MOTIVO IMPEDIMENTO" fieldKey="observacaoAdicional" value={ticket.observacaoAdicional} onSave={save} wide />
+                ) : (
+                  <ReadField label="MOTIVO IMPEDIMENTO" value={ticket.observacaoAdicional} wide />
+                )}
+              </div>
+
+              {/* Row 4b: CLASSIFICAÇÃO */}
+              <div className="dmd-row">
                 {(() => {
                   const escopoNorm = normalizeEscopoForMatch(ticket.escopo);
                   const classifOptions = ticketClassificacoes
@@ -1761,11 +1770,6 @@ const handleSave = useCallback(async () => {
                     </div>
                   );
                 })()}
-                {isEdit ? (
-                  <EditText label="MOTIVO IMPEDIMENTO" fieldKey="observacaoAdicional" value={ticket.observacaoAdicional} onSave={save} wide />
-                ) : (
-                  <ReadField label="MOTIVO IMPEDIMENTO" value={ticket.observacaoAdicional} wide />
-                )}
               </div>
 
               {/* Row 5: RESPONSÁVEIS */}
