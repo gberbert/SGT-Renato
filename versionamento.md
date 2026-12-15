@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.599
+- **Feature (Configurações — Classificações):** Nova aba **🏷️ Classificações** em Configurações. Permite cadastrar classificações para os escopos dos tickets com os campos: **Escopo Relacionado** (DEMANDA, DEMANDA FAST, PROBLEMA, INCIDENTE, SOLICITACOES), **Tipo** (IMPEDIMENTO, FUNCIONAL) e **Classificação** (texto livre). Tabela com filtros por Escopo e Tipo. Modal de criação/edição. Dados persistidos na nova coleção Firestore `ticket_classificacoes`. Regra de segurança adicionada em `firestore.rules`.
+
 ## v0.1.598
 - **Feature (Team — Tabela TEAM — Escopo Principal):** Coluna **Escopo Principal** adicionada à tabela da aba TEAM (badge teal), exibindo os escopos únicos do membro combinados com " + " (ex: Susten + Dem). Coluna **Cód. Projeto** revisada para exibir o valor completo sem truncamento. Coluna **Email** reduzida com truncamento via ellipsis. Exportação XLSX inclui coluna **Escopo Principal** após "Papel na Squad".
 

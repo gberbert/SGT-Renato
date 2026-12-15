@@ -45,6 +45,9 @@ import {
   subscribeToArcRrc,
   saveArcRrc,
   deleteArcRrc,
+  subscribeToTicketClassificacoes,
+  saveTicketClassificacao,
+  deleteTicketClassificacao,
 } from '../services/settingsService';
 import { Loader2, Trash2, Settings2, Database, Edit2, Zap, Shield, Key, Search, ShieldCheck, Download } from 'lucide-react';
 import { Users, LayoutGrid, CheckSquare, Layers, Plus, Briefcase, Bot, Brain } from 'lucide-react';
@@ -88,6 +91,15 @@ const Settings = ({ userRole = 'admin' }) => {
   const [gruposAtendimento, setGruposAtendimento] = useState([]);
   const [loadingGrupos, setLoadingGrupos] = useState(true);
   const [grupoNameFilter, setGrupoNameFilter] = useState('');
+
+  // ── Ticket Classificações ─────────────────────────────────────────────────
+  const [ticketClassificacoes, setTicketClassificacoes] = useState([]);
+  const [loadingClassificacoes, setLoadingClassificacoes] = useState(true);
+  const [isClassifModalOpen, setIsClassifModalOpen] = useState(false);
+  const [classifData, setClassifData] = useState({ id: '', escopoRelacionado: '', tipo: '', classificacao: '' });
+  const [savingClassif, setSavingClassif] = useState(false);
+  const [classifEscopoFilter, setClassifEscopoFilter] = useState('');
+  const [classifTipoFilter, setClassifTipoFilter] = useState('');
 
   // ── Parâmetros de Sistemas ────────────────────────────────────────────────
   const [systemsSubTab, setSystemsSubTab] = useState('sistemas');
@@ -231,6 +243,10 @@ const Settings = ({ userRole = 'admin' }) => {
       setArcRrcList(data);
       setLoadingArcRrc(false);
     });
+    const unsubscribeClassificacoes = subscribeToTicketClassificacoes((data) => {
+      setTicketClassificacoes(data);
+      setLoadingClassificacoes(false);
+    });
     const unsubscribeSquads = subscribeToProjectSquads('all', (data) => {
       setSquads(data);
     });
@@ -292,6 +308,7 @@ const Settings = ({ userRole = 'admin' }) => {
       unsubscribeClassificacao();
       unsubscribeTiposAtendimento();
       unsubscribeArcRrc();
+      unsubscribeClassificacoes();
       unsubscribeSquads();
       unsubscribeComponents();
       unsubscribeCustomFields();
@@ -971,6 +988,7 @@ const Settings = ({ userRole = 'admin' }) => {
               <Tabs.Trigger value="jiraOperacao"><Database size={14} style={{ display: 'inline', marginRight: 4 }}/> Jira Operação</Tabs.Trigger>
               <Tabs.Trigger value="auditoria"><ShieldCheck size={14} style={{ display: 'inline', marginRight: 4 }}/> Auditoria</Tabs.Trigger>
               <Tabs.Trigger value="financeiro"><span style={{ display: 'inline', marginRight: 4 }}>💰</span> Financeiro</Tabs.Trigger>
+              <Tabs.Trigger value="classificacoes">🏷️ Classificações</Tabs.Trigger>
             </Tabs.List>
           </Box>
 
@@ -995,6 +1013,7 @@ const Settings = ({ userRole = 'admin' }) => {
                 <Select.Item value="jiraOperacao">Jira Operação</Select.Item>
                 <Select.Item value="auditoria">Auditoria</Select.Item>
                 <Select.Item value="financeiro">💰 Financeiro</Select.Item>
+                <Select.Item value="classificacoes">🏷️ Classificações</Select.Item>
               </Select.Content>
             </Select.Root>
           </Box>
@@ -2153,6 +2172,116 @@ const Settings = ({ userRole = 'admin' }) => {
             <Tabs.Content value="financeiro">
               <FinanceiroSettings />
             </Tabs.Content>
+
+            {/* CLASSIFICAÇÕES TAB */}
+            <Tabs.Content value="classificacoes">
+              {(() => {
+                const ESCOPOS = ['DEMANDA', 'DEMANDA FAST', 'PROBLEMA', 'INCIDENTE', 'SOLICITACOES'];
+                const TIPOS = ['IMPEDIMENTO', 'FUNCIONAL'];
+
+                const filtered = ticketClassificacoes.filter(c => {
+                  const matchEscopo = classifEscopoFilter ? c.escopoRelacionado === classifEscopoFilter : true;
+                  const matchTipo = classifTipoFilter ? c.tipo === classifTipoFilter : true;
+                  return matchEscopo && matchTipo;
+                });
+
+                const escopoColor = { 'DEMANDA': 'indigo', 'DEMANDA FAST': 'cyan', 'PROBLEMA': 'orange', 'INCIDENTE': 'red', 'SOLICITACOES': 'green' };
+                const tipoColor = { 'IMPEDIMENTO': 'amber', 'FUNCIONAL': 'teal' };
+
+                return (
+                  <>
+                    <Flex justify="between" align="center" mb="4">
+                      <Box>
+                        <Text as="h2" size="4" weight="bold">🏷️ Classificações de Tickets</Text>
+                        <Text color="gray" as="p" size="2">Cadastre classificações para os escopos dos tickets (Impedimento, Funcional, etc).</Text>
+                      </Box>
+                      <Button size="2" onClick={() => { setClassifData({ id: '', escopoRelacionado: '', tipo: '', classificacao: '' }); setIsClassifModalOpen(true); }}>
+                        <Plus size={16} /> Nova Classificação
+                      </Button>
+                    </Flex>
+
+                    {/* Filtros */}
+                    <Flex gap="4" mb="4" wrap="wrap" align="center">
+                      <Box>
+                        <Text size="1" weight="bold" color="gray" style={{ display: 'block', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>Escopo</Text>
+                        <Flex gap="2" wrap="wrap">
+                          {ESCOPOS.map(e => (
+                            <button key={e} type="button" onClick={() => setClassifEscopoFilter(classifEscopoFilter === e ? '' : e)} style={{ padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 600, cursor: 'pointer', border: classifEscopoFilter === e ? `1.5px solid var(--${escopoColor[e] || 'gray'}-9)` : '1.5px solid var(--gray-6)', background: classifEscopoFilter === e ? `var(--${escopoColor[e] || 'gray'}-3)` : 'var(--gray-2)', color: classifEscopoFilter === e ? `var(--${escopoColor[e] || 'gray'}-11)` : 'var(--gray-11)', transition: 'all 0.15s' }}>{e}</button>
+                          ))}
+                        </Flex>
+                      </Box>
+                      <Box>
+                        <Text size="1" weight="bold" color="gray" style={{ display: 'block', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>Tipo</Text>
+                        <Flex gap="2" wrap="wrap">
+                          {TIPOS.map(t => (
+                            <button key={t} type="button" onClick={() => setClassifTipoFilter(classifTipoFilter === t ? '' : t)} style={{ padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 600, cursor: 'pointer', border: classifTipoFilter === t ? `1.5px solid var(--${tipoColor[t] || 'gray'}-9)` : '1.5px solid var(--gray-6)', background: classifTipoFilter === t ? `var(--${tipoColor[t] || 'gray'}-3)` : 'var(--gray-2)', color: classifTipoFilter === t ? `var(--${tipoColor[t] || 'gray'}-11)` : 'var(--gray-11)', transition: 'all 0.15s' }}>{t}</button>
+                          ))}
+                        </Flex>
+                      </Box>
+                      {(classifEscopoFilter || classifTipoFilter) && (
+                        <Button size="1" variant="ghost" color="gray" onClick={() => { setClassifEscopoFilter(''); setClassifTipoFilter(''); }}>✕ Limpar filtros</Button>
+                      )}
+                    </Flex>
+
+                    <Text size="1" color="gray" mb="2" style={{ display: 'block' }}>
+                      {filtered.length} classificaç{filtered.length !== 1 ? 'ões' : 'ão'} exibida{filtered.length !== 1 ? 's' : ''}{ticketClassificacoes.length !== filtered.length ? ` de ${ticketClassificacoes.length}` : ''}
+                    </Text>
+
+                    {loadingClassificacoes ? (
+                      <Flex justify="center" p="6"><Loader2 className="spinner-icon" /></Flex>
+                    ) : (
+                      <Table.Root variant="surface">
+                        <Table.Header>
+                          <Table.Row>
+                            <Table.ColumnHeaderCell style={{ width: 160 }}>ESCOPO RELACIONADO</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 130 }}>TIPO</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell>CLASSIFICAÇÃO</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell align="right" style={{ width: 110 }}>AÇÕES</Table.ColumnHeaderCell>
+                          </Table.Row>
+                        </Table.Header>
+                        <Table.Body>
+                          {filtered.map(item => (
+                            <Table.Row key={item.id} align="center">
+                              <Table.Cell>
+                                <Badge color={escopoColor[item.escopoRelacionado] || 'gray'} variant="soft">
+                                  {item.escopoRelacionado || '—'}
+                                </Badge>
+                              </Table.Cell>
+                              <Table.Cell>
+                                <Badge color={tipoColor[item.tipo] || 'gray'} variant="soft">
+                                  {item.tipo || '—'}
+                                </Badge>
+                              </Table.Cell>
+                              <Table.Cell>
+                                <Text weight="bold" size="2">{item.classificacao || '—'}</Text>
+                              </Table.Cell>
+                              <Table.Cell justify="end">
+                                <Flex gap="1" justify="end">
+                                  <IconButton size="1" variant="ghost" onClick={() => { setClassifData({ id: item.id, escopoRelacionado: item.escopoRelacionado || '', tipo: item.tipo || '', classificacao: item.classificacao || '' }); setIsClassifModalOpen(true); }} title="Editar">
+                                    <Edit2 size={14} />
+                                  </IconButton>
+                                  <IconButton size="1" variant="ghost" color="red" onClick={async () => { if (confirm('Deseja realmente excluir esta classificação?')) { try { await deleteTicketClassificacao(item.id); } catch { alert('Erro ao excluir.'); } } }} title="Excluir">
+                                    <Trash2 size={14} />
+                                  </IconButton>
+                                </Flex>
+                              </Table.Cell>
+                            </Table.Row>
+                          ))}
+                          {filtered.length === 0 && (
+                            <Table.Row>
+                              <Table.Cell colSpan={4}>
+                                <Text color="gray" size="2">Nenhuma classificação encontrada. Clique em "Nova Classificação" para adicionar.</Text>
+                              </Table.Cell>
+                            </Table.Row>
+                          )}
+                        </Table.Body>
+                      </Table.Root>
+                    )}
+                  </>
+                );
+              })()}
+            </Tabs.Content>
+
           </Box>
         </Tabs.Root>
       </Card>
@@ -2781,6 +2910,64 @@ const Settings = ({ userRole = 'admin' }) => {
         onClose={() => setSelectedWorkflowForStages(null)} 
         workflow={selectedWorkflowForStages} 
       />
+
+      {/* Classificação Modal */}
+      <Dialog.Root open={isClassifModalOpen} onOpenChange={setIsClassifModalOpen}>
+        <Dialog.Content maxWidth="460px" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
+          <Dialog.Title>{classifData.id ? 'Editar Classificação' : 'Nova Classificação'}</Dialog.Title>
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            if (!classifData.escopoRelacionado || !classifData.tipo || !classifData.classificacao.trim()) return;
+            setSavingClassif(true);
+            try {
+              await saveTicketClassificacao(classifData);
+              setIsClassifModalOpen(false);
+            } catch { alert('Erro ao salvar classificação.'); }
+            finally { setSavingClassif(false); }
+          }}>
+            <Flex direction="column" gap="3">
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Escopo Relacionado <span style={{ color: 'red' }}>*</span></Text>
+                <Select.Root value={classifData.escopoRelacionado} onValueChange={(val) => setClassifData(d => ({ ...d, escopoRelacionado: val }))}>
+                  <Select.Trigger placeholder="Selecione o escopo..." style={{ width: '100%' }} />
+                  <Select.Content>
+                    {['DEMANDA', 'DEMANDA FAST', 'PROBLEMA', 'INCIDENTE', 'SOLICITACOES'].map(e => (
+                      <Select.Item key={e} value={e}>{e}</Select.Item>
+                    ))}
+                  </Select.Content>
+                </Select.Root>
+              </label>
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Tipo <span style={{ color: 'red' }}>*</span></Text>
+                <Select.Root value={classifData.tipo} onValueChange={(val) => setClassifData(d => ({ ...d, tipo: val }))}>
+                  <Select.Trigger placeholder="Selecione o tipo..." style={{ width: '100%' }} />
+                  <Select.Content>
+                    <Select.Item value="IMPEDIMENTO">IMPEDIMENTO</Select.Item>
+                    <Select.Item value="FUNCIONAL">FUNCIONAL</Select.Item>
+                  </Select.Content>
+                </Select.Root>
+              </label>
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Classificação <span style={{ color: 'red' }}>*</span></Text>
+                <TextField.Root
+                  required
+                  value={classifData.classificacao}
+                  onChange={(e) => setClassifData(d => ({ ...d, classificacao: e.target.value }))}
+                  placeholder="Ex: Falta de ambiente, Regra de negócio não mapeada..."
+                />
+              </label>
+            </Flex>
+            <Flex gap="3" mt="4" justify="end">
+              <Dialog.Close>
+                <Button variant="soft" color="gray" type="button">Cancelar</Button>
+              </Dialog.Close>
+              <Button type="submit" disabled={savingClassif}>
+                {savingClassif ? <Loader2 size={14} className="spinner-icon" /> : 'Salvar'}
+              </Button>
+            </Flex>
+          </form>
+        </Dialog.Content>
+      </Dialog.Root>
     </div>
   );
 };

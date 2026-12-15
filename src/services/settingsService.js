@@ -534,6 +534,35 @@ export const deleteArcRrc = async (id) => {
   catch (e) { console.error('Erro ao excluir ARC/RRC:', e); throw e; }
 };
 
+// ── Ticket Classificações ────────────────────────────────────────────────────
+export const subscribeToTicketClassificacoes = (callback) => {
+  const q = query(collection(db, 'ticket_classificacoes'), orderBy('createdAt', 'desc'));
+  return onSnapshot(q, (snapshot) => {
+    callback(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+  });
+};
+
+export const saveTicketClassificacao = async (data) => {
+  try {
+    const payload = {
+      escopoRelacionado: data.escopoRelacionado || '',
+      tipo: data.tipo || '',
+      classificacao: data.classificacao || '',
+      updatedAt: serverTimestamp(),
+    };
+    if (data.id) {
+      await updateDoc(doc(db, 'ticket_classificacoes', data.id), payload);
+    } else {
+      await addDoc(collection(db, 'ticket_classificacoes'), { ...payload, createdAt: serverTimestamp() });
+    }
+  } catch (e) { console.error('Erro ao salvar classificação de ticket:', e); throw e; }
+};
+
+export const deleteTicketClassificacao = async (id) => {
+  try { await deleteDoc(doc(db, 'ticket_classificacoes', id)); }
+  catch (e) { console.error('Erro ao excluir classificação de ticket:', e); throw e; }
+};
+
 // Seed Squad Roles from Cloud Function
 export const seedSquadRoles = async () => {
   try {

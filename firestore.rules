@@ -362,6 +362,12 @@ service cloud.firestore {
       allow write: if isAuthenticated();
     }
 
+    // Classificações de Tickets — escopoRelacionado, tipo, classificacao
+    match /ticket_classificacoes/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
     // Catch-all: deny by default
     match /{document=**} {
       allow read, write: if false;
