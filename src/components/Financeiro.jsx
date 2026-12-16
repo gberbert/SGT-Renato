@@ -1082,49 +1082,44 @@ export default function Financeiro() {
       }
 
       // ── Sheet 4: RESUMO ──
-      // Read expenses + revenue data fresh from Firestore to ensure cross-year month keys are current
-      const freshExpenses = {};
-      const freshRevenue = {};
-      {
-        const { getDoc, doc: fd } = await import('firebase/firestore');
-        const encId = (c) => c.replace(/\//g, "_").replace(/\s+/g, "-");
-        await Promise.all(projectCodeOptions.map(async (code) => {
-          try {
-            const es = await getDoc(fd(db, 'financeiro_expenses', encId(code)));
-            freshExpenses[code] = es.exists() ? es.data() : null;
-          } catch { freshExpenses[code] = null; }
-          try {
-            const rs = await getDoc(fd(db, 'financeiro_receita', encId(code)));
-            freshRevenue[code] = rs.exists() ? rs.data() : null;
-          } catch { freshRevenue[code] = null; }
-        }));
-      }
-
+      // Uses exportExpenses/exportRevenue state (same subscriptions as FinanceiroResumo UI)
       const resRows = [];
       const fmtPctXlsx = (v) => v !== null && v !== "" ? `${parseFloat(v).toFixed(2)}%` : "";
 
       // Per project: custo + receita net + margem
-      // Use rowsEstab for people cost (matches the RESUMO display mode)
-      const resumoRows = rowsEstab.length > 0 ? rowsEstab : rows;
+      // People cost uses `rows` (estimativa) — same as FinanceiroResumo in estimativa mode
+      const resumoRows = rows;
       const allCostByMonth = months.map(() => 0);
       const allRevByMonth = months.map(() => 0);
 
       for (const code of projectCodeOptions) {
-        const expRaw = freshExpenses[code];
-        const revRaw = freshRevenue[code];
-        const expData = expRaw ? mergeWithDefaults(expRaw, code, months) : mergeWithDefaults(null, code, months);
-        const revData = revRaw ? mergeRevenueWithDefaults(revRaw, code, months) : mergeRevenueWithDefaults(null, code, months);
+        const expData = exportExpenses[code];
+        const revData = exportRevenue[code];
         const taxRate = revData?.taxRate ?? 5.65;
         const peopleCost = months.map((_, i) => r2(resumoRows.filter(r => r.user?.projectCode === code).reduce((s, r) => s + (r.monthValues[i] || 0), 0)));
+        // HE/HN cost — same as FinanceiroResumo.projectHENHCost()
+        const hehnCost = months.map((mo) => {
+          const mk = mo.ps.slice(0, 7);
+          return r2(resumoRows.filter(r => (r.user?.projectCode || "__SEM__") === code).reduce((s, r) => {
+            const he = horaAdicionaisEstima[r.id]?.[mk]?.he || 0;
+            const hn = horaAdicionaisEstima[r.id]?.[mk]?.hn || 0;
+            return s + r2((he + hn) * r.csrRate);
+          }, 0));
+        });
         const expCost = months.map(({ ps }) => {
           const mk = ps.slice(0, 7);
           if (!expData?.categories) return 0;
-          return r2(DEFAULT_CATEGORIES.reduce((s, cat) => {
+          const catSum = r2(DEFAULT_CATEGORIES.reduce((s, cat) => {
             const fields = expData.categories[cat.name] || {};
             return s + Object.values(fields).reduce((fs, f) => fs + numVal(f?.values?.[mk]), 0);
           }, 0));
+          // actualLineDetail — same as FinanceiroResumo.projectMonthCost()
+          const detailSum = expData?.actualLineDetail?.length
+            ? expData.actualLineDetail.reduce((s, row) => s + (row.values?.[mk] || 0), 0)
+            : 0;
+          return r2(catSum + detailSum);
         });
-        const totalCost = months.map((_, i) => r2(peopleCost[i] + expCost[i]));
+        const totalCost = months.map((_, i) => r2(peopleCost[i] + hehnCost[i] + expCost[i]));
         const revNet = months.map(({ ps }) => {
           const mk = ps.slice(0, 7);
           if (!revData?.fields) return 0;
