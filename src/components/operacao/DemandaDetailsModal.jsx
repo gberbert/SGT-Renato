@@ -1738,7 +1738,7 @@ const handleSave = useCallback(async () => {
                 {(() => {
                   const escopoNorm = normalizeEscopoForMatch(ticket.escopo);
                   const classifOptions = ticketClassificacoes
-                    .filter(c => c.escopoRelacionado === escopoNorm)
+                    .filter(c => normalizeEscopoForMatch(c.escopoRelacionado) === escopoNorm)
                     .map(c => ({ value: c.classificacao, label: c.classificacao, tipo: c.tipo }));
                   const currentVal = pendingChanges.classificacao !== undefined
                     ? pendingChanges.classificacao
