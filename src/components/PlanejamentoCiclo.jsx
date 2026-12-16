@@ -815,8 +815,9 @@ export default function PlanejamentoCiclo() {
   }, [enrichedTickets]);
 
   const classificacaoOptions = useMemo(() => {
-    return [...new Set(ticketClassificacoesCatalog.map(c => c.classificacao).filter(Boolean))]
+    const vals = [...new Set(ticketClassificacoesCatalog.map(c => c.classificacao).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    return ['(Sem classificação)', ...vals];
   }, [ticketClassificacoesCatalog]);
 
   const pacoteOptions = useMemo(() => {
@@ -916,7 +917,15 @@ export default function PlanejamentoCiclo() {
       });
       if (!inAnyCiclo) return false;
     }
-    if (classificacaoFilter.size > 0 && !classificacaoFilter.has(t.classificacao || '')) return false;
+    if (classificacaoFilter.size > 0) {
+      const semClass = classificacaoFilter.has('(Sem classificação)');
+      const hasClass = t.classificacao && String(t.classificacao).trim();
+      if (hasClass) {
+        if (!classificacaoFilter.has(t.classificacao)) return false;
+      } else {
+        if (!semClass) return false;
+      }
+    }
     if (pacoteFilter.size > 0) {
       const hasPacote = t.pacote && String(t.pacote).trim();
       const semPacoteSel = pacoteFilter.has('(Sem pacote)');
