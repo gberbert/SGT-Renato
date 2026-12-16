@@ -713,10 +713,13 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
       // Update geralEscopoFilter
       setGeralEscopoFilter(next ? new Set([next]) : new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']));
       // Open drill table with escopo tickets
+      const PROBLEMAS_ISSUE_TYPES = new Set(['Problema', 'Problem']);
       const tickets = (Array.isArray(ticketsCache) ? ticketsCache : []).filter(t => {
         const esc = String(t.escopo || '').toUpperCase();
         if (!next) return false; // clearing selection → no drill
         if (esc !== next) return false;
+        // For PROBLEMAS escopo, only show Problema/Problem issue types
+        if (next === 'PROBLEMAS' && !PROBLEMAS_ISSUE_TYPES.has(t.issueType || '')) return false;
         const sRaw = t.status ? String(t.status).trim() : '';
         if (geralStatusFilter.size === 0 && GERAL_STATUS_EXCLUIDOS.has(sRaw)) return false;
         if (geralStatusFilter.size > 0 && !geralStatusFilter.has(sRaw)) return false;
