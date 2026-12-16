@@ -344,6 +344,7 @@ export default function Team({ currentUser }) {
       const escoposStr = [...new Set(userSquadsList.map((r) => r.escopoPrincipal || "").filter(Boolean))].join(" + ");
       return {
         "Nome": getUserLabel(u),
+        "Cód. SAP": u?.sapId || "",
         "Email": u?.email || "",
         "Status": u?.status || "",
         "Contrato": u?.contract || "",
