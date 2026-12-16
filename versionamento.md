@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.601
+- **UX (Team — Subcontratados — Alertas — Calendário):** Layout da seção de vencimentos de contratos redesenhado no estilo Team Capacity: **calendário único navegável** (mês atual, setas ‹ ›) à esquerda e **lista de subcontratados com vencimento no mês selecionado** à direita. Cada item da lista exibe avatar, nome, contrato, data de vencimento e badge de urgência (VENCIDO / dias restantes). A lista é filtrada dinamicamente ao navegar entre meses.
+
 ## v0.1.600
 - **Feature (Planejamento de Ciclos — Detalhes do Ticket — Classificação):** Campo **CLASSIFICAÇÃO** adicionado ao lado do campo IMPEDIDO na aba GERAL do `DemandaDetailsModal`. Em modo edição, apresenta dropdown filtrado pelos itens cadastrados em Configurações → Classificações com `escopoRelacionado` igual ao escopo do ticket (ex: ticket DEMANDA mostra apenas classificações de DEMANDA). Em modo leitura, exibe badge teal. Valor salvo no campo `classificacao` do documento `tickets_global`.
 

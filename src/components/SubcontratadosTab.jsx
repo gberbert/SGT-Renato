@@ -332,14 +332,40 @@ export default function SubcontratadosTab({ currentUser }) {
     return { markedDates: dates, markedUsers: usersM };
   }, [subcontratados]);
 
-  /* 6 months to show */
-  const months = useMemo(() => {
-    const today = new Date();
-    return [0, 1, 2, 3, 4, 5].map((offset) => {
-      const d = new Date(today.getFullYear(), today.getMonth() + offset, 1);
-      return { year: d.getFullYear(), month: d.getMonth() };
-    });
-  }, []);
+  /* Selected month for calendar view */
+  const today = new Date();
+  const [calYear,  setCalYear]  = useState(today.getFullYear());
+  const [calMonth, setCalMonth] = useState(today.getMonth());
+
+  const goCalPrev = () => {
+    if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); }
+    else setCalMonth(m => m - 1);
+  };
+  const goCalNext = () => {
+    if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); }
+    else setCalMonth(m => m + 1);
+  };
+
+  /* Contractors with expirations in the selected month */
+  const contractorsInMonth = useMemo(() => {
+    return subcontratados
+      .map(u => {
+        const d = toLocalDate(u.dataFimContrato);
+        if (!d || isNaN(d.getTime())) return null;
+        if (d.getFullYear() !== calYear || d.getMonth() !== calMonth) return null;
+        const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const contractDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const daysUntil = Math.ceil((contractDay - todayMidnight) / 86400000);
+        let urgency;
+        if (daysUntil < 0)       urgency = "expired";
+        else if (daysUntil <= 15) urgency = "critical";
+        else if (daysUntil <= 20) urgency = "warning";
+        else                      urgency = "normal";
+        return { ...u, daysUntil, urgency };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.daysUntil - b.daysUntil);
+  }, [subcontratados, calYear, calMonth]);
 
   /* PO form handlers */
   const setField    = (k, v) => setForm((p) => ({ ...p, [k]: v }));
@@ -472,7 +498,7 @@ export default function SubcontratadosTab({ currentUser }) {
       {subView === "alertas" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
-          {/* Contract end date calendars */}
+          {/* Contract end date — calendar + list side-by-side */}
           <div style={{ background: "var(--gray-1)", border: "1px solid var(--gray-5)", borderRadius: 12, padding: "16px 20px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
               <Bell size={15} style={{ color: "var(--amber-9)" }} />
@@ -481,15 +507,64 @@ export default function SubcontratadosTab({ currentUser }) {
                 {subcontratados.filter((u) => { const d = toLocalDate(u.dataFimContrato); if (!d) return false; const now = new Date(); return d >= new Date(now.getFullYear(), now.getMonth(), 1); }).length} com data
               </span>
             </div>
-            {markedDates.size === 0 && (
-              <div style={{ color: "var(--gray-7)", fontSize: 13, marginBottom: 12 }}>
-                Nenhum vencimento nos proximos 3 meses para membros subcontratados.
+
+            <div style={{ display: "flex", gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
+              {/* Left: single navigable calendar */}
+              <div style={{ flexShrink: 0 }}>
+                {/* Month nav header */}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, minWidth: 240 }}>
+                  <button type="button" onClick={goCalPrev} style={{ background: "none", border: "1px solid var(--gray-6)", borderRadius: 6, cursor: "pointer", color: "var(--gray-10)", padding: "3px 8px", fontSize: 14, lineHeight: 1 }}>‹</button>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: "var(--gray-12)", letterSpacing: "0.04em" }}>
+                    {MONTHS_PT[calMonth].toUpperCase()} DE {calYear}
+                  </span>
+                  <button type="button" onClick={goCalNext} style={{ background: "none", border: "1px solid var(--gray-6)", borderRadius: 6, cursor: "pointer", color: "var(--gray-10)", padding: "3px 8px", fontSize: 14, lineHeight: 1 }}>›</button>
+                </div>
+                <MiniCalendar year={calYear} month={calMonth} markedDates={markedDates} markedUsers={markedUsers} />
               </div>
-            )}
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              {months.map(({ year, month }) => (
-                <MiniCalendar key={year + "-" + month} year={year} month={month} markedDates={markedDates} markedUsers={markedUsers} />
-              ))}
+
+              {/* Right: contractor list for selected month */}
+              <div style={{ flex: 1, minWidth: 280 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--gray-9)", marginBottom: 10 }}>
+                  {contractorsInMonth.length === 0
+                    ? `Nenhum vencimento em ${MONTHS_PT[calMonth]}/${calYear}`
+                    : `${contractorsInMonth.length} vencimento(s) em ${MONTHS_PT[calMonth]}/${calYear}`}
+                </div>
+                {contractorsInMonth.length === 0 ? (
+                  <div style={{ color: "var(--gray-7)", fontSize: 13, padding: "24px 0", textAlign: "center", border: "1px dashed var(--gray-6)", borderRadius: 10 }}>
+                    Nenhum contrato vence neste mês.
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    {contractorsInMonth.map((u) => {
+                      const us = URGENCY_STYLE[u.urgency];
+                      const dtFim = toLocalDate(u.dataFimContrato);
+                      return (
+                        <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 8, background: us.legendBg, border: `1px solid ${us.legendBorder}` }}>
+                          {/* Avatar / initial */}
+                          <div style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--gray-4)", border: `1.5px solid ${us.legendBorder}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: us.legendColor, flexShrink: 0 }}>
+                            {(u.displayName || u.email || "?")[0].toUpperCase()}
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--gray-12)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                              {u.displayName || u.email || u.id}
+                            </div>
+                            <div style={{ fontSize: 11, color: "var(--gray-9)", marginTop: 1 }}>
+                              {u.contract && <span style={{ marginRight: 8, background: "var(--gray-3)", border: "1px solid var(--gray-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 600 }}>{u.contract}</span>}
+                              <span>Venc: {fmtDatePT(dtFim)}</span>
+                            </div>
+                          </div>
+                          <div style={{ flexShrink: 0, textAlign: "right" }}>
+                            <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: us.legendBg, border: `1px solid ${us.legendBorder}`, color: us.legendColor }}>
+                              {u.daysUntil < 0 ? "VENCIDO" : u.daysUntil === 0 ? "HOJE" : `${u.daysUntil}d`}
+                            </span>
+                            <div style={{ fontSize: 9, color: "var(--gray-8)", marginTop: 2, letterSpacing: "0.04em" }}>{us.label}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
