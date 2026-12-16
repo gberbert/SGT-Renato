@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  collection, getDocs, getDoc, query, orderBy,
+  collection, getDocs, getDoc, query, orderBy, onSnapshot,
   doc, updateDoc, arrayUnion, addDoc, serverTimestamp,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -550,6 +550,7 @@ export default function PlanejamentoCiclo() {
   const [includeReleaseExport, setIncludeReleaseExport] = useState(false);
   const [includeCABExport, setIncludeCABExport] = useState(false);
   const [sistemasAlterados, setSistemasAlterados] = useState([]);
+  const [ticketClassificacoesCatalog, setTicketClassificacoesCatalog] = useState([]);
 
   const [filtersCollapsed, setFiltersCollapsed] = useState(
     () => localStorage.getItem('ciclo_filtersCollapsed') === 'true'
@@ -676,6 +677,14 @@ export default function PlanejamentoCiclo() {
     getDocs(query(collection(db, 'sistemas_alterados'), orderBy('createdAt', 'asc')))
       .then(snap => setSistemasAlterados(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, 'ticket_classificacoes'), orderBy('createdAt', 'desc'));
+    const unsub = onSnapshot(q, snap => {
+      setTicketClassificacoesCatalog(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, () => {});
+    return unsub;
   }, []);
 
   const resolveSquad = useCallback((t) => {
@@ -806,10 +815,9 @@ export default function PlanejamentoCiclo() {
   }, [enrichedTickets]);
 
   const classificacaoOptions = useMemo(() => {
-    const s = new Set();
-    enrichedTickets.forEach(t => { if (t.classificacao) s.add(t.classificacao); });
-    return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [enrichedTickets]);
+    return [...new Set(ticketClassificacoesCatalog.map(c => c.classificacao).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [ticketClassificacoesCatalog]);
 
   const pacoteOptions = useMemo(() => {
     const s = new Set();
