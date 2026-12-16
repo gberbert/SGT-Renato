@@ -540,12 +540,23 @@ export default function SubcontratadosTab({ currentUser }) {
                               {u.displayName || u.email || u.id}
                             </button>
                             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, marginTop: 3 }}>
-                              {u.contract && <span style={{ background: "var(--gray-3)", border: "1px solid var(--gray-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 600, color: "var(--gray-10)" }}>{u.contract}</span>}
-                              {u.projectCode && <span style={{ background: "var(--amber-3)", border: "1px solid var(--amber-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 700, color: "var(--amber-11)" }}>{u.projectCode}</span>}
+                              {/* STATUS */}
+                              {u.status && (() => {
+                                const isAtivo = (u.status || "").toLowerCase() === "ativo";
+                                return (
+                                  <span style={{ background: isAtivo ? "var(--green-3)" : "var(--gray-3)", border: `1px solid ${isAtivo ? "var(--green-6)" : "var(--gray-6)"}`, borderRadius: 999, padding: "0 7px", fontSize: 10, fontWeight: 700, color: isAtivo ? "var(--green-11)" : "var(--gray-9)" }}>
+                                    {u.status}
+                                  </span>
+                                );
+                              })()}
+                              {/* SQUAD(s) */}
                               {(u.squadRoles || []).slice(0, 2).map((sr, si) => (
-                                <span key={si} style={{ background: "var(--cyan-3)", border: "1px solid var(--cyan-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 700, color: "var(--cyan-11)", whiteSpace: "nowrap" }}>{sr.squadName || sr.squad}</span>
+                                <span key={si} style={{ background: "var(--cyan-3)", border: "1px solid var(--cyan-6)", borderRadius: 999, padding: "0 7px", fontSize: 10, fontWeight: 700, color: "var(--cyan-11)", whiteSpace: "nowrap" }}>{sr.squadName || sr.squad}</span>
                               ))}
-                              <span style={{ fontSize: 10, color: "var(--gray-8)" }}>Venc: {fmtDatePT(dtFim)}</span>
+                              {(u.squadRoles || []).length === 0 && <span style={{ fontSize: 10, color: "var(--gray-7)", fontStyle: "italic" }}>sem squad</span>}
+                              {/* Cod. Projeto */}
+                              {u.projectCode && <span style={{ background: "var(--amber-3)", border: "1px solid var(--amber-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 700, color: "var(--amber-11)" }}>{u.projectCode}</span>}
+                              <span style={{ fontSize: 10, color: "var(--gray-8)" }}>· {fmtDatePT(dtFim)}</span>
                             </div>
                           </div>
                           <div style={{ flexShrink: 0, textAlign: "right" }}>
