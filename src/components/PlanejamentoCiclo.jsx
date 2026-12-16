@@ -1095,7 +1095,11 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
           });
         }
       }
-      setTickets(prev => prev.map(x => x.id === t.id ? { ...x, [field]: value } : x));
+      setTickets(prev => {
+        const updated = prev.map(x => x.id === t.id ? { ...x, [field]: value } : x);
+        _cache.tickets = updated; // Keep cache in sync so classificacao filter works
+        return updated;
+      });
       setSelectedTicket(prev => prev ? { ...prev, [field]: value } : prev);
     } catch (e) { console.error(e); }
   }, [tickets]);
