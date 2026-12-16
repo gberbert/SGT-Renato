@@ -973,7 +973,7 @@ export default function Financeiro() {
     XLSX.writeFile(wb, `financeiro_custo_${dateStr}.xlsx`);
   }
 
-  function exportFullXlsx() {
+  async function exportFullXlsx() {
     setExportLoading(true);
     try {
       const wb = XLSX.utils.book_new();
@@ -1082,18 +1082,40 @@ export default function Financeiro() {
       }
 
       // ── Sheet 4: RESUMO ──
+      // Read expenses + revenue data fresh from Firestore to ensure cross-year month keys are current
+      const freshExpenses = {};
+      const freshRevenue = {};
+      {
+        const { getDoc, doc: fd } = await import('firebase/firestore');
+        const encId = (c) => c.replace(/\//g, "_").replace(/\s+/g, "-");
+        await Promise.all(projectCodeOptions.map(async (code) => {
+          try {
+            const es = await getDoc(fd(db, 'financeiro_expenses', encId(code)));
+            freshExpenses[code] = es.exists() ? es.data() : null;
+          } catch { freshExpenses[code] = null; }
+          try {
+            const rs = await getDoc(fd(db, 'financeiro_receita', encId(code)));
+            freshRevenue[code] = rs.exists() ? rs.data() : null;
+          } catch { freshRevenue[code] = null; }
+        }));
+      }
+
       const resRows = [];
       const fmtPctXlsx = (v) => v !== null && v !== "" ? `${parseFloat(v).toFixed(2)}%` : "";
 
       // Per project: custo + receita net + margem
+      // Use rowsEstab for people cost (matches the RESUMO display mode)
+      const resumoRows = rowsEstab.length > 0 ? rowsEstab : rows;
       const allCostByMonth = months.map(() => 0);
       const allRevByMonth = months.map(() => 0);
 
       for (const code of projectCodeOptions) {
-        const expData = exportExpenses[code];
-        const revData = exportRevenue[code];
+        const expRaw = freshExpenses[code];
+        const revRaw = freshRevenue[code];
+        const expData = expRaw ? mergeWithDefaults(expRaw, code, months) : mergeWithDefaults(null, code, months);
+        const revData = revRaw ? mergeRevenueWithDefaults(revRaw, code, months) : mergeRevenueWithDefaults(null, code, months);
         const taxRate = revData?.taxRate ?? 5.65;
-        const peopleCost = months.map((_, i) => r2(rows.filter(r => r.user?.projectCode === code).reduce((s, r) => s + (r.monthValues[i] || 0), 0)));
+        const peopleCost = months.map((_, i) => r2(resumoRows.filter(r => r.user?.projectCode === code).reduce((s, r) => s + (r.monthValues[i] || 0), 0)));
         const expCost = months.map(({ ps }) => {
           const mk = ps.slice(0, 7);
           if (!expData?.categories) return 0;
