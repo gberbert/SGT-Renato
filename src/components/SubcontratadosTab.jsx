@@ -7,6 +7,7 @@ import {
 import { subscribeToUsers } from "../services/settingsService";
 import { Plus, Pencil, Trash2, X, Check, ShoppingBag, Bell, AlertTriangle, History, ChevronDown, ChevronRight } from "lucide-react";
 import { FOUNDATION_OPTIONS } from "../utils/userFieldOptions";
+import UserDetailsModal from "./UserDetailsModal";
 
 /* ── currency helpers ── */
 const fmtBRL = (v) => {
@@ -125,29 +126,6 @@ function MiniCalendar({ year, month, markedDates, markedUsers }) {
           );
         })}
       </div>
-      {/* Legend for this month */}
-      {Object.entries(markedUsers).filter(([ymd]) => {
-        const [y, m] = ymd.split("-").map(Number);
-        return y === year && m === month + 1;
-      }).sort(([a], [b]) => a.localeCompare(b)).map(([ymd, users]) => {
-        const urgency = markedDates.get(ymd) || "normal";
-        const us = URGENCY_STYLE[urgency];
-        return (
-          <div key={ymd} style={{ marginTop: 5, padding: "4px 8px", borderRadius: 6, background: us.legendBg, border: "1px solid " + us.legendBorder }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: us.legendColor }}>
-              {ymd.split("-").reverse().join("/")}
-              <span style={{ marginLeft: 4, fontSize: 9, opacity: 0.8 }}>[{us.label}]</span>:
-            </span>
-            {users.map((u, i) => (
-              <span key={i} style={{ fontSize: 10, color: "var(--gray-10)", marginLeft: 4 }}>
-                {u.displayName || u.email}
-                {u.daysUntil < 0 && <span style={{ color: "#ef4444", fontWeight: 700 }}> (vencido)</span>}
-                {u.daysUntil >= 0 && <span style={{ color: "var(--gray-8)" }}> ({u.daysUntil}d)</span>}
-              </span>
-            ))}
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -250,6 +228,8 @@ const emptyForm = () => ({ codigoPO: "", empresa: "", codigoProjeto: "", saldoTo
 
 export default function SubcontratadosTab({ currentUser }) {
   const [subView, setSubView]   = useState("alertas"); // "alertas" | "gerenciar"
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [userModalOpen, setUserModalOpen] = useState(false);
   const [pos, setPos]           = useState([]);
   const [users, setUsers]       = useState([]);
   const [projectCodes, setProjectCodes] = useState([]);
@@ -459,6 +439,13 @@ export default function SubcontratadosTab({ currentUser }) {
   });
 
   return (
+    <>
+    <UserDetailsModal
+      open={userModalOpen}
+      onOpenChange={setUserModalOpen}
+      user={selectedUser}
+      currentUser={currentUser}
+    />
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
       {/* Toolbar */}
@@ -545,12 +532,20 @@ export default function SubcontratadosTab({ currentUser }) {
                             {(u.displayName || u.email || "?")[0].toUpperCase()}
                           </div>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--gray-12)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            <button
+                              type="button"
+                              onClick={() => { setSelectedUser(u); setUserModalOpen(true); }}
+                              style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 13, fontWeight: 700, color: "var(--gray-12)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", textAlign: "left", textDecoration: "underline", textDecorationStyle: "dotted", textDecorationColor: "var(--gray-7)" }}
+                            >
                               {u.displayName || u.email || u.id}
-                            </div>
-                            <div style={{ fontSize: 11, color: "var(--gray-9)", marginTop: 1 }}>
-                              {u.contract && <span style={{ marginRight: 8, background: "var(--gray-3)", border: "1px solid var(--gray-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 600 }}>{u.contract}</span>}
-                              <span>Venc: {fmtDatePT(dtFim)}</span>
+                            </button>
+                            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, marginTop: 3 }}>
+                              {u.contract && <span style={{ background: "var(--gray-3)", border: "1px solid var(--gray-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 600, color: "var(--gray-10)" }}>{u.contract}</span>}
+                              {u.projectCode && <span style={{ background: "var(--amber-3)", border: "1px solid var(--amber-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 700, color: "var(--amber-11)" }}>{u.projectCode}</span>}
+                              {(u.squadRoles || []).slice(0, 2).map((sr, si) => (
+                                <span key={si} style={{ background: "var(--cyan-3)", border: "1px solid var(--cyan-6)", borderRadius: 4, padding: "0 5px", fontSize: 10, fontWeight: 700, color: "var(--cyan-11)", whiteSpace: "nowrap" }}>{sr.squadName || sr.squad}</span>
+                              ))}
+                              <span style={{ fontSize: 10, color: "var(--gray-8)" }}>Venc: {fmtDatePT(dtFim)}</span>
                             </div>
                           </div>
                           <div style={{ flexShrink: 0, textAlign: "right" }}>
@@ -782,5 +777,6 @@ export default function SubcontratadosTab({ currentUser }) {
         </div>
       )}
     </div>
+    </>
   );
 }
