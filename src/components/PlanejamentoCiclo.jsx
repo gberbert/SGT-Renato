@@ -535,6 +535,7 @@ export default function PlanejamentoCiclo() {
   const [impedimentoFilter, setImpedimentoFilter] = useState(false);
   const [demandaVulnerabFilter, setDemandaVulnerabFilter] = useState(false);
   const [cicloFilter, setCicloFilter] = useState(new Set());
+  const [classificacaoFilter, setClassificacaoFilter] = useState(new Set());
   const [pacoteFilter, setPacoteFilter] = useState(new Set());
   const [hideConcluidos, setHideConcluidos] = useState(true);
   const [pctConclusaoFilter, setPctConclusaoFilter] = useState(new Set());
@@ -804,6 +805,12 @@ export default function PlanejamentoCiclo() {
     return [...s].sort((a, b) => Number(a) - Number(b)).map(v => `${v}%`);
   }, [enrichedTickets]);
 
+  const classificacaoOptions = useMemo(() => {
+    const s = new Set();
+    enrichedTickets.forEach(t => { if (t.classificacao) s.add(t.classificacao); });
+    return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [enrichedTickets]);
+
   const pacoteOptions = useMemo(() => {
     const s = new Set();
     enrichedTickets.forEach(t => { if (t.pacote) s.add(t.pacote); });
@@ -901,6 +908,7 @@ export default function PlanejamentoCiclo() {
       });
       if (!inAnyCiclo) return false;
     }
+    if (classificacaoFilter.size > 0 && !classificacaoFilter.has(t.classificacao || '')) return false;
     if (pacoteFilter.size > 0) {
       const hasPacote = t.pacote && String(t.pacote).trim();
       const semPacoteSel = pacoteFilter.has('(Sem pacote)');
@@ -920,7 +928,7 @@ export default function PlanejamentoCiclo() {
       );
     }
     return true;
-  }), [enrichedTickets, escopoFilter, squadFilter, grupoSolucionadorFilter, statusFilter, prioridadeFilter, respDevFilter, respTesteFilter, sistemasFilter, naturezaIniciativaFilter, issuetypeFilter, pctConclusaoFilter, pctTesteInternoFilter, createdAtFrom, createdAtTo, impedimentoFilter, demandaVulnerabFilter, cicloFilter, cicloKeysMap, pacoteFilter, search]);
+  }), [enrichedTickets, escopoFilter, squadFilter, grupoSolucionadorFilter, statusFilter, prioridadeFilter, respDevFilter, respTesteFilter, sistemasFilter, naturezaIniciativaFilter, issuetypeFilter, pctConclusaoFilter, pctTesteInternoFilter, createdAtFrom, createdAtTo, impedimentoFilter, demandaVulnerabFilter, cicloFilter, cicloKeysMap, classificacaoFilter, pacoteFilter, search]);
 
   // Hierarchy-aware filtered set: includes ancestors of matching tickets
   const filteredTicketsHierarchy = useMemo(
@@ -1149,7 +1157,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
     createdAtFrom, createdAtTo,
   ]);
 
-  const activeFilters = [escopoFilter, squadFilter, grupoSolucionadorFilter, filaFilter, statusFilter, prioridadeFilter, respDevFilter, respTesteFilter, sistemasFilter, naturezaIniciativaFilter, issuetypeFilter, pctConclusaoFilter, pctTesteInternoFilter, cicloFilter, pacoteFilter]
+  const activeFilters = [escopoFilter, squadFilter, grupoSolucionadorFilter, filaFilter, statusFilter, prioridadeFilter, respDevFilter, respTesteFilter, sistemasFilter, naturezaIniciativaFilter, issuetypeFilter, pctConclusaoFilter, pctTesteInternoFilter, cicloFilter, classificacaoFilter, pacoteFilter]
     .filter(s => s.size > 0).length + (search ? 1 : 0) + (impedimentoFilter ? 1 : 0) + (demandaVulnerabFilter ? 1 : 0) + (createdAtFrom || createdAtTo ? 1 : 0);
 
   return (
@@ -1574,7 +1582,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
           )}
           {activeFilters > 0 && (
             <button
-              onClick={() => { setEscopoFilter(new Set()); setSquadFilter(new Set()); setGrupoSolucionadorFilter(new Set()); setFilaFilter(new Set()); setStatusFilter(new Set()); setPrioridadeFilter(new Set()); setRespDevFilter(new Set()); setRespTesteFilter(new Set()); setSistemasFilter(new Set()); setNaturezaIniciativaFilter(new Set()); setIssuetypeFilter(new Set()); setPctConclusaoFilter(new Set()); setPctTesteInternoFilter(new Set()); setCicloFilter(new Set()); setPacoteFilter(new Set()); setCreatedAtFrom(''); setCreatedAtTo(''); setImpedimentoFilter(false); setDemandaVulnerabFilter(false); setSearch(''); }}
+              onClick={() => { setEscopoFilter(new Set()); setSquadFilter(new Set()); setGrupoSolucionadorFilter(new Set()); setFilaFilter(new Set()); setStatusFilter(new Set()); setPrioridadeFilter(new Set()); setRespDevFilter(new Set()); setRespTesteFilter(new Set()); setSistemasFilter(new Set()); setNaturezaIniciativaFilter(new Set()); setIssuetypeFilter(new Set()); setPctConclusaoFilter(new Set()); setPctTesteInternoFilter(new Set()); setCicloFilter(new Set()); setClassificacaoFilter(new Set()); setPacoteFilter(new Set()); setCreatedAtFrom(''); setCreatedAtTo(''); setImpedimentoFilter(false); setDemandaVulnerabFilter(false); setSearch(''); }}
               style={{ fontSize: 11, padding: '3px 10px', background: 'none', border: '1px solid var(--gray-5)', borderRadius: 6, cursor: 'pointer', color: 'var(--gray-10)', marginLeft: 'auto' }}
             >
               Limpar filtros
@@ -1594,6 +1602,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
           <MultiSelectFilter options={pctConclusaoOptions} selected={pctConclusaoFilter} onChange={setPctConclusaoFilter} placeholder="% Conclusão" maxWidth={140} />
           <MultiSelectFilter options={pctTesteInternoOptions} selected={pctTesteInternoFilter} onChange={setPctTesteInternoFilter} placeholder="% Conclusão Teste" maxWidth={160} />
           <MultiSelectFilter options={cicloOptions} selected={cicloFilter} onChange={setCicloFilter} placeholder="Ciclo" maxWidth={160} />
+          <MultiSelectFilter options={classificacaoOptions} selected={classificacaoFilter} onChange={setClassificacaoFilter} placeholder="Classificação" maxWidth={180} />
           <MultiSelectFilter options={pacoteOptions} selected={pacoteFilter} onChange={setPacoteFilter} placeholder="Pacote (Release)" maxWidth={180} />
           {/* Data de Criação — range */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
