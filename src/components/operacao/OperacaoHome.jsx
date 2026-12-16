@@ -184,10 +184,11 @@ const _buildFilaMap = (steps) => {
   steps.forEach((s) => { if (s.status && s.fila) m.set(s.status, s.fila); });
   return m;
 };
-/** Status excluídos permanentemente do filtro GERAL (terminais/fechados) */
+/** Status excluídos do filtro GERAL por padrão (terminais/fechados) — idêntico ao PlanejamentoCiclo */
 const GERAL_STATUS_EXCLUIDOS = new Set([
-  'Fechada', 'Resolvido', 'Cancelada', 'Concluída', 'Reprovado',
-  'Canceled', 'Fechado', 'Cancelado', 'Congelada',
+  'Cancelada', 'Cancelado', 'Canceled',
+  'Concluída', 'Congelada', 'Fechada', 'Fechado',
+  'Horas Aprovadas', 'Horas Reprovadas', 'Reprovado', 'Resolvido',
 ]);
 
 /** Grupos Solucionadores excluídos do filtro padrão do GERAL */
@@ -436,7 +437,8 @@ const OperacaoHome = ({ userRole }) => {
   // GERAL tab date filter — defaults to 2024-01-01 → today
   const [geralDateFrom, setGeralDateFrom] = useState('2024-01-01');
   const [geralDateTo, setGeralDateTo] = useState(() => new Date().toISOString().slice(0, 10));
-  // GERAL tab status multi-filter
+  // GERAL tab status multi-filter — initialized on first ticket load (excluding terminals)
+  const geralStatusFilterInitialized = useRef(false);
   const [geralStatusFilter, setGeralStatusFilter] = useState(() => new Set());
   // GERAL tab issuetype + escopo filters
   const [geralIssueTypeFilter, setGeralIssueTypeFilter] = useState(() => new Set());
@@ -781,6 +783,25 @@ const OperacaoHome = ({ userRole }) => {
     if (!allLoaded) loadTicketsData(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEscopoTab, loadedEscopos.size]);
+
+  // Inicializa o filtro de status do GERAL com todos os status NÃO-terminais (igual ao PlanejamentoCiclo)
+  useEffect(() => {
+    if (geralStatusFilterInitialized.current) return;
+    if (!Array.isArray(ticketsCache) || ticketsCache.length === 0) return;
+    if (geralStatusFilter.size > 0) { geralStatusFilterInitialized.current = true; return; }
+    const GERAL_KEYS = new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']);
+    const statusSet = new Set();
+    for (const t of ticketsCache) {
+      if (!GERAL_KEYS.has(String(t.escopo || '').toUpperCase())) continue;
+      const s = t.status ? String(t.status).trim() : '';
+      if (s && !GERAL_STATUS_EXCLUIDOS.has(s)) statusSet.add(s);
+    }
+    if (statusSet.size > 0) {
+      setGeralStatusFilter(statusSet);
+      geralStatusFilterInitialized.current = true;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticketsCache]);
 
   // Auto-carrega TODOS os escopos quando OBSERVABILIDADE ou EFICIENCIA ficam ativos e o cache está incompleto
   useEffect(() => {
