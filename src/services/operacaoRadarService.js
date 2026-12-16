@@ -768,6 +768,10 @@ const data = d.data();
     ptAtencao:      data.ptAtencao      ?? 0,
     ptNaoAplicavel: data.ptNaoAplicavel  ?? 0,
     ptNaoExecutado: data.ptNaoExecutado  ?? 0,
+    // ── Campos SGT — classificação interna do ticket ──
+    classificacao: data.classificacao || null,
+    percentualConclusaoHomologacao: data.percentualConclusaoHomologacao ?? null,
+    naturezaIniciativa: data.naturezaIniciativa || data.naturezaOperacao || '',
   };
 }
 

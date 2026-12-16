@@ -24,7 +24,16 @@ import {
 const TICKETS_GLOBAL = 'tickets_global';
 
 // Module-level cache: persists across navigation (component unmount/remount)
-const _cache = { tickets: null, lastSyncAt: null, totalTickets: null };
+// v2: bump version to invalidate stale cache that lacks 'classificacao' field
+const _CACHE_VERSION = 2;
+const _cache = { tickets: null, lastSyncAt: null, totalTickets: null, _v: _CACHE_VERSION };
+// Invalidate cache if it was populated before classificacao was added to mapFirestoreTicketDoc
+if (_cache._v !== _CACHE_VERSION) {
+  _cache.tickets = null;
+  _cache.lastSyncAt = null;
+  _cache.totalTickets = null;
+  _cache._v = _CACHE_VERSION;
+}
 
 const DATE_FIELDS_TO_LOG = new Set([
   'dataFimDesenvolvimento',
