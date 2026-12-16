@@ -1740,9 +1740,10 @@ const handleSave = useCallback(async () => {
                   const classifOptions = ticketClassificacoes
                     .filter(c => normalizeEscopoForMatch(c.escopoRelacionado) === escopoNorm)
                     .map(c => ({ value: c.classificacao, label: c.classificacao, tipo: c.tipo }));
+                  // Use merged (ticket + freshData) so live Firestore fields are reflected
                   const currentVal = pendingChanges.classificacao !== undefined
                     ? pendingChanges.classificacao
-                    : (ticket.classificacao || '');
+                    : (merged.classificacao || '');
                   // If the saved value isn't in the filtered options (empty catalog or escopo mismatch),
                   // inject it as a synthetic option so the select always shows the stored value
                   const effectiveOptions = (() => {
@@ -1763,9 +1764,9 @@ const handleSave = useCallback(async () => {
                       />
                     );
                   }
-                  if (!ticket.classificacao) return <ReadField label="CLASSIFICAÇÃO" value="—" />;
-                  const readOpt = effectiveOptions.find(o => o.value === ticket.classificacao);
-                  const readTipo = readOpt?.tipo || ticketClassificacoes.find(c => c.classificacao === ticket.classificacao)?.tipo;
+                  if (!merged.classificacao) return <ReadField label="CLASSIFICAÇÃO" value="—" />;
+                  const readOpt = effectiveOptions.find(o => o.value === merged.classificacao);
+                  const readTipo = readOpt?.tipo || ticketClassificacoes.find(c => c.classificacao === merged.classificacao)?.tipo;
                   const tipoReadBg = readTipo === 'IMPEDIMENTO' ? 'rgba(251,191,36,0.15)' : 'rgba(20,184,166,0.12)';
                   const tipoReadBorder = readTipo === 'IMPEDIMENTO' ? 'rgba(251,191,36,0.4)' : 'rgba(20,184,166,0.35)';
                   const tipoReadColor = readTipo === 'IMPEDIMENTO' ? '#fbbf24' : '#2dd4bf';
@@ -1779,7 +1780,7 @@ const handleSave = useCallback(async () => {
                           </span>
                         )}
                         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-12)' }}>
-                          {ticket.classificacao}
+                          {merged.classificacao}
                         </span>
                       </div>
                     </div>
