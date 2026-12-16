@@ -1743,12 +1743,20 @@ const handleSave = useCallback(async () => {
                   const currentVal = pendingChanges.classificacao !== undefined
                     ? pendingChanges.classificacao
                     : (ticket.classificacao || '');
+                  // If the saved value isn't in the filtered options (empty catalog or escopo mismatch),
+                  // inject it as a synthetic option so the select always shows the stored value
+                  const effectiveOptions = (() => {
+                    if (!currentVal) return classifOptions;
+                    if (classifOptions.find(o => o.value === currentVal)) return classifOptions;
+                    const existingEntry = ticketClassificacoes.find(c => c.classificacao === currentVal);
+                    return [{ value: currentVal, label: currentVal, tipo: existingEntry?.tipo || '' }, ...classifOptions];
+                  })();
                   if (isEdit) {
                     return (
                       <EditClassifSelect
                         label="CLASSIFICAÇÃO"
                         fieldKey="classificacao"
-                        options={classifOptions}
+                        options={effectiveOptions}
                         value={currentVal}
                         onSave={save}
                         placeholder="— Selecionar —"
@@ -1756,7 +1764,7 @@ const handleSave = useCallback(async () => {
                     );
                   }
                   if (!ticket.classificacao) return <ReadField label="CLASSIFICAÇÃO" value="—" />;
-                  const readOpt = classifOptions.find(o => o.value === ticket.classificacao);
+                  const readOpt = effectiveOptions.find(o => o.value === ticket.classificacao);
                   const readTipo = readOpt?.tipo || ticketClassificacoes.find(c => c.classificacao === ticket.classificacao)?.tipo;
                   const tipoReadBg = readTipo === 'IMPEDIMENTO' ? 'rgba(251,191,36,0.15)' : 'rgba(20,184,166,0.12)';
                   const tipoReadBorder = readTipo === 'IMPEDIMENTO' ? 'rgba(251,191,36,0.4)' : 'rgba(20,184,166,0.35)';
