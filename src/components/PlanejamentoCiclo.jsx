@@ -23,6 +23,9 @@ import {
 } from '../services/cicloViewsService';
 const TICKETS_GLOBAL = 'tickets_global';
 
+// Module-level cache: persists across navigation (component unmount/remount)
+const _cache = { tickets: null, lastSyncAt: null, totalTickets: null };
+
 const DATE_FIELDS_TO_LOG = new Set([
   'dataFimDesenvolvimento',
   'dataFimTesteInterno',
@@ -504,13 +507,13 @@ function _PLACEHOLDER_NEVER_CALLED_DO_NOT_USE({ onClose }) {
 // WorkflowModal is imported from ./WorkflowReferenceModal
 
 export default function PlanejamentoCiclo() {
-  const [tickets, setTickets] = useState([]);
+  const [tickets, setTickets] = useState(() => _cache.tickets || []);
   const [ciclos, setCiclos] = useState([]);
   const [squads, setSquads] = useState([]);
   const [systems, setSystems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [lastSyncAt, setLastSyncAt] = useState(null);
-  const [totalTickets, setTotalTickets] = useState(null);
+  const [loading, setLoading] = useState(() => !_cache.tickets);
+  const [lastSyncAt, setLastSyncAt] = useState(() => _cache.lastSyncAt);
+  const [totalTickets, setTotalTickets] = useState(() => _cache.totalTickets);
 
   const [search, setSearch] = useState('');
   const [escopoFilter, setEscopoFilter] = useState(new Set());
@@ -624,7 +627,8 @@ export default function PlanejamentoCiclo() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      setLoading(true);
+      // Only show loading spinner if no cached data
+      if (!_cache.tickets) setLoading(true);
       try {
         const [list, statsSnap] = await Promise.all([
           fetchTicketsForRoadmap({ escopos: ESCOPOS_ALVO }),
@@ -632,6 +636,7 @@ export default function PlanejamentoCiclo() {
         ]);
         if (!cancelled) {
           setTickets(list);
+          _cache.tickets = list;
           const statsData = statsSnap.data();
           const rawTs = statsData?.lastSyncAt;
           if (rawTs) {
@@ -640,10 +645,16 @@ export default function PlanejamentoCiclo() {
             else if (rawTs._seconds) d = new Date(Number(rawTs._seconds) * 1000);
             else if (rawTs.seconds) d = new Date(Number(rawTs.seconds) * 1000);
             else d = new Date(rawTs);
-            if (d && !Number.isNaN(d.getTime())) setLastSyncAt(d);
+            if (d && !Number.isNaN(d.getTime())) {
+              setLastSyncAt(d);
+              _cache.lastSyncAt = d;
+            }
           }
           const total = statsData?.totalTicketsExact ?? statsData?.totalTickets ?? null;
-          if (total != null) setTotalTickets(Number(total));
+          if (total != null) {
+            setTotalTickets(Number(total));
+            _cache.totalTickets = Number(total);
+          }
         }
       } catch (e) {
         console.error('[PlanejamentoCiclo] erro ao carregar tickets:', e);
