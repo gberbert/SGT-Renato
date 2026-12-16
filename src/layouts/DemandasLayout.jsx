@@ -51,6 +51,7 @@ const DemandasLayout = ({
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [allowedFunctions, setAllowedFunctions] = useState([]);
   const planejamentoEverMounted = useRef(false);
+  const radarEverMounted = useRef(false);
 
   useEffect(() => {
     if (!userRole) return;
@@ -91,6 +92,13 @@ const DemandasLayout = ({
   const isPlayPath = location.pathname === '/planejamento';
   if (hasPlayAccess) planejamentoEverMounted.current = true;
 
+  // Radar keep-alive
+  const isRadarPath = location.pathname === '/' || location.pathname.startsWith('/radar');
+  const radarTabParam = location.pathname.startsWith('/radar/')
+    ? location.pathname.replace('/radar/', '').split('/')[0]
+    : undefined;
+  radarEverMounted.current = true; // radar is always accessible
+
   return (
     <div className="app-layout">
       <Sidebar
@@ -112,6 +120,13 @@ const DemandasLayout = ({
         />
 
         <section className="view-container">
+          {/* OperacaoHome (Radar) — always mounted for instant back-navigation */}
+          {radarEverMounted.current && (
+            <div style={{ display: isRadarPath ? 'block' : 'none', height: '100%' }}>
+              <OperacaoHome userRole={userRole} tabParam={radarTabParam} />
+            </div>
+          )}
+
           {/* PlanejamentoLayout — always mounted once first accessed for instant back-navigation */}
           {planejamentoEverMounted.current && (
             <div style={{ display: isPlayPath ? 'flex' : 'none', flexDirection: 'column', height: '100%' }}>
@@ -120,10 +135,10 @@ const DemandasLayout = ({
           )}
 
           {/* All other routes — hidden when on /planejamento */}
-          <div style={{ display: isPlayPath ? 'none' : 'block', height: '100%' }}>
+          <div style={{ display: (isRadarPath || isPlayPath) ? 'none' : 'block', height: '100%' }}>
             <Routes>
-              <Route index element={<OperacaoHome userRole={userRole} />} />
-              <Route path="/radar/:tabParam" element={<OperacaoHome userRole={userRole} />} />
+              <Route index element={<></>} />
+              <Route path="/radar/:tabParam" element={<></>} />
               <Route path="/radar-operacao" element={<Navigate to="/" replace />} />
               <Route path="/roadmap-geral" element={<RoadmapGeral userRole={userRole} />} />
               <Route path="/demandas" element={<KanbanBoard onCardClick={setSelectedTicket} userRole={userRole} board="demandas" setIsModalOpen={setIsModalOpen} />} />

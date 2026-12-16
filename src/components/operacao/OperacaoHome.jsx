@@ -350,7 +350,7 @@ function resolveGrupoSuporteFromTicket(ticket, systems) {
   return grupos.length ? grupos.join(', ') : null;
 }
 
-const OperacaoHome = ({ userRole }) => {
+const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   const systems = useSystems();
   const squads = useSquads();
 
@@ -403,7 +403,9 @@ const OperacaoHome = ({ userRole }) => {
   );
 
   const navigate = useNavigate();
-  const { tabParam } = useParams();
+  const { tabParam: tabParamRoute } = useParams();
+  // tabParamProp is provided when rendered outside <Routes> (keep-alive mode)
+  const tabParam = tabParamProp ?? tabParamRoute;
 
   const [filters, setFilters] = useState(createRadarFilterState);
   const [activeEscopoTab, setActiveEscopoTab] = useState(() => slugToTabValue(tabParam) || 'GERAL');
