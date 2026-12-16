@@ -1217,6 +1217,13 @@ const handleSave = useCallback(async () => {
     onClose();
   }, [onClose]);
 
+  // Close on ESC key
+  useEffect(() => {
+    const handler = (e) => { if (e.key === 'Escape') handleCancel(); };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [handleCancel]);
+
   // Merge: in-memory ticket + fresh Firestore data + pending local changes
   const merged = { ...ticket, ...freshData };
   if (!ticket) return null;
