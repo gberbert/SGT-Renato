@@ -50,6 +50,7 @@ const DemandasLayout = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [allowedFunctions, setAllowedFunctions] = useState([]);
+  const planejamentoEverMounted = useRef(false);
 
   useEffect(() => {
     if (!userRole) return;
@@ -57,9 +58,9 @@ const DemandasLayout = ({
       .then(profile => setAllowedFunctions(Array.isArray(profile?.allowedFunctions) ? profile.allowedFunctions : []))
       .catch(() => {});
   }, [userRole]);
+
   const location = useLocation();
   const sessionId = useRef(getOrCreateSessionId()).current;
-  // Throttle: não registra o mesmo path mais de 1x por segundo
   const lastLoggedPath = useRef(null);
 
   useEffect(() => {
@@ -84,6 +85,12 @@ const DemandasLayout = ({
     checkUrlForTicket();
   }, []);
 
+  const hasPlayAccess = userRole === 'admin' || userRole === 'squad_leader'
+    || allowedFunctions.includes(PermissionFunctionKeys.PLANEJAMENTO_VIEW)
+    || allowedFunctions.includes(PermissionFunctionKeys.ADMIN_ALL);
+  const isPlayPath = location.pathname === '/planejamento';
+  if (hasPlayAccess) planejamentoEverMounted.current = true;
+
   return (
     <div className="app-layout">
       <Sidebar
@@ -105,31 +112,41 @@ const DemandasLayout = ({
         />
 
         <section className="view-container">
-          <Routes>
-            <Route index element={<OperacaoHome userRole={userRole} />} />
-            <Route path="/radar/:tabParam" element={<OperacaoHome userRole={userRole} />} />
-            <Route path="/radar-operacao" element={<Navigate to="/" replace />} />
-            <Route path="/roadmap-geral" element={<RoadmapGeral userRole={userRole} />} />
-            <Route path="/demandas" element={<KanbanBoard onCardClick={setSelectedTicket} userRole={userRole} board="demandas" setIsModalOpen={setIsModalOpen} />} />
-            <Route path="/atividades" element={<KanbanBoard onCardClick={setSelectedTicket} userRole={userRole} board="atividades" setIsModalOpen={setIsModalOpen} />} />
-            <Route path="/roadmap" element={<Roadmap userRole={userRole} />} />
-            <Route path="/projetos" element={<Projects userRole={userRole} />} />
-            <Route path="/especificacoes" element={<Specifications userRole={userRole} />} />
-            <Route path="/espec-tecnica" element={<TechSpecs userRole={userRole} />} />
-            <Route path="/t-shirt" element={<TShirts userRole={userRole} />} />
-            <Route path="/estimativas" element={<Estimations userRole={userRole} />} />
-            <Route path="/migracao" element={<RunMigration />} />
-            <Route path="/projetos/:projectId" element={<ProjectDetails userRole={userRole} />} />
-            <Route path="/ajuda" element={<HelpFlow />} />
-            <Route path="/configuracoes" element={userRole === 'admin' ? <Settings userRole={userRole} /> : <Navigate to="/" replace />} />
-            <Route path="/planejamento" element={(userRole === 'admin' || userRole === 'squad_leader' || allowedFunctions.includes(PermissionFunctionKeys.PLANEJAMENTO_VIEW) || allowedFunctions.includes(PermissionFunctionKeys.ADMIN_ALL)) ? <PlanejamentoLayout userRole={userRole} /> : <Navigate to="/" replace />} />
-            <Route path="/secops/permissions" element={<SecopsPermissionsLayout userRole={userRole} />} />
-            <Route path="/team" element={<Team userRole={userRole} />} />
-            <Route path="/organograma" element={<Organograma userRole={userRole} />} />
-            <Route path="/financeiro" element={<Financeiro currentUser={user} />} />
-            <Route path="/minhas-atividades" element={<MyActivities userRole={userRole} user={user} />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          {/* PlanejamentoLayout — always mounted once first accessed for instant back-navigation */}
+          {planejamentoEverMounted.current && (
+            <div style={{ display: isPlayPath ? 'flex' : 'none', flexDirection: 'column', height: '100%' }}>
+              <PlanejamentoLayout userRole={userRole} />
+            </div>
+          )}
+
+          {/* All other routes — hidden when on /planejamento */}
+          <div style={{ display: isPlayPath ? 'none' : 'block', height: '100%' }}>
+            <Routes>
+              <Route index element={<OperacaoHome userRole={userRole} />} />
+              <Route path="/radar/:tabParam" element={<OperacaoHome userRole={userRole} />} />
+              <Route path="/radar-operacao" element={<Navigate to="/" replace />} />
+              <Route path="/roadmap-geral" element={<RoadmapGeral userRole={userRole} />} />
+              <Route path="/demandas" element={<KanbanBoard onCardClick={setSelectedTicket} userRole={userRole} board="demandas" setIsModalOpen={setIsModalOpen} />} />
+              <Route path="/atividades" element={<KanbanBoard onCardClick={setSelectedTicket} userRole={userRole} board="atividades" setIsModalOpen={setIsModalOpen} />} />
+              <Route path="/roadmap" element={<Roadmap userRole={userRole} />} />
+              <Route path="/projetos" element={<Projects userRole={userRole} />} />
+              <Route path="/especificacoes" element={<Specifications userRole={userRole} />} />
+              <Route path="/espec-tecnica" element={<TechSpecs userRole={userRole} />} />
+              <Route path="/t-shirt" element={<TShirts userRole={userRole} />} />
+              <Route path="/estimativas" element={<Estimations userRole={userRole} />} />
+              <Route path="/migracao" element={<RunMigration />} />
+              <Route path="/projetos/:projectId" element={<ProjectDetails userRole={userRole} />} />
+              <Route path="/ajuda" element={<HelpFlow />} />
+              <Route path="/configuracoes" element={userRole === 'admin' ? <Settings userRole={userRole} /> : <Navigate to="/" replace />} />
+              <Route path="/planejamento" element={hasPlayAccess ? <></> : <Navigate to="/" replace />} />
+              <Route path="/secops/permissions" element={<SecopsPermissionsLayout userRole={userRole} />} />
+              <Route path="/team" element={<Team userRole={userRole} />} />
+              <Route path="/organograma" element={<Organograma userRole={userRole} />} />
+              <Route path="/financeiro" element={<Financeiro currentUser={user} />} />
+              <Route path="/minhas-atividades" element={<MyActivities userRole={userRole} user={user} />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </div>
         </section>
       </main>
 
