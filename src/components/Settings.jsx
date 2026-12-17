@@ -61,7 +61,7 @@ import AuditDashboard from './AuditDashboard';
 import FinanceiroSettings from './FinanceiroSettings';
 import { db, auth, createAuthUser } from '../firebase';
 import { sendPasswordResetEmail } from 'firebase/auth';
-import { writeBatch, doc, collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { writeBatch, doc, collection, getDocs, query, orderBy, updateDoc } from 'firebase/firestore';
 import { subscribeToProjects, updateProjectMembers } from '../services/projectService';
 import { subscribeToProjectSquads } from '../services/squadService';
 
@@ -380,6 +380,42 @@ const Settings = ({ userRole = 'admin' }) => {
       await updateUserRole(userId, newRole);
     } catch (e) {
       alert("Erro ao atualizar o papel do usuário.");
+    }
+  };
+
+  // ── Status do usuário (Ativo / Bloqueado) ────────────────────────────────
+  const [unlockModal, setUnlockModal] = useState(null); // { userId, userName }
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [unlockError, setUnlockError] = useState('');
+  const UNLOCK_PASSWORD = 'Fin@SGT2026';
+
+  const handleStatusChange = async (userId, newStatus) => {
+    if (newStatus === 'Ativo') {
+      // Desbloquear exige senha
+      const user = users.find(u => u.id === userId);
+      setUnlockPassword('');
+      setUnlockError('');
+      setUnlockModal({ userId, userName: user?.displayName || user?.email || userId });
+      return;
+    }
+    // Bloquear — aplica diretamente
+    try {
+      await updateDoc(doc(db, 'users', userId), { status: 'Bloqueado' });
+    } catch (e) {
+      alert('Erro ao bloquear usuário.');
+    }
+  };
+
+  const handleConfirmUnlock = async () => {
+    if (unlockPassword !== UNLOCK_PASSWORD) {
+      setUnlockError('Senha incorreta. Tente novamente.');
+      return;
+    }
+    try {
+      await updateDoc(doc(db, 'users', unlockModal.userId), { status: 'Ativo' });
+      setUnlockModal(null);
+    } catch (e) {
+      alert('Erro ao desbloquear usuário.');
     }
   };
 
@@ -1054,6 +1090,7 @@ const Settings = ({ userRole = 'admin' }) => {
                       <Table.ColumnHeaderCell>Nome Resumido</Table.ColumnHeaderCell>
                       <Table.ColumnHeaderCell>Senha Provisória</Table.ColumnHeaderCell>
                       <Table.ColumnHeaderCell>Data de Ingresso</Table.ColumnHeaderCell>
+                      <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
                       <Table.ColumnHeaderCell align="right">Ações / Papel (Role)</Table.ColumnHeaderCell>
                     </Table.Row>
                   </Table.Header>
@@ -1081,6 +1118,28 @@ const Settings = ({ userRole = 'admin' }) => {
                         </Table.Cell>
                         <Table.Cell>
                           {u.createdAt ? new Date(u.createdAt.toDate()).toLocaleDateString() : 'N/A'}
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Select.Root
+                            value={u.status || 'Ativo'}
+                            onValueChange={(val) => handleStatusChange(u.id, val)}
+                          >
+                            <Select.Trigger />
+                            <Select.Content>
+                              <Select.Item value="Ativo">
+                                <Flex align="center" gap="1">
+                                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
+                                  Ativo
+                                </Flex>
+                              </Select.Item>
+                              <Select.Item value="Bloqueado">
+                                <Flex align="center" gap="1">
+                                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />
+                                  Bloqueado
+                                </Flex>
+                              </Select.Item>
+                            </Select.Content>
+                          </Select.Root>
                         </Table.Cell>
                         <Table.Cell justify="end">
                           <Flex align="center" gap="2" justify="end">
@@ -2910,6 +2969,70 @@ const Settings = ({ userRole = 'admin' }) => {
         onClose={() => setSelectedWorkflowForStages(null)} 
         workflow={selectedWorkflowForStages} 
       />
+
+      {/* ── Unlock User Password Modal ── */}
+      {unlockModal && (
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setUnlockModal(null); }}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1000,
+            background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(3px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}
+        >
+          <div style={{
+            background: 'var(--color-panel-solid)',
+            border: '1px solid var(--gray-5)',
+            borderRadius: 14, width: 380,
+            padding: '24px',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+          }}>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gray-12)', marginBottom: 6 }}>
+                🔓 Desbloquear Usuário
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--gray-10)' }}>
+                Para desbloquear <strong>{unlockModal.userName}</strong>, informe a senha de autorização:
+              </div>
+            </div>
+            <input
+              type="password"
+              value={unlockPassword}
+              onChange={(e) => { setUnlockPassword(e.target.value); setUnlockError(''); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleConfirmUnlock(); }}
+              placeholder="Senha de autorização..."
+              autoFocus
+              style={{
+                width: '100%', boxSizing: 'border-box',
+                fontSize: 14, background: 'var(--gray-2)',
+                border: `1px solid ${unlockError ? '#ef4444' : 'var(--gray-5)'}`,
+                borderRadius: 8, padding: '9px 12px',
+                color: 'var(--gray-12)', outline: 'none',
+                marginBottom: unlockError ? 6 : 16,
+              }}
+            />
+            {unlockError && (
+              <div style={{ fontSize: 12, color: '#ef4444', marginBottom: 14 }}>{unlockError}</div>
+            )}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setUnlockModal(null)}
+                style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid var(--gray-5)', background: 'var(--gray-3)', color: 'var(--gray-11)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmUnlock}
+                style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#22c55e', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+              >
+                Desbloquear
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Classificação Modal */}
       <Dialog.Root open={isClassifModalOpen} onOpenChange={setIsClassifModalOpen}>
