@@ -1,5 +1,21 @@
 # Versionamento do Projeto
 
+## v0.1.610
+- **Fix (Radar Operação — Geral — Cards por Escopo):** Cards grandes (PROBLEMAS, DEMANDA FAST, DEMANDA, INCIDENTE, SOLICITACAO) agora aplicam **todos os filtros ativos** do painel ao abrir o drill-down: Fila, Fila Atend. (grupoSuporte), Grupo Solucionador e Tipo — além de Status e Datas já aplicados anteriormente. Dependency array do `useCallback` atualizado com os 4 novos filtros.
+
+## v0.1.609
+- **Feature (Planejamento de Ciclos — Exportar XLSX):** Coluna **Classificação** adicionada ao arquivo XLSX exportado em Exportar XLSX, posicionada na 8ª coluna (após Impedido) tanto no cabeçalho quanto nos dados de cada linha. Lê o campo `t.classificacao` que agora é corretamente retornado por `mapFirestoreTicketDoc`.
+
+## v0.1.608
+- **Feature (Configurações — Usuários — Status):** Nova coluna **Status** na tabela de Gestão de Usuários com dropdown por linha (🟢 Ativo / 🔴 Bloqueado). Bloquear aplica diretamente. Desbloquear abre modal de senha de autorização com senha fixa `Fin@SGT2026` — senha incorreta exibe erro inline, correta salva `{ status: 'Ativo' }` via `updateDoc` em `users/{id}`.
+
+## v0.1.607
+- **Fix (Radar Operação — CLASSIFICAÇÃO em mapFirestoreTicketDoc):** Campo `classificacao` adicionado ao mapeamento explícito de campos em `mapFirestoreTicketDoc` em `operacaoRadarService.js`. Sem este campo na lista, todos os tickets retornados pelo `fetchTicketsForRoadmap` chegavam sem `classificacao`, fazendo o filtro de Classificação em Planejamento de Ciclos retornar zero resultados mesmo com o campo salvo no Firestore.
+
+## v0.1.606
+- **Fix (DemandaDetailsModal — CLASSIFICAÇÃO usa merged.classificacao):** Campo CLASSIFICAÇÃO no modal de detalhes do ticket agora lê de `merged.classificacao` (ticket + freshData do Firestore via subscription live) em vez de `ticket.classificacao` (prop que pode estar desatualizado). Corrige exibição de classificação recém-salva sem fechar e reabrir o modal.
+- **Fix (PlanejamentoCiclo — sync _cache.tickets ao salvar campo):** `handleSaveField` agora sincroniza `_cache.tickets` ao atualizar qualquer campo via `setTickets`, garantindo que o filtro de Classificação funcione imediatamente após salvar sem necessidade de recarregar a página.
+
 ## v0.1.601
 - **UX (Team — Subcontratados — Alertas — Calendário):** Layout da seção de vencimentos de contratos redesenhado no estilo Team Capacity: **calendário único navegável** (mês atual, setas ‹ ›) à esquerda e **lista de subcontratados com vencimento no mês selecionado** à direita. Cada item da lista exibe avatar, nome, contrato, data de vencimento e badge de urgência (VENCIDO / dias restantes). A lista é filtrada dinamicamente ao navegar entre meses.
 
