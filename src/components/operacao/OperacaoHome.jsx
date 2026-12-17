@@ -725,6 +725,24 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
         if (geralStatusFilter.size > 0 && !geralStatusFilter.has(sRaw)) return false;
         if (geralDateFrom) { const c = t.createdAt ? String(t.createdAt).slice(0, 10) : null; if (!c || c < geralDateFrom) return false; }
         if (geralDateTo)   { const c = t.createdAt ? String(t.createdAt).slice(0, 10) : null; if (!c || c > geralDateTo)   return false; }
+        // ── Filtros adicionais do painel GERAL ──────────────────────────
+        if (geralIssueTypeFilter.size > 0) {
+          const it = t.issueType ? String(t.issueType).trim() : '';
+          if (!geralIssueTypeFilter.has(it)) return false;
+        }
+        if (geralFilaFilter.size > 0) {
+          const filaMapCard = STATUS_FILA_BY_ESCOPO[next] || new Map();
+          const fila = filaMapCard.get(sRaw) || '';
+          if (!geralFilaFilter.has(fila)) return false;
+        }
+        if (geralGrupoSuporteFilter.size > 0) {
+          const gs = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
+          if (!geralGrupoSuporteFilter.has(gs)) return false;
+        }
+        if (geralGrupoSolucionadorFilter.size > 0) {
+          const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+          if (!geralGrupoSolucionadorFilter.has(gs)) return false;
+        }
         return true;
       });
       if (next) {
@@ -733,7 +751,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
       }
       return next;
     });
-  }, [ticketsCache, geralStatusFilter, geralDateFrom, geralDateTo, openDrillDirect]);
+  }, [ticketsCache, geralStatusFilter, geralDateFrom, geralDateTo, geralIssueTypeFilter, geralFilaFilter, geralGrupoSuporteFilter, geralGrupoSolucionadorFilter, openDrillDirect]);
 
   // NOTE: geralStatusFilter and geralGrupoSolucionadorFilter are NOT auto-populated from ticketsCache.
   // When empty (size=0), the filter logic falls back to excluding GERAL_STATUS_EXCLUIDOS (terminal statuses).
