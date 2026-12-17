@@ -349,6 +349,7 @@ export function exportTicketsToXlsx(tickets, filename = 'tickets.xlsx') {
 
       // ── Impedimento / Observações ──────────────────────────────
       'Impedido': t.impedimento ? 'Sim' : 'Não',
+      'Classificação': t.classificacao || '',
       'Observação Adicional': t.observacaoAdicional || '',
       'Observação': t.observacao || '',
       'Motivo Impedimento': t.motivoImpedimento || '',
@@ -388,7 +389,7 @@ export function exportTicketsToXlsx(tickets, filename = 'tickets.xlsx') {
     const HEADERS = [
       // ── Prioridades / visibilidade imediata ────────────────────
       'Issue_Key', 'Resumo', 'Status', 'Prioridade Interna',
-      'Sistemas Impactados', 'Squad', 'Impedido', 'Observação',
+      'Sistemas Impactados', 'Squad', 'Impedido', 'Classificação', 'Observação',
       'Data Fim Teste Interno', '% Conclusão', 'Aging (dias)',
       // ── Identificação ──────────────────────────────────────────
       'JIRA_ID', 'ISSUE_TYPE', 'ESCOPO', 'PROJECT_KEY', 'PROJECT_NAME',
