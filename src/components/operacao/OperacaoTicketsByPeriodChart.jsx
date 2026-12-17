@@ -148,16 +148,28 @@ export default function OperacaoTicketsByPeriodChart({
   const toggleEscopo = key =>
     setSelectedEscopos(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
 
-  // Always use radarEscopos for card display (shows all escopos, enables dimming of non-selected)
-  // Fall back to counting from filteredTickets if radarEscopos is not available
+  // Cards: use radarEscopos for structure (all escopos visible) but compute counts from
+  // filteredTickets when loaded — so the numbers reflect the active filters.
   const totals = useMemo(() => {
-    // Prefer radarEscopos — it always has all escopos regardless of active filter
-    if (Array.isArray(radarEscopos) && radarEscopos.length > 0) {
+    const hasRadar = Array.isArray(radarEscopos) && radarEscopos.length > 0;
+    const hasTickets = filteredTickets.length > 0;
+
+    // Build per-escopo count from filtered tickets
+    const filteredCounts = {};
+    for (const t of filteredTickets) {
+      const k = String(t.escopo || '').toUpperCase();
+      filteredCounts[k] = (filteredCounts[k] || 0) + 1;
+    }
+
+    if (hasRadar) {
       return radarEscopos
         .map(e => {
-          const meta = RADAR_ESCOPO_META[String(e.key || '').toUpperCase()];
+          const key = String(e.key || '').toUpperCase();
+          const meta = RADAR_ESCOPO_META[key];
           if (!meta) return null;
-          return { ...meta, count: e.total || 0 };
+          // When tickets are loaded, show filtered count; otherwise show stats total
+          const count = hasTickets ? (filteredCounts[key] || 0) : (e.total || 0);
+          return { ...meta, count };
         })
         .filter(Boolean)
         .filter(e => e.count > 0);
