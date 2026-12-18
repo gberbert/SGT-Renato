@@ -1082,86 +1082,145 @@ export default function Financeiro() {
       }
 
       // ── Sheet 4: RESUMO ──
-      // Uses exportExpenses/exportRevenue state (same subscriptions as FinanceiroResumo UI)
+      // Respects resumoMode: "estimativa" | "estabilizacao" | "comparativo"
       const resRows = [];
       const fmtPctXlsx = (v) => v !== null && v !== "" ? `${parseFloat(v).toFixed(2)}%` : "";
 
-      // Per project: custo + receita net + margem
-      // People cost uses `rows` (estimativa) — same as FinanceiroResumo in estimativa mode
-      const resumoRows = rows;
-      const allCostByMonth = months.map(() => 0);
-      const allRevByMonth = months.map(() => 0);
+      // Helper: build cost/rev data for one mode (estimativa or estabilizacao)
+      const buildResumoForMode = (modeRows, modeHoraAdicionais) => {
+        const allCost = months.map(() => 0);
+        const allRev = months.map(() => 0);
+        const perProject = {};
+        for (const code of projectCodeOptions) {
+          const expData = exportExpenses[code];
+          const revData = exportRevenue[code];
+          const taxRate = revData?.taxRate ?? 5.65;
+          const peopleCost = months.map((_, i) => r2(modeRows.filter(r => r.user?.projectCode === code).reduce((s, r) => s + (r.monthValues[i] || 0), 0)));
+          const hehnCost = months.map((mo) => {
+            const mk = mo.ps.slice(0, 7);
+            return r2(modeRows.filter(r => (r.user?.projectCode || "__SEM__") === code).reduce((s, r) => {
+              const he = modeHoraAdicionais[r.id]?.[mk]?.he || 0;
+              const hn = modeHoraAdicionais[r.id]?.[mk]?.hn || 0;
+              return s + r2((he + hn) * r.csrRate);
+            }, 0));
+          });
+          const expCost = months.map(({ ps }) => {
+            const mk = ps.slice(0, 7);
+            if (!expData?.categories) return 0;
+            const catSum = r2(DEFAULT_CATEGORIES.reduce((s, cat) => {
+              const fields = expData.categories[cat.name] || {};
+              return s + Object.values(fields).reduce((fs, f) => fs + numVal(f?.values?.[mk]), 0);
+            }, 0));
+            const detailSum = expData?.actualLineDetail?.length
+              ? expData.actualLineDetail.reduce((s, row) => s + (row.values?.[mk] || 0), 0)
+              : 0;
+            return r2(catSum + detailSum);
+          });
+          const totalCost = months.map((_, i) => r2(peopleCost[i] + hehnCost[i] + expCost[i]));
+          const revNet = months.map(({ ps }) => {
+            const mk = ps.slice(0, 7);
+            if (!revData?.fields) return 0;
+            return r2(REVENUE_FIELDS.reduce((s, f) => s + calcNetLine(numVal(revData.fields[f.key]?.values?.[mk]), taxRate), 0));
+          });
+          totalCost.forEach((v, i) => { allCost[i] = r2(allCost[i] + v); });
+          revNet.forEach((v, i) => { allRev[i] = r2(allRev[i] + v); });
+          perProject[code] = { totalCost, revNet };
+        }
+        return { perProject, allCost, allRev };
+      };
 
-      for (const code of projectCodeOptions) {
-        const expData = exportExpenses[code];
-        const revData = exportRevenue[code];
-        const taxRate = revData?.taxRate ?? 5.65;
-        const peopleCost = months.map((_, i) => r2(resumoRows.filter(r => r.user?.projectCode === code).reduce((s, r) => s + (r.monthValues[i] || 0), 0)));
-        // HE/HN cost — same as FinanceiroResumo.projectHENHCost()
-        const hehnCost = months.map((mo) => {
-          const mk = mo.ps.slice(0, 7);
-          return r2(resumoRows.filter(r => (r.user?.projectCode || "__SEM__") === code).reduce((s, r) => {
-            const he = horaAdicionaisEstima[r.id]?.[mk]?.he || 0;
-            const hn = horaAdicionaisEstima[r.id]?.[mk]?.hn || 0;
-            return s + r2((he + hn) * r.csrRate);
-          }, 0));
-        });
-        const expCost = months.map(({ ps }) => {
-          const mk = ps.slice(0, 7);
-          if (!expData?.categories) return 0;
-          const catSum = r2(DEFAULT_CATEGORIES.reduce((s, cat) => {
-            const fields = expData.categories[cat.name] || {};
-            return s + Object.values(fields).reduce((fs, f) => fs + numVal(f?.values?.[mk]), 0);
-          }, 0));
-          // actualLineDetail — same as FinanceiroResumo.projectMonthCost()
-          const detailSum = expData?.actualLineDetail?.length
-            ? expData.actualLineDetail.reduce((s, row) => s + (row.values?.[mk] || 0), 0)
-            : 0;
-          return r2(catSum + detailSum);
-        });
-        const totalCost = months.map((_, i) => r2(peopleCost[i] + hehnCost[i] + expCost[i]));
-        const revNet = months.map(({ ps }) => {
-          const mk = ps.slice(0, 7);
-          if (!revData?.fields) return 0;
-          return r2(REVENUE_FIELDS.reduce((s, f) => s + calcNetLine(numVal(revData.fields[f.key]?.values?.[mk]), taxRate), 0));
-        });
-        const costRow = { "Cód. Projeto": code, "Linha": "Custo" };
-        const revRow = { "Cód. Projeto": code, "Linha": "Receita Net" };
-        const marRow = { "Cód. Projeto": code, "Linha": "% Margem" };
-        let sumC = 0, sumR = 0;
+      if (resumoMode === "comparativo") {
+        // Comparativo: show Estima vs Estab side by side
+        const estima = buildResumoForMode(rows, horaAdicionaisEstima);
+        const estab = buildResumoForMode(rowsEstab, horaAdicionaisEstab);
+        for (const code of projectCodeOptions) {
+          const ec = estima.perProject[code];
+          const sc = estab.perProject[code];
+          const costRow = { "Cód. Projeto": code, "Linha": "Custo" };
+          const revRow = { "Cód. Projeto": code, "Linha": "Receita Net" };
+          const marRow = { "Cód. Projeto": code, "Linha": "% Margem" };
+          let sumCE = 0, sumRE = 0, sumCS = 0, sumRS = 0;
+          months.forEach(({ label }, i) => {
+            costRow[`${label} [Estima]`] = ec.totalCost[i]; sumCE += ec.totalCost[i];
+            costRow[`${label} [Estab]`] = sc.totalCost[i]; sumCS += sc.totalCost[i];
+            revRow[`${label} [Estima]`] = ec.revNet[i]; sumRE += ec.revNet[i];
+            revRow[`${label} [Estab]`] = sc.revNet[i]; sumRS += sc.revNet[i];
+            const mE = ec.revNet[i] !== 0 ? ((ec.revNet[i] - ec.totalCost[i]) / ec.revNet[i]) * 100 : null;
+            const mS = sc.revNet[i] !== 0 ? ((sc.revNet[i] - sc.totalCost[i]) / sc.revNet[i]) * 100 : null;
+            marRow[`${label} [Estima]`] = fmtPctXlsx(mE);
+            marRow[`${label} [Estab]`] = fmtPctXlsx(mS);
+          });
+          costRow["TOTAL [Estima]"] = r2(sumCE); costRow["TOTAL [Estab]"] = r2(sumCS);
+          revRow["TOTAL [Estima]"] = r2(sumRE); revRow["TOTAL [Estab]"] = r2(sumRS);
+          marRow["TOTAL [Estima]"] = fmtPctXlsx(sumRE !== 0 ? ((sumRE - sumCE) / sumRE * 100) : null);
+          marRow["TOTAL [Estab]"] = fmtPctXlsx(sumRS !== 0 ? ((sumRS - sumCS) / sumRS * 100) : null);
+          resRows.push(costRow, revRow, marRow);
+        }
+        // Consolidated
+        resRows.push({ "Cód. Projeto": "", "Linha": "" });
+        const consCostRow = { "Cód. Projeto": "CONSOLIDADO", "Linha": "Custo Total" };
+        const consRevRow = { "Cód. Projeto": "CONSOLIDADO", "Linha": "Receita Net Total" };
+        const consMarRow = { "Cód. Projeto": "CONSOLIDADO", "Linha": "% Margem Consolidada" };
+        let gcE = 0, grE = 0, gcS = 0, grS = 0;
         months.forEach(({ label }, i) => {
-          costRow[label] = totalCost[i]; sumC += totalCost[i];
-          revRow[label] = revNet[i]; sumR += revNet[i];
-          allCostByMonth[i] = r2(allCostByMonth[i] + totalCost[i]);
-          allRevByMonth[i] = r2(allRevByMonth[i] + revNet[i]);
-          const m = revNet[i] !== 0 ? ((revNet[i] - totalCost[i]) / revNet[i]) * 100 : null;
-          marRow[label] = fmtPctXlsx(m);
+          consCostRow[`${label} [Estima]`] = estima.allCost[i]; gcE += estima.allCost[i];
+          consCostRow[`${label} [Estab]`] = estab.allCost[i]; gcS += estab.allCost[i];
+          consRevRow[`${label} [Estima]`] = estima.allRev[i]; grE += estima.allRev[i];
+          consRevRow[`${label} [Estab]`] = estab.allRev[i]; grS += estab.allRev[i];
+          const mE = estima.allRev[i] !== 0 ? ((estima.allRev[i] - estima.allCost[i]) / estima.allRev[i]) * 100 : null;
+          const mS = estab.allRev[i] !== 0 ? ((estab.allRev[i] - estab.allCost[i]) / estab.allRev[i]) * 100 : null;
+          consMarRow[`${label} [Estima]`] = fmtPctXlsx(mE);
+          consMarRow[`${label} [Estab]`] = fmtPctXlsx(mS);
         });
-        costRow["TOTAL"] = r2(sumC);
-        revRow["TOTAL"] = r2(sumR);
-        const totalMar = sumR !== 0 ? ((sumR - sumC) / sumR * 100) : null;
-        marRow["TOTAL"] = fmtPctXlsx(totalMar);
-        resRows.push(costRow, revRow, marRow);
-      }
+        consCostRow["TOTAL [Estima]"] = r2(gcE); consCostRow["TOTAL [Estab]"] = r2(gcS);
+        consRevRow["TOTAL [Estima]"] = r2(grE); consRevRow["TOTAL [Estab]"] = r2(grS);
+        consMarRow["TOTAL [Estima]"] = fmtPctXlsx(grE !== 0 ? ((grE - gcE) / grE * 100) : null);
+        consMarRow["TOTAL [Estab]"] = fmtPctXlsx(grS !== 0 ? ((grS - gcS) / grS * 100) : null);
+        resRows.push(consCostRow, consRevRow, consMarRow);
+      } else {
+        // Estimativa or Estabilizacao: single-mode export
+        const modeRows = resumoMode === "estabilizacao" ? rowsEstab : rows;
+        const modeHoraAdicionais = resumoMode === "estabilizacao" ? horaAdicionaisEstab : horaAdicionaisEstima;
+        const { perProject, allCost, allRev } = buildResumoForMode(modeRows, modeHoraAdicionais);
+        const allCostByMonth = allCost;
+        const allRevByMonth = allRev;
 
-      // Consolidated section
-      const grandCostC = r2(allCostByMonth.reduce((s, v) => s + v, 0));
-      const grandRevC = r2(allRevByMonth.reduce((s, v) => s + v, 0));
-      resRows.push({ "Cód. Projeto": "", "Linha": "" }); // blank separator
-      const consCostRow = { "Cód. Projeto": "CONSOLIDADO", "Linha": "Custo Total" };
-      const consRevRow = { "Cód. Projeto": "CONSOLIDADO", "Linha": "Receita Net Total" };
-      const consMarRow = { "Cód. Projeto": "CONSOLIDADO", "Linha": "% Margem Consolidada" };
-      months.forEach(({ label }, i) => {
-        consCostRow[label] = allCostByMonth[i];
-        consRevRow[label] = allRevByMonth[i];
-        const m = allRevByMonth[i] !== 0 ? ((allRevByMonth[i] - allCostByMonth[i]) / allRevByMonth[i]) * 100 : null;
-        consMarRow[label] = fmtPctXlsx(m);
-      });
-      consCostRow["TOTAL"] = grandCostC;
-      consRevRow["TOTAL"] = grandRevC;
-      const grandMar = grandRevC !== 0 ? ((grandRevC - grandCostC) / grandRevC * 100) : null;
-      consMarRow["TOTAL"] = fmtPctXlsx(grandMar);
-      resRows.push(consCostRow, consRevRow, consMarRow);
+        for (const code of projectCodeOptions) {
+          const { totalCost, revNet } = perProject[code];
+          const costRow = { "Cód. Projeto": code, "Linha": "Custo" };
+          const revRow = { "Cód. Projeto": code, "Linha": "Receita Net" };
+          const marRow = { "Cód. Projeto": code, "Linha": "% Margem" };
+          let sumC = 0, sumR = 0;
+          months.forEach(({ label }, i) => {
+            costRow[label] = totalCost[i]; sumC += totalCost[i];
+            revRow[label] = revNet[i]; sumR += revNet[i];
+            const m = revNet[i] !== 0 ? ((revNet[i] - totalCost[i]) / revNet[i]) * 100 : null;
+            marRow[label] = fmtPctXlsx(m);
+          });
+          costRow["TOTAL"] = r2(sumC);
+          revRow["TOTAL"] = r2(sumR);
+          marRow["TOTAL"] = fmtPctXlsx(sumR !== 0 ? ((sumR - sumC) / sumR * 100) : null);
+          resRows.push(costRow, revRow, marRow);
+        }
+
+        // Consolidated section
+        const grandCostC = r2(allCostByMonth.reduce((s, v) => s + v, 0));
+        const grandRevC = r2(allRevByMonth.reduce((s, v) => s + v, 0));
+        resRows.push({ "Cód. Projeto": "", "Linha": "" });
+        const consCostRow2 = { "Cód. Projeto": "CONSOLIDADO", "Linha": "Custo Total" };
+        const consRevRow2 = { "Cód. Projeto": "CONSOLIDADO", "Linha": "Receita Net Total" };
+        const consMarRow2 = { "Cód. Projeto": "CONSOLIDADO", "Linha": "% Margem Consolidada" };
+        months.forEach(({ label }, i) => {
+          consCostRow2[label] = allCostByMonth[i];
+          consRevRow2[label] = allRevByMonth[i];
+          const m = allRevByMonth[i] !== 0 ? ((allRevByMonth[i] - allCostByMonth[i]) / allRevByMonth[i]) * 100 : null;
+          consMarRow2[label] = fmtPctXlsx(m);
+        });
+        consCostRow2["TOTAL"] = grandCostC;
+        consRevRow2["TOTAL"] = grandRevC;
+        consMarRow2["TOTAL"] = fmtPctXlsx(grandRevC !== 0 ? ((grandRevC - grandCostC) / grandRevC * 100) : null);
+        resRows.push(consCostRow2, consRevRow2, consMarRow2);
+      }
 
       if (resRows.length > 0) {
         const wsRes = XLSX.utils.json_to_sheet(resRows);

@@ -1,5 +1,8 @@
 # Versionamento do Projeto
 
+## v0.1.611
+- **Fix (Financeiro — Resumo — Exportar Relatório Completo XLSX):** A sheet **RESUMO** do arquivo exportado agora respeita a seleção de visão ativa no momento do clique. Quando **Estabilização** está selecionada, a planilha usa `rowsEstab` (horas e CSR de estabilização) e `horaAdicionaisEstab` para calcular custo de pessoas/HE-HN. Quando **Comparativo**, exporta colunas duplas `[Estima]` e `[Estab]` lado a lado por mês e no TOTAL para todos os projetos e seção consolidada. Quando **Estimativa** (padrão), mantém comportamento original.
+
 ## v0.1.610
 - **Fix (Radar Operação — Geral — Cards por Escopo):** Cards grandes (PROBLEMAS, DEMANDA FAST, DEMANDA, INCIDENTE, SOLICITACAO) agora aplicam **todos os filtros ativos** do painel ao abrir o drill-down: Fila, Fila Atend. (grupoSuporte), Grupo Solucionador e Tipo — além de Status e Datas já aplicados anteriormente. Dependency array do `useCallback` atualizado com os 4 novos filtros.
 
