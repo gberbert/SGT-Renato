@@ -1083,17 +1083,40 @@ export default function Financeiro() {
 
       // ── Sheet 4: RESUMO ──
       // Respects resumoMode: "estimativa" | "estabilizacao" | "comparativo"
+
+      // Load estab expenses/revenue when needed
+      let exportExpensesEstab = {};
+      let exportRevenueEstab = {};
+      if (resumoMode === "estabilizacao" || resumoMode === "comparativo") {
+        const estabExpArr = await Promise.all(
+          projectCodeOptions.map(async (code) => {
+            const saved = await loadExpensesEstab(code);
+            return [code, mergeWithDefaults(saved, code, months)];
+          })
+        );
+        exportExpensesEstab = Object.fromEntries(estabExpArr);
+        const estabRevArr = await Promise.all(
+          projectCodeOptions.map(async (code) => {
+            const { loadRevenueEstab: lre } = await import("../services/financeiroExpensesService");
+            const saved = await lre(code);
+            return [code, mergeRevenueWithDefaults(saved, code, months)];
+          })
+        );
+        exportRevenueEstab = Object.fromEntries(estabRevArr);
+      }
+
       const resRows = [];
       const fmtPctXlsx = (v) => v !== null && v !== "" ? `${parseFloat(v).toFixed(2)}%` : "";
 
       // Helper: build cost/rev data for one mode (estimativa or estabilizacao)
-      const buildResumoForMode = (modeRows, modeHoraAdicionais) => {
+      // expOverride / revOverride: per-project expenses/revenue maps for this mode
+      const buildResumoForMode = (modeRows, modeHoraAdicionais, expOverride, revOverride) => {
         const allCost = months.map(() => 0);
         const allRev = months.map(() => 0);
         const perProject = {};
         for (const code of projectCodeOptions) {
-          const expData = exportExpenses[code];
-          const revData = exportRevenue[code];
+          const expData = (expOverride || exportExpenses)[code];
+          const revData = (revOverride || exportRevenue)[code];
           const taxRate = revData?.taxRate ?? 5.65;
           const peopleCost = months.map((_, i) => r2(modeRows.filter(r => r.user?.projectCode === code).reduce((s, r) => s + (r.monthValues[i] || 0), 0)));
           const hehnCost = months.map((mo) => {
@@ -1131,8 +1154,8 @@ export default function Financeiro() {
 
       if (resumoMode === "comparativo") {
         // Comparativo: show Estima vs Estab side by side
-        const estima = buildResumoForMode(rows, horaAdicionaisEstima);
-        const estab = buildResumoForMode(rowsEstab, horaAdicionaisEstab);
+        const estima = buildResumoForMode(rows, horaAdicionaisEstima, exportExpenses, exportRevenue);
+        const estab = buildResumoForMode(rowsEstab, horaAdicionaisEstab, exportExpensesEstab, exportRevenueEstab);
         for (const code of projectCodeOptions) {
           const ec = estima.perProject[code];
           const sc = estab.perProject[code];
@@ -1181,7 +1204,9 @@ export default function Financeiro() {
         // Estimativa or Estabilizacao: single-mode export
         const modeRows = resumoMode === "estabilizacao" ? rowsEstab : rows;
         const modeHoraAdicionais = resumoMode === "estabilizacao" ? horaAdicionaisEstab : horaAdicionaisEstima;
-        const { perProject, allCost, allRev } = buildResumoForMode(modeRows, modeHoraAdicionais);
+        const modeExpenses = resumoMode === "estabilizacao" ? exportExpensesEstab : exportExpenses;
+        const modeRevenue = resumoMode === "estabilizacao" ? exportRevenueEstab : exportRevenue;
+        const { perProject, allCost, allRev } = buildResumoForMode(modeRows, modeHoraAdicionais, modeExpenses, modeRevenue);
         const allCostByMonth = allCost;
         const allRevByMonth = allRev;
 

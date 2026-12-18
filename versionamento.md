@@ -1,3 +1,7 @@
+## v0.1.612
+**Data:** 18/12/2026
+**Descrição:** Exportar Relatório Completo (XLSX) — aba RESUMO agora usa corretamente os dados de Expenses e Receita da Estabilização (financeiro_expenses_estab / financeiro_receita_estab) quando o modo for Estabilização ou Comparativo; anteriormente usava sempre os dados de Estimativa independente do modo selecionado
+
 # Versionamento do Projeto
 
 ## v0.1.611
