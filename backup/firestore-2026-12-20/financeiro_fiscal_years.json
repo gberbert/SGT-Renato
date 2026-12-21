@@ -1,0 +1,102 @@
+{
+  "collection": "financeiro_fiscal_years",
+  "count": 1,
+  "documents": [
+    {
+      "_id": "FY2026",
+      "startYear": 2026,
+      "createdBy": "rhonorin@emeal.nttdata.com",
+      "createdAt": "2026-12-03T17:43:31.688Z",
+      "id": "FY2026",
+      "fiscalYearId": "FY2026",
+      "updatedBy": "rhonorin@emeal.nttdata.com",
+      "months": [
+        {
+          "codigo": "01",
+          "label": "Abr/26",
+          "enabled": true,
+          "seq": 1,
+          "ym": "2026-04"
+        },
+        {
+          "enabled": true,
+          "ym": "2026-05",
+          "label": "Mai/26",
+          "codigo": "02",
+          "seq": 2
+        },
+        {
+          "enabled": true,
+          "codigo": "03",
+          "label": "Jun/26",
+          "seq": 3,
+          "ym": "2026-06"
+        },
+        {
+          "codigo": "04",
+          "label": "Jul/26",
+          "ym": "2026-07",
+          "seq": 4,
+          "enabled": true
+        },
+        {
+          "ym": "2026-08",
+          "label": "Ago/26",
+          "seq": 5,
+          "codigo": "05",
+          "enabled": true
+        },
+        {
+          "ym": "2026-09",
+          "label": "Set/26",
+          "codigo": "06",
+          "seq": 6,
+          "enabled": true
+        },
+        {
+          "enabled": true,
+          "ym": "2026-10",
+          "label": "Out/26",
+          "seq": 7,
+          "codigo": "07"
+        },
+        {
+          "codigo": "08",
+          "seq": 8,
+          "ym": "2026-11",
+          "label": "Nov/26",
+          "enabled": true
+        },
+        {
+          "ym": "2026-12",
+          "seq": 9,
+          "enabled": true,
+          "codigo": "09",
+          "label": "Dez/26"
+        },
+        {
+          "enabled": true,
+          "seq": 10,
+          "ym": "2027-01",
+          "label": "Jan/27",
+          "codigo": "10"
+        },
+        {
+          "ym": "2027-02",
+          "enabled": true,
+          "codigo": "11",
+          "label": "Fev/27",
+          "seq": 11
+        },
+        {
+          "label": "Mar/27",
+          "seq": 12,
+          "codigo": "12",
+          "ym": "2027-03",
+          "enabled": true
+        }
+      ],
+      "updatedAt": "2026-12-03T17:44:28.416Z"
+    }
+  ]
+}

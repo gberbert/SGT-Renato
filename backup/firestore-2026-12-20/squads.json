@@ -1,0 +1,630 @@
+{
+  "collection": "squads",
+  "count": 10,
+  "documents": [
+    {
+      "_id": "iPs5xMRlT08aS2h4p744",
+      "description": "",
+      "leaderId": "zD9taJ3VjYXm7MUNlsdglNDJrtt1",
+      "systemIds": [
+        "Bhxe0BBdTFowJ04TLoUW"
+      ],
+      "updatedAt": "2026-11-07T12:39:57.851Z",
+      "name": "PROJETOS",
+      "createdAt": "2026-10-02T01:42:21.373Z",
+      "projectId": "VhQneyHDUFL6bclMEVIS",
+      "users": [
+        {
+          "role": "Desenvolvedor",
+          "id": "8IzLeCH1E1N95hhII2NGAyXt01Z2"
+        },
+        {
+          "id": "25Xluhjy4wZmGo8FRPZm1pMIvj42",
+          "role": "Líder Técnico"
+        },
+        {
+          "id": "zD9taJ3VjYXm7MUNlsdglNDJrtt1",
+          "role": "Gerente de Projeto"
+        }
+      ]
+    },
+    {
+      "_id": "DBLmZKBRGQhCna1b3RYR",
+      "projectId": "VhQneyHDUFL6bclMEVIS",
+      "leaderId": "2DzHmzeflcNqPPPnYZQ2npcG13i1",
+      "description": "Projetos Particulares / Web Logradouros ",
+      "users": [
+        {
+          "role": "Líder Técnico",
+          "escopoPrincipal": "Sust + Dem Web",
+          "id": "gjNE0Z1u1uRZumMrjlMq9AZ5uAw1"
+        },
+        {
+          "id": "inxFXtaJ79f45Ily8BUwkpwt2pj2",
+          "role": "Desenvolvedor",
+          "escopoPrincipal": "Sust + Dem Web"
+        },
+        {
+          "role": "Atendimento N1",
+          "escopoPrincipal": "Sust Web",
+          "id": "rk8Z1m3RdqQDI099cRQUz9fIKSt2"
+        },
+        {
+          "escopoPrincipal": "Sust + Dem Web",
+          "id": "yoF8FDGMnvdbv8pFDgQREEtZmG83",
+          "role": "Desenvolvedor"
+        },
+        {
+          "id": "Wp7Cw5x8HbbaMJLR9zAkZppZtS83",
+          "escopoPrincipal": "Sust Web",
+          "role": "Desenvolvedor"
+        },
+        {
+          "id": "qdZysMwo4gUv9fhqF5pFW736pU43",
+          "escopoPrincipal": "Sust Web",
+          "role": "Atendimento N1"
+        },
+        {
+          "id": "2DzHmzeflcNqPPPnYZQ2npcG13i1",
+          "role": "Coordenador",
+          "escopoPrincipal": "Sust + Dem Web"
+        }
+      ],
+      "updatedAt": "2026-11-07T12:39:01.493Z",
+      "systemIds": [
+        "ti-solucionador-projetos-particulares",
+        "ti-pid",
+        "ti-solucionador-dcaf",
+        "ti-solucionador-epm",
+        "ti-web-inspecoes-rapidas",
+        "ti-solucionador-mastersaf",
+        "ti-perfil-spap",
+        "ti-web-spap",
+        "ti-inspecoes-rapidas",
+        "ti-spap",
+        "ti-perfil-projetos-particulares",
+        "ti-cdre-n1",
+        "ti-perfil-gisd",
+        "ti-web-pid"
+      ],
+      "createdAt": "2026-07-09T14:58:15.272Z",
+      "name": "PP"
+    },
+    {
+      "_id": "M7Snn7HFci8KALzYL8rO",
+      "createdAt": "2026-10-02T01:42:15.210Z",
+      "name": "GOVERNANÇA",
+      "systemIds": [],
+      "updatedAt": "2026-12-08T18:14:46.923Z",
+      "leaderId": "",
+      "users": [
+        {
+          "id": "WWsvMARbTObjNYwxUF9pW0ntPaq2",
+          "escopoPrincipal": "",
+          "role": "Analista Funcional"
+        },
+        {
+          "role": "Gerente de Projeto",
+          "escopoPrincipal": "",
+          "id": "pmsANgzhdsQwZ1YYhicwXhSWKFz1"
+        }
+      ],
+      "projectId": "VhQneyHDUFL6bclMEVIS",
+      "description": ""
+    },
+    {
+      "_id": "FaZgBWbeHy9gQfjU29m7",
+      "projectId": "VhQneyHDUFL6bclMEVIS",
+      "description": "",
+      "users": [
+        {
+          "role": "Líder Técnico",
+          "escopoPrincipal": "Dem Web",
+          "id": "rpqberT2xtZiCbjy45YzqPIwOhu1"
+        },
+        {
+          "escopoPrincipal": "Sust Web",
+          "role": "Analista de SRE",
+          "id": "gtsv8JMB9eZEjdQ75V2C0BDpyFa2"
+        },
+        {
+          "role": "Analista de SRE",
+          "escopoPrincipal": "Sust Web",
+          "id": "PdnVP1Xbh5bOUJQJS37Eppk2R9z2"
+        },
+        {
+          "role": "Analista Funcional",
+          "escopoPrincipal": "Sust Web",
+          "id": "9bCbPIvhHPbBwLbi5W8N87IIQ6M2"
+        },
+        {
+          "id": "Mn6aiSVMlaaoaSHPn1idefpE3tq1",
+          "escopoPrincipal": "Sust Web",
+          "role": "Analista de SRE"
+        },
+        {
+          "id": "KKy395I07lWyEa3aFlhAzAD2UoS2",
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Arquiteto de Software"
+        },
+        {
+          "id": "17oto8fvRuN6rWHxND8TDW9XRNN2",
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Arquiteto de Software"
+        },
+        {
+          "role": "Analista de Qualidade",
+          "escopoPrincipal": "Dem Web",
+          "id": "r5DmRxbtfyefHbqN04sWqw4qByB2"
+        },
+        {
+          "id": "IYuYObc5WYhbJqaoX5BKm6dI44T2",
+          "role": "Analista de Qualidade",
+          "escopoPrincipal": "Dem Web"
+        },
+        {
+          "id": "372n3wYqOqgiJ3CiwtKKAQVdSH82",
+          "role": "Coordenador",
+          "escopoPrincipal": "Dem Web"
+        }
+      ],
+      "leaderId": "ktUkU0c0JJaU0kRq1Ko7UZ5fTKg1",
+      "updatedAt": "2026-12-03T13:15:59.674Z",
+      "systemIds": [],
+      "name": "ARQ",
+      "createdAt": "2026-07-14T19:28:59.135Z"
+    },
+    {
+      "_id": "WkbwjLOSPRmH0TLGREpq",
+      "createdAt": "2026-07-08T16:22:08.875Z",
+      "description": "Sistema de parcelamento de contas",
+      "leaderId": "xCpaJPSwHLURo1FgnYQOfVGsiU42",
+      "name": "GMP",
+      "systemIds": [
+        "ti-gmp",
+        "ti-web-gmp"
+      ],
+      "updatedAt": "2026-11-07T12:37:30.057Z",
+      "systemId": "qUw3zRwMCBBJ0IqYVGx3",
+      "users": [
+        {
+          "role": "Desenvolvedor",
+          "escopoPrincipal": "Sust Web",
+          "id": "FUuG2CrKDTOW5sbcWgI61ChZMGO2"
+        },
+        {
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Líder Técnico",
+          "id": "imWUvg4BlKQy3S6nkNWYluDANdx2"
+        },
+        {
+          "role": "Desenvolvedor",
+          "id": "uwG4gPGslHNDsEsIE0J39GGNuP13",
+          "escopoPrincipal": "Sust + Dem Web"
+        },
+        {
+          "id": "xCpaJPSwHLURo1FgnYQOfVGsiU42",
+          "role": "Coordenador",
+          "escopoPrincipal": "Dem Web"
+        },
+        {
+          "id": "a6Fi06k4UmToZmoMkIZEbAbPyXg1",
+          "escopoPrincipal": "Sust Web",
+          "role": "Desenvolvedor"
+        },
+        {
+          "role": "Desenvolvedor",
+          "id": "0ewnhCui0UPRrgJI3930Zwol0Tj1",
+          "escopoPrincipal": "Sust Web"
+        }
+      ],
+      "projectId": "VhQneyHDUFL6bclMEVIS"
+    },
+    {
+      "_id": "u17pin7IInKGerSpe3mm",
+      "description": "",
+      "createdAt": "2026-10-20T10:40:13.474Z",
+      "systemIds": [
+        "ti-bi-st-operacao",
+        "ti-rpa",
+        "ti-cdre-n1"
+      ],
+      "updatedAt": "2026-11-23T18:22:21.560Z",
+      "name": "SAT",
+      "users": [
+        {
+          "role": "Desenvolvedor",
+          "id": "Pbg25zmNvTUxnyJILPntQJnXoP23"
+        },
+        {
+          "id": "TK9cygf9zVVBtrDooal4bzAv5EH3",
+          "escopoPrincipal": "Sust BI",
+          "role": "Líder Técnico"
+        },
+        {
+          "id": "bBmasBeNeQOp1KvO9V0krqNDZnE2",
+          "role": "Desenvolvedor",
+          "escopoPrincipal": "Sust BI"
+        },
+        {
+          "id": "oJn71vEMc1PHAp9WcS0YnLScl7w1",
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": "Sust RPA"
+        },
+        {
+          "id": "25Xluhjy4wZmGo8FRPZm1pMIvj42",
+          "role": "Líder Técnico",
+          "escopoPrincipal": "Dem RPA"
+        },
+        {
+          "id": "m4ftT4Mft4OzXU7x60rAjytEpGs1",
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": "Sust RPA"
+        },
+        {
+          "role": "Atendimento N1",
+          "escopoPrincipal": "Sust Perfil",
+          "id": "GpeEJGRkIThgqyD30l9rGSY3hxx2"
+        },
+        {
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": "Dem RPA",
+          "id": "6q8vt7ucudZ4bAgkgdeXlvcLYph2"
+        },
+        {
+          "id": "GWobKT0RjjM9y75SpFCGhXfw1cv2",
+          "role": "Desenvolvedor",
+          "escopoPrincipal": "Sust Perfil"
+        },
+        {
+          "escopoPrincipal": "Sust Perfil",
+          "role": "Atendimento N1",
+          "id": "2b0eIzYPD6YpsZPvSBSZevNz4gk1"
+        },
+        {
+          "escopoPrincipal": "Dem RPA",
+          "role": "Desenvolvimento RPA",
+          "id": "xCw55gtbgveMlGrNTD6lX1CsK8g2"
+        },
+        {
+          "id": "yCdkEPsP0rUAPZbtaiwiYGJJI3H3",
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": "Dem RPA"
+        },
+        {
+          "escopoPrincipal": "Dem RPA",
+          "role": "Desenvolvimento RPA",
+          "id": "6dfEG9oDuVhgCAf4TamUjyl45p13"
+        },
+        {
+          "role": "Desenvolvimento RPA",
+          "id": "Pb95mXjNrrPwRWgzZqll9LoOwB83",
+          "escopoPrincipal": "Dem RPA"
+        },
+        {
+          "escopoPrincipal": "Dem RPA",
+          "id": "QxeJuyHtqrP8Rqm290y4tRdHTq33",
+          "role": "Desenvolvimento RPA"
+        },
+        {
+          "id": "NwMKtxq0aUaGyuz78BwuEKAA3SC3",
+          "role": "Coordenador",
+          "escopoPrincipal": "Sust BI"
+        },
+        {
+          "escopoPrincipal": "Dem RPA",
+          "role": "Desenvolvimento RPA",
+          "id": "D6YPyf7uCtXaeympNFeRc2z3kH12"
+        }
+      ],
+      "leaderId": "",
+      "projectId": "VhQneyHDUFL6bclMEVIS"
+    },
+    {
+      "_id": "nxv2jqF4merBwvG7tLTm",
+      "updatedAt": "2026-08-26T20:17:02.571Z",
+      "systemIds": [
+        "ti-perfil-salesforce",
+        "ti-salesforce"
+      ],
+      "description": "",
+      "leaderId": "",
+      "createdAt": "2026-07-15T14:26:53.691Z",
+      "projectId": "VhQneyHDUFL6bclMEVIS",
+      "name": "SALESFORCE",
+      "users": [
+        {
+          "id": "5JoG73zkEKgKVGXtSwfVBqWWG862",
+          "role": "GP"
+        }
+      ]
+    },
+    {
+      "_id": "5eYUEP3YGlccrExxm07S",
+      "createdAt": "2026-11-07T15:20:22.743Z",
+      "users": [
+        {
+          "role": "Analista Funcional",
+          "escopoPrincipal": "",
+          "id": "y6E7njZl8Id974SmW74pnJZdDUf1"
+        },
+        {
+          "role": "Desenvolvedor",
+          "escopoPrincipal": "",
+          "id": "Kb1r4yQZJobzxYzrJVwparvaQAB2"
+        },
+        {
+          "escopoPrincipal": "",
+          "id": "4g184775kTWtKSKEwTi65X4RMcI2",
+          "role": "Desenvolvedor"
+        },
+        {
+          "id": "x1gf0eh7rWZVjJKvlc9GQLswNq02",
+          "escopoPrincipal": "",
+          "role": "Desenvolvedor"
+        },
+        {
+          "id": "vluRFVYTXdfjvvkSXoNnaOJPFAp2",
+          "role": "Desenvolvedor",
+          "escopoPrincipal": ""
+        },
+        {
+          "escopoPrincipal": "",
+          "role": "Desenvolvedor",
+          "id": "17oto8fvRuN6rWHxND8TDW9XRNN2"
+        },
+        {
+          "id": "jPRth9XlKKQSdZdLPPFr5u7cED42",
+          "role": "Desenvolvedor",
+          "escopoPrincipal": ""
+        },
+        {
+          "role": "Desenvolvedor",
+          "id": "NuWow134HpaXJ3emQeJgiPFDpn52",
+          "escopoPrincipal": ""
+        },
+        {
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": "",
+          "id": "QxeJuyHtqrP8Rqm290y4tRdHTq33"
+        },
+        {
+          "id": "oJn71vEMc1PHAp9WcS0YnLScl7w1",
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": ""
+        },
+        {
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": "",
+          "id": "6dfEG9oDuVhgCAf4TamUjyl45p13"
+        },
+        {
+          "escopoPrincipal": "",
+          "role": "Desenvolvimento RPA",
+          "id": "Pb95mXjNrrPwRWgzZqll9LoOwB83"
+        },
+        {
+          "id": "yCdkEPsP0rUAPZbtaiwiYGJJI3H3",
+          "escopoPrincipal": "",
+          "role": "Desenvolvimento RPA"
+        },
+        {
+          "id": "D6YPyf7uCtXaeympNFeRc2z3kH12",
+          "escopoPrincipal": "",
+          "role": "Desenvolvimento RPA"
+        },
+        {
+          "id": "xCw55gtbgveMlGrNTD6lX1CsK8g2",
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": ""
+        },
+        {
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": "",
+          "id": "m4ftT4Mft4OzXU7x60rAjytEpGs1"
+        },
+        {
+          "role": "Desenvolvimento RPA",
+          "escopoPrincipal": "",
+          "id": "6q8vt7ucudZ4bAgkgdeXlvcLYph2"
+        },
+        {
+          "escopoPrincipal": "",
+          "id": "25Xluhjy4wZmGo8FRPZm1pMIvj42",
+          "role": "Coordenador"
+        }
+      ],
+      "systemIds": [
+        "sgt"
+      ],
+      "updatedAt": "2026-12-08T01:31:25.910Z",
+      "name": "BODYSHOP",
+      "description": "",
+      "projectId": "VhQneyHDUFL6bclMEVIS",
+      "leaderId": ""
+    },
+    {
+      "_id": "Zo0XsRH38eCkGaLEwxue",
+      "createdAt": "2026-07-14T01:00:29.183Z",
+      "users": [
+        {
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Desenvolvedor",
+          "id": "oljBVRL5wffRPhybINkrTv0e5PD3"
+        },
+        {
+          "id": "P2LrxpFn3SVbb3S3CcUDgqWrykJ2",
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Líder Técnico"
+        },
+        {
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Desenvolvedor",
+          "id": "VsuNWF9fn9PCBoLvAPKKZZgRCC03"
+        },
+        {
+          "id": "I3SEqqVb0fhPvniQDfUo0QP0ptn2",
+          "escopoPrincipal": "Sust Web",
+          "role": "Desenvolvedor"
+        },
+        {
+          "escopoPrincipal": "Sust Web",
+          "role": "Desenvolvedor",
+          "id": "nUA6mbL8H5dLhBagN6PZj6qU0aC3"
+        },
+        {
+          "id": "NwMKtxq0aUaGyuz78BwuEKAA3SC3",
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Coordenador"
+        },
+        {
+          "id": "BMYkYDhfbdW4Jl7UAp0udVupqS52",
+          "role": "Líder Técnico",
+          "escopoPrincipal": "Sust + Dem Web"
+        },
+        {
+          "id": "3zYMeAvlqxdjeslxKsi7ifmCuP23",
+          "role": "Líder Técnico",
+          "escopoPrincipal": "Sust + Dem Web"
+        },
+        {
+          "role": "Desenvolvimento RPA",
+          "id": "yR8hlqLxOgeet4jyVzKTr1Ng7pj1",
+          "escopoPrincipal": "Dem RPA"
+        }
+      ],
+      "updatedAt": "2026-12-03T14:23:32.102Z",
+      "systemIds": [
+        "ti-cws",
+        "ti-web-sga",
+        "ti-web-sanf",
+        "ti-solucionador-sgce",
+        "ti-web-novo-ged-suporte-n2",
+        "ti-web-portaloperacoes",
+        "ti-sharepoint",
+        "ti-web-logos",
+        "ti-weblogradouros",
+        "ti-web-siga",
+        "ti-cpflempresas",
+        "ti-siase",
+        "ti-web-energia",
+        "ti-solucionador-crm",
+        "ti-web-comercial",
+        "ti-web-cpflempresas",
+        "ti-sefic",
+        "ti-atendimento",
+        "ti-siclope",
+        "ti-solucionador-logos-web",
+        "ti-bi-st-operacao",
+        "ti-web-novo-ged-suporte",
+        "ti-rpa",
+        "ti-web-weblogradouros",
+        "ti-ged-for",
+        "ti-cadeia-reversa-mobilidade",
+        "ti-web-rhap",
+        "ti-web-corporativo",
+        "ti-infra-bancodados-oracle",
+        "ti-web-gdo",
+        "ti-web-sefic"
+      ],
+      "name": "CORP",
+      "description": "CORP",
+      "projectId": "VhQneyHDUFL6bclMEVIS",
+      "leaderId": "NwMKtxq0aUaGyuz78BwuEKAA3SC3"
+    },
+    {
+      "_id": "5bBvdamJkEEtfUXKUY9S",
+      "description": "",
+      "users": [
+        {
+          "role": "Líder Técnico",
+          "id": "RqKlAU7QslczVY1EOauRLz3OyRU2",
+          "escopoPrincipal": "Sust + Dem Web"
+        },
+        {
+          "id": "nUdlzvRGLVZxd960PfudOABOsWb2",
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Desenvolvedor"
+        },
+        {
+          "escopoPrincipal": "Dem Web",
+          "id": "uNFfdbHqCYSvaLLVBcNIPMGcyos1",
+          "role": "Desenvolvedor"
+        },
+        {
+          "escopoPrincipal": "Sust Web",
+          "role": "Atendimento N1",
+          "id": "kVkaFUTWAFf9j8tlHyla2QXQ1Bv1"
+        },
+        {
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Desenvolvedor",
+          "id": "yHlfOU3HnHbwMoOm3gzI2CZngpl1"
+        },
+        {
+          "escopoPrincipal": "Sust Web",
+          "id": "x1gf0eh7rWZVjJKvlc9GQLswNq02",
+          "role": "Desenvolvedor"
+        },
+        {
+          "id": "mwnxQeLM79SJxkSem4WBgPh4fE03",
+          "escopoPrincipal": "Sust Web",
+          "role": "Desenvolvedor"
+        },
+        {
+          "id": "bkIPJ5OqjUbU9Kaq5qbjm5UVv8Y2",
+          "role": "Desenvolvedor",
+          "escopoPrincipal": "Sust + Dem Web"
+        },
+        {
+          "id": "5sbJJmBN8VSN407M6cZYtqg3fRs1",
+          "role": "Scrum Master",
+          "escopoPrincipal": "Dem Web"
+        },
+        {
+          "role": "Desenvolvedor",
+          "id": "vluRFVYTXdfjvvkSXoNnaOJPFAp2",
+          "escopoPrincipal": "Sust Web"
+        },
+        {
+          "escopoPrincipal": "Sust Web",
+          "id": "Q5zxKLaIrvacHuvxYddYOdzCtNf1",
+          "role": "Desenvolvedor"
+        },
+        {
+          "escopoPrincipal": "Sust Web",
+          "role": "Desenvolvedor",
+          "id": "ogoHmjDNzBWCO50uWYPEBoN7liH2"
+        },
+        {
+          "id": "36oOrfMKdudZSV21DgsUAYjSbYs2",
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Analista Funcional"
+        },
+        {
+          "escopoPrincipal": "Sust + Dem Web",
+          "role": "Coordenador",
+          "id": "ktUkU0c0JJaU0kRq1Ko7UZ5fTKg1"
+        },
+        {
+          "id": "8IzLeCH1E1N95hhII2NGAyXt01Z2",
+          "role": "Desenvolvedor",
+          "escopoPrincipal": "Sust Web"
+        }
+      ],
+      "leaderId": "ktUkU0c0JJaU0kRq1Ko7UZ5fTKg1",
+      "updatedAt": "2026-12-16T11:11:07.452Z",
+      "systemIds": [
+        "ti-agencia-virtual",
+        "ti-web-clientes-vip",
+        "ti-web-agencia-virtual",
+        "ti-web-lumens",
+        "ti-suporte-totem-sistema",
+        "ti-web-rdct"
+      ],
+      "name": "AGV",
+      "createdAt": "2026-07-09T14:58:25.454Z",
+      "projectId": "VhQneyHDUFL6bclMEVIS"
+    }
+  ]
+}

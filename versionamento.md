@@ -1,3 +1,27 @@
+## v0.1.618
+**Data:** 21/12/2026
+**Descrição:** Configurações → Sistemas → Gerenciar Sistemas — 3 novos campos por sistema: (1) **Status** (Ativo/Inativo) — select com indicador colorido (🟢/🔴), coluna na tabela com badge verde/vermelho, padrão "Ativo" para sistemas existentes sem o campo; (2) **Tecnologias** — multi-seleção por chips clicáveis (.NET, Visual Basic 6, Visual Basic .NET, Java, Python, Mobile, Acquia, SharePoint), armazenado como array no Firestore, coluna na tabela com badges azuis; (3) **Banco de Dados** — multi-seleção por chips clicáveis (Oracle, Postgresql, SQL Server), armazenado como array no Firestore, coluna na tabela com badges teal.
+
+## v0.1.617
+**Data:** 20/12/2026
+**Descrição:** Financeiro — Termos — **Melhorias na grade de termos e exportação XLSX:** (1) Coluna **Nome do Termo** adicionada à tabela principal (após STATUS), com truncamento via ellipsis; (2) Coluna **Mês Fat.** adicionada (após Mês Ref.), exibindo o mês de faturamento previsto em ciano; (3) Coluna **Itens Adic.** adicionada (após Catálogo), mostrando a soma dos itens adicionais do termo em rosa/vermelho quando negativo; (4) Coluna **💰 Valor Total** destacada visualmente com fundo índigo sutil e bordas coloridas, font-size 14px / weight 900; (5) Botão **Excel** (verde) no toolbar exporta todos os termos filtrados para arquivo `.xlsx` com 13 colunas (Status, Nome, Contrato, Cód. Projeto, Mês Ref., Mês Fat., Tabela ARC, Alocações, Demandas, Dem. Fast, Catálogo, Itens Adicionais, Valor Total); (6) Colunas Nome Termo e Mês Fat. são ordenáveis pelo cabeçalho da tabela.
+
+## v0.1.616
+**Data:** 20/12/2026
+**Descrição:** Radar Operação — Geral — **Filtro Fila pré-selecionado (NTT Data + CPFL):** o filtro de Fila na aba Geral agora é inicializado com NTT Data e CPFL selecionados por padrão, exibindo apenas tickets em filas ativas ao abrir a tela. O botão ✕ Limpar só aparece quando o filtro difere do padrão (sentinela `filaIsDefault`); ao limpar, o filtro retorna a NTT Data + CPFL em vez de ficar vazio. Melhoria de UX: a visão inicial já filtra tickets pertinentes sem ação manual.
+
+## v0.1.615
+**Data:** 20/12/2026
+**Descrição:** Radar Operação — Geral — (1) **Squad para INCIDENTE/SOLICITACAO via de-para com grupo:** tickets dos escopos INCIDENTE e SOLICITACAO agora resolvem a squad pela coluna SQUAD usando o campo `grupoSolucionador`/`grupoSuporte` do ticket, fazendo um de-para com `sistemas.grupoSuporte → squadId → squad.name` (nova função `resolveSquadFromGrupo`). A resolução usa `resolveTicketSquadNames` unificado que tenta: (a) `squadPrincipal`, (b) `sistemasImpactados → squad`, (c) para INCIDENTE/SOLICITACAO: `grupoSolucionador → sistema → squad`. Aplicado na coluna SQUAD da tabela drill, nos filtros de Squad do GERAL e no novo gráfico. (2) **Novo gráfico "Por Escopo · Squad":** gráfico de barras horizontais segmentadas por squad, posicionado entre o donut de filas e o gráfico "Por Escopo" (por fila). Cada linha = um escopo; barra segmentada por squad com cores únicas via `hashColor`; cabeçalho com top-8 squads como legenda; legenda inferior com top-12 squads clicáveis (abre drill filtrado por squad); recolhível via toggle ▶/▼.
+
+## v0.1.614
+**Data:** 20/12/2026
+**Descrição:** Configurações → Sistemas — 4 novos filtros multi-seleção: **Equipe**, **Classificação**, **Tipo de Atendimento** e **ARC/RRC** usando o componente `OperacaoMultiCombobox` (dropdown com busca + checkboxes + selecionar todos). Lógica de filtragem aplicada à tabela de sistemas. Botão "× Limpar filtros extras" exibido quando qualquer um dos 4 filtros está ativo.
+
+## v0.1.613
+**Data:** 20/12/2026
+**Descrição:** Radar Operação — Geral — Cards por Escopo com seleção múltipla e gráfico recolhido por padrão: (1) Cards de totais por escopo (PROBLEMAS, DEMANDA FAST, DEMANDA, INCIDENTE, SOLICITACAO) agora permitem **seleção múltipla** — clicar em vários cards acumula a seleção no Set `geralActiveEscopo`, filtrando os gráficos inferiores para os escopos selecionados; drill-down é aberto apenas quando exatamente 1 escopo está ativo. (2) O gráfico de barras temporais (`OperacaoTicketsByPeriodChart`) agora começa **recolhido por padrão** — o header exibe "▼ Expandir gráfico" e só expande o corpo ao clicar; ao fechar via ✕ a seleção de escopos internos é limpa. Botão "✕ Limpar" do painel GERAL também reseta a seleção dos cards.
+
 ## v0.1.612
 **Data:** 18/12/2026
 **Descrição:** Exportar Relatório Completo (XLSX) — aba RESUMO agora usa corretamente os dados de Expenses e Receita da Estabilização (financeiro_expenses_estab / financeiro_receita_estab) quando o modo for Estabilização ou Comparativo; anteriormente usava sempre os dados de Estimativa independente do modo selecionado

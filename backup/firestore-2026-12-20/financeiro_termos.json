@@ -1,0 +1,130 @@
+{
+  "collection": "financeiro_termos",
+  "count": 1,
+  "documents": [
+    {
+      "_id": "config",
+      "valorHoraBase": 130.2987825,
+      "statusPct": {
+        "emHomologacao": 60,
+        "concluida": 10,
+        "aprovacaoPlanejamento": 30
+      },
+      "tabelaArc": [
+        {
+          "valorBase": 16676.51,
+          "nome": "Sustentação Novo GED",
+          "id": "arc-0"
+        },
+        {
+          "valorBase": 700.21,
+          "id": "arc-1",
+          "nome": "Sustentação Cadeia Reversa (Power Plataform)"
+        },
+        {
+          "id": "arc-2",
+          "nome": "Sustentação Hydro 4.0",
+          "valorBase": 13226.2
+        },
+        {
+          "id": "arc-3",
+          "nome": "Sustentação Reformadora",
+          "valorBase": 13226.2
+        },
+        {
+          "valorBase": 3450.31,
+          "nome": "Sustentação Procon (Power Plataform)",
+          "id": "arc-4"
+        },
+        {
+          "id": "arc-5",
+          "valorBase": 700.21,
+          "nome": "Sustentação Interjonada (Power Plataform)"
+        },
+        {
+          "id": "arc-6",
+          "valorBase": 3450.31,
+          "nome": "Sustentação TPG (Power Plataform)"
+        },
+        {
+          "nome": "Sustentação GED AI",
+          "id": "arc-7",
+          "valorBase": 700.21
+        }
+      ],
+      "updatedAt": "2026-11-17T13:48:40.619Z",
+      "empresas": [
+        {
+          "id": "217vu4ih",
+          "contratoId": "",
+          "nome": "CPFL Brasil",
+          "percentual": 1.32,
+          "contratoNome": ""
+        },
+        {
+          "id": "9lkmqtby",
+          "nome": "CPFL Paulista",
+          "contratoNome": "",
+          "contratoId": "",
+          "percentual": 37.34
+        },
+        {
+          "percentual": 14.62,
+          "id": "0dq4zptp",
+          "nome": "CPFL Piratininga",
+          "contratoNome": "",
+          "contratoId": ""
+        },
+        {
+          "contratoNome": "",
+          "nome": "CPFL Santa Cruz",
+          "contratoId": "",
+          "id": "jpq0yb1w",
+          "percentual": 3.98
+        },
+        {
+          "nome": "RGE",
+          "contratoNome": "",
+          "contratoId": "",
+          "percentual": 25.66,
+          "id": "5q4a63lb"
+        },
+        {
+          "percentual": 9.88,
+          "id": "igymyjia",
+          "contratoNome": "",
+          "nome": "CPFL Renováveis",
+          "contratoId": ""
+        },
+        {
+          "nome": "CPFL Serviços",
+          "contratoId": "",
+          "contratoNome": "",
+          "id": "tsxlqfse",
+          "percentual": 0.76
+        },
+        {
+          "id": "fmgeft7r",
+          "percentual": 0.03,
+          "contratoNome": "",
+          "nome": "CPFL Atende",
+          "contratoId": ""
+        },
+        {
+          "id": "9etulce6",
+          "contratoNome": "",
+          "nome": "CPFL Total",
+          "percentual": 3.16,
+          "contratoId": ""
+        },
+        {
+          "contratoNome": "",
+          "percentual": 3.24,
+          "nome": "CPFL T (CEEE – T)",
+          "id": "njaz2l5i",
+          "contratoId": ""
+        }
+      ]
+    }
+  ]
+}

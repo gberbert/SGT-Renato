@@ -135,12 +135,13 @@ export default function OperacaoTicketsByPeriodChart({
   geralDateTo,
   onDrillDirect,
   onCardClick,
-  activeEscopoKey,
+  activeEscopoKeys,   // Set — multi-select
 }) {
   const [selectedEscopos, setSelectedEscopos] = useState([]);
   const [groupBy, setGroupBy] = useState('month');
   const [rangeStart, setRangeStart] = useState(geralDateFrom || '2024-01-01');
   const [rangeEnd, setRangeEnd] = useState(geralDateTo || '');
+  const [chartOpen, setChartOpen] = useState(false);   // gráfico recolhido por padrão
 
   React.useEffect(() => { if (geralDateFrom) setRangeStart(geralDateFrom); }, [geralDateFrom]);
   React.useEffect(() => { if (geralDateTo)   setRangeEnd(geralDateTo);     }, [geralDateTo]);
@@ -239,6 +240,8 @@ export default function OperacaoTicketsByPeriodChart({
       <Flex gap="3" wrap="wrap" mb="4">
         {totals.map(e => {
           const sel = selectedEscopos.includes(e.key);
+          const isActive = activeEscopoKeys instanceof Set ? activeEscopoKeys.has(e.key) : false;
+          const dimmed = activeEscopoKeys instanceof Set && activeEscopoKeys.size > 0 && !isActive;
           return (
             <button
               key={e.key}
@@ -247,32 +250,34 @@ export default function OperacaoTicketsByPeriodChart({
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4,
                 padding: '12px 18px', borderRadius: 12, minWidth: 130, outline: 'none', cursor: 'pointer',
-                border: sel ? '2px solid ' + e.color : '1px solid rgba(255,255,255,.08)',
-                background: sel ? e.color + '22' : 'rgba(255,255,255,.02)',
+                border: isActive ? '2px solid ' + e.color : '1px solid rgba(255,255,255,.08)',
+                background: isActive ? e.color + '22' : 'rgba(255,255,255,.02)',
                 transition: 'all .15s',
-                opacity: (activeEscopoKey && e.key !== activeEscopoKey) ? 0.35 : 1,
+                opacity: dimmed ? 0.35 : 1,
               }}
             >
               <Flex align="center" gap="1">
                 <BarChart2 size={13} color={e.color} />
                 <Text size="1" style={{ color: e.color, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{e.label}</Text>
               </Flex>
-              <Text size="6" weight="bold" style={{ color: sel ? e.color : 'var(--gray-12)', lineHeight: 1 }}>{fN(e.count)}</Text>
-              {sel && <Text size="1" color="gray" style={{ marginTop: 2 }}>selecionado</Text>}
+              <Text size="6" weight="bold" style={{ color: isActive ? e.color : 'var(--gray-12)', lineHeight: 1 }}>{fN(e.count)}</Text>
+              {isActive && <Text size="1" color="gray" style={{ marginTop: 2 }}>selecionado</Text>}
             </button>
           );
         })}
       </Flex>
 
-      {/* Chart panel */}
+      {/* Chart panel — toggle header always visible when any escopo is selected */}
       {selectedEscopos.length > 0 && (
         <Box style={{ border: '1px solid rgba(255,255,255,.15)', borderRadius: 16, background: 'rgba(255,255,255,.02)', overflow: 'hidden' }}>
-          {/* Header */}
+          {/* Header — clique para expandir/recolher */}
           <Flex
             align="center" justify="between" wrap="wrap" gap="3"
-            style={{ padding: '12px 18px', borderBottom: '1px solid rgba(255,255,255,.06)', background: 'rgba(255,255,255,.03)' }}
+            style={{ padding: '12px 18px', borderBottom: chartOpen ? '1px solid rgba(255,255,255,.06)' : 'none', background: 'rgba(255,255,255,.03)', cursor: 'pointer' }}
+            onClick={() => setChartOpen(o => !o)}
           >
             <Flex align="center" gap="2" wrap="wrap">
+              <BarChart2 size={14} color="var(--gray-9)" />
               {selMeta.map(sm => (
                 <Flex key={sm.key} align="center" gap="1">
                   <div style={{ width: 8, height: 8, borderRadius: '50%', background: sm.color }} />
@@ -283,13 +288,17 @@ export default function OperacaoTicketsByPeriodChart({
                 {'— ' + fN(chartTickets.length) + ' ticket(s) · por Data de Criação' + (ndNoDate > 0 ? ' · ' + ndNoDate + ' sem data' : '')}
               </Text>
             </Flex>
-            <button type="button" onClick={() => setSelectedEscopos([])} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--gray-9)' }}>
-              <X size={16} />
-            </button>
+            <Flex align="center" gap="2">
+              <Text size="1" color="gray">{chartOpen ? '▲ Recolher' : '▼ Expandir gráfico'}</Text>
+              <button type="button" onClick={e => { e.stopPropagation(); setSelectedEscopos([]); setChartOpen(false); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--gray-9)' }}>
+                <X size={16} />
+              </button>
+            </Flex>
           </Flex>
 
+          {/* Chart body — only shown when expanded */}
           {/* If tickets haven't loaded, show a load prompt instead of the chart */}
-          {filteredTickets.length === 0 && selectedEscopos.length > 0 && (
+          {chartOpen && filteredTickets.length === 0 && selectedEscopos.length > 0 && (
             <Flex direction="column" align="center" justify="center" gap="3" style={{ padding: '32px 20px', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
               <Text size="2" color="gray">Os dados detalhados ainda não foram carregados para o gráfico temporal.</Text>
               {onLoadTickets && (
@@ -302,7 +311,7 @@ export default function OperacaoTicketsByPeriodChart({
           )}
 
           {/* Body */}
-          <div style={{ display: 'flex', minHeight: filteredTickets.length === 0 ? 0 : 360 }}>
+          {chartOpen && <div style={{ display: 'flex', minHeight: filteredTickets.length === 0 ? 0 : 360 }}>
             {/* Left sidebar */}
             <div style={{ width: 180, flexShrink: 0, padding: '16px 12px', borderRight: '1px solid rgba(255,255,255,.06)', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
               <div>
@@ -379,7 +388,7 @@ export default function OperacaoTicketsByPeriodChart({
                 </>
               )}
             </div>
-          </div>
+          </div>}
         </Box>
       )}
     </Box>

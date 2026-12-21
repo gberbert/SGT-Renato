@@ -57,6 +57,7 @@ import PermissionsManager from './PermissionsManager';
 import SquadRolesManagerModal from './SquadRolesManagerModal';
 import OperacaoConfig from './operacao/OperacaoConfig';
 import OperacaoCarga from './operacao/OperacaoCarga';
+import OperacaoMultiCombobox from './operacao/OperacaoMultiCombobox';
 import AuditDashboard from './AuditDashboard';
 import FinanceiroSettings from './FinanceiroSettings';
 import { db, auth, createAuthUser } from '../firebase';
@@ -84,9 +85,13 @@ const Settings = ({ userRole = 'admin' }) => {
   const [loadingSystems, setLoadingSystems] = useState(true);
   const [squads, setSquads] = useState([]);
   const [systemNameFilter, setSystemNameFilter] = useState('');
-  const [systemSquadFilter, setSystemSquadFilter] = useState('');
+  const [systemSquadFilter, setSystemSquadFilter] = useState(new Set());
   const [systemNaturezaFilter, setSystemNaturezaFilter] = useState('');
   const [systemContratoFilter, setSystemContratoFilter] = useState(new Set());
+  const [systemEquipeFilter, setSystemEquipeFilter] = useState(new Set());
+  const [systemClassifFilter, setSystemClassifFilter] = useState(new Set());
+  const [systemTipoAtendFilter, setSystemTipoAtendFilter] = useState(new Set());
+  const [systemArcRrcFilter, setSystemArcRrcFilter] = useState(new Set());
 
   const [gruposAtendimento, setGruposAtendimento] = useState([]);
   const [loadingGrupos, setLoadingGrupos] = useState(true);
@@ -606,6 +611,7 @@ const Settings = ({ userRole = 'admin' }) => {
       name: '', projectId: '', grupoSuporte: '', squadId: '', contratoId: '', contratoNome: '',
       equipeId: '', equipeNome: '', classificacaoId: '', classificacaoNome: '',
       tipoAtendimentoId: '', tipoAtendimentoNome: '', arcRrcId: '', arcRrcNome: '',
+      status: 'Ativo', tecnologias: [], bancoDados: [],
     });
     setProjectContratos([]);
     setIsSystemModalOpen(true);
@@ -616,6 +622,7 @@ const Settings = ({ userRole = 'admin' }) => {
       grupoSuporte: '', squadId: '', contratoId: '', contratoNome: '',
       equipeId: '', equipeNome: '', classificacaoId: '', classificacaoNome: '',
       tipoAtendimentoId: '', tipoAtendimentoNome: '', arcRrcId: '', arcRrcNome: '',
+      status: 'Ativo', tecnologias: [], bancoDados: [],
       ...sys,
     });
     setIsSystemModalOpen(true);
@@ -678,11 +685,9 @@ const Settings = ({ userRole = 'admin' }) => {
       const matchName = systemNameFilter
         ? (sys.name || '').toLowerCase().includes(systemNameFilter.toLowerCase())
         : true;
-      const matchSquad = systemSquadFilter
-        ? systemSquadFilter === '__none__'
-          ? !sys.squadId
-          : sys.squadId === systemSquadFilter
-        : true;
+      const matchSquad = systemSquadFilter.size === 0 ? true :
+        (systemSquadFilter.has('__none__') && !sys.squadId) ||
+        (sys.squadId && systemSquadFilter.has(sys.squadId));
       const matchNatureza = systemNaturezaFilter
         ? (sys.naturezaIniciativa || sys.naturezaOperacao || '') === systemNaturezaFilter
         : true;
@@ -1231,229 +1236,113 @@ const Settings = ({ userRole = 'admin' }) => {
                 </Flex>
               </Flex>
 
-              {/* Filtro por nome */}
-              <Flex mb="3" align="center" gap="3">
-                <TextField.Root
-                  placeholder="Filtrar por nome do sistema..."
-                  value={systemNameFilter}
-                  onChange={(e) => setSystemNameFilter(e.target.value)}
-                  style={{ flexGrow: 1, maxWidth: 360 }}
-                >
-                  <TextField.Slot>
-                    <Search size={14} />
-                  </TextField.Slot>
-                </TextField.Root>
-                {systemNameFilter && (
-                  <Button size="1" variant="ghost" color="gray" onClick={() => setSystemNameFilter('')}>
-                    Limpar
-                  </Button>
-                )}
-              </Flex>
-
-              {/* Filtro por Natureza da Iniciativa — cards */}
+              {/* ── Barra de filtros horizontal (multi-seleção) ── */}
               {(() => {
-                const naturezaValues = Array.from(new Set(
-                  systems
-                    .map(s => s.naturezaIniciativa || s.naturezaOperacao)
-                    .filter(v => v)
-                )).sort();
+                const contratoValues = Array.from(new Set(systems.map(s => s.contratoNome || '').filter(v => v))).sort();
+                const hasBlanks = systems.some(s => !s.contratoNome);
+                const squadOptions = [
+                  { id: '__none__', nome: '— Sem Squad' },
+                  ...squads.map(s => ({ id: s.id, nome: s.name })),
+                ];
+                const contratoOptions = [
+                  ...(hasBlanks ? [{ id: '__none__', nome: '— Sem Contrato' }] : []),
+                  ...contratoValues.map(c => ({ id: c, nome: c })),
+                ];
+                const equipeOptions = equipes.map(e => ({ id: e.id, nome: e.nome }));
+                const classifOptions = classificacaoSistemas.map(c => ({ id: c.id, nome: c.nome }));
+                const tipoAtendOptions = tiposAtendimento.map(t => ({ id: t.id, nome: t.nome }));
+                const arcRrcOptions = arcRrcList.map(a => ({ id: a.id, nome: a.nome }));
+                const anyActive = systemNameFilter || systemSquadFilter.size > 0 || systemContratoFilter.size > 0 || systemEquipeFilter.size > 0 || systemClassifFilter.size > 0 || systemTipoAtendFilter.size > 0 || systemArcRrcFilter.size > 0;
+                return (
+                  <Flex gap="2" wrap="wrap" mb="4" align="center">
+                    {/* Nome */}
+                    <TextField.Root
+                      placeholder="Filtrar por nome..."
+                      value={systemNameFilter}
+                      onChange={(e) => setSystemNameFilter(e.target.value)}
+                      style={{ width: 190 }}
+                    >
+                      <TextField.Slot><Search size={13} /></TextField.Slot>
+                    </TextField.Root>
 
-                return naturezaValues.length > 0 ? (
-                  <Box mb="4">
-                    <Text size="1" weight="bold" color="gray" mb="2" style={{ display: 'block', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-                      Filtrar por Natureza da Iniciativa
-                    </Text>
-                    <Flex gap="2" wrap="wrap">
-                      {naturezaValues.map(natureza => {
-                        const isActive = systemNaturezaFilter === natureza;
-                        return (
-                          <button
-                            key={natureza}
-                            type="button"
-                            onClick={() => setSystemNaturezaFilter(isActive ? '' : natureza)}
-                            style={{
-                              padding: '4px 12px',
-                              borderRadius: 20,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              border: isActive ? '1.5px solid var(--accent-9)' : '1.5px solid var(--gray-6)',
-                              background: isActive ? 'var(--accent-3)' : 'var(--gray-2)',
-                              color: isActive ? 'var(--accent-11)' : 'var(--gray-11)',
-                              transition: 'all 0.15s',
-                            }}
-                          >
-                            {natureza}
-                          </button>
-                        );
-                      })}
-                      {systemNaturezaFilter && (
-                        <button
-                          type="button"
-                          onClick={() => setSystemNaturezaFilter('')}
-                          style={{
-                            padding: '4px 12px',
-                            borderRadius: 20,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            border: '1.5px solid var(--gray-5)',
-                            background: 'transparent',
-                            color: 'var(--gray-9)',
-                            transition: 'all 0.15s',
-                          }}
-                        >
-                          × Limpar natureza
-                        </button>
-                      )}
-                    </Flex>
-                  </Box>
-                ) : null;
-              })()}
+                    {/* Squad */}
+                    <OperacaoMultiCombobox
+                      label="Squad"
+                      options={squadOptions}
+                      selected={systemSquadFilter}
+                      onChange={setSystemSquadFilter}
+                      formatOption={(o) => o.nome}
+                    />
 
-              {/* Filtro por Squad — cards */}
-              {squads.length > 0 && (
-                <Box mb="4">
-                  <Text size="1" weight="bold" color="gray" mb="2" style={{ display: 'block', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-                    Filtrar por Squad
-                  </Text>
-                  <Flex gap="2" wrap="wrap">
-                    {/* Opção: Sem Squad */}
-                    {(() => {
-                      const isActive = systemSquadFilter === '__none__';
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => setSystemSquadFilter(isActive ? '' : '__none__')}
-                          style={{
-                            padding: '4px 12px',
-                            borderRadius: 20,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            border: isActive ? '1.5px solid var(--orange-9)' : '1.5px solid var(--gray-6)',
-                            background: isActive ? 'var(--orange-3)' : 'var(--gray-2)',
-                            color: isActive ? 'var(--orange-11)' : 'var(--gray-11)',
-                            transition: 'all 0.15s',
-                          }}
-                        >
-                          — Sem Squad
-                        </button>
-                      );
-                    })()}
-                    {squads.map(sq => {
-                      const isActive = systemSquadFilter === sq.id;
-                      return (
-                        <button
-                          key={sq.id}
-                          type="button"
-                          onClick={() => setSystemSquadFilter(isActive ? '' : sq.id)}
-                          style={{
-                            padding: '4px 12px',
-                            borderRadius: 20,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            border: isActive ? '1.5px solid var(--accent-9)' : '1.5px solid var(--gray-6)',
-                            background: isActive ? 'var(--accent-3)' : 'var(--gray-2)',
-                            color: isActive ? 'var(--accent-11)' : 'var(--gray-11)',
-                            transition: 'all 0.15s',
-                          }}
-                        >
-                          {sq.name}
-                        </button>
-                      );
-                    })}
-                    {systemSquadFilter && (
-                      <button
-                        type="button"
-                        onClick={() => setSystemSquadFilter('')}
-                        style={{
-                          padding: '4px 12px',
-                          borderRadius: 20,
-                          fontSize: 12,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          border: '1.5px solid var(--gray-5)',
-                          background: 'transparent',
-                          color: 'var(--gray-9)',
-                          transition: 'all 0.15s',
-                        }}
-                      >
-                        × Limpar squad
-                      </button>
+                    {/* Contrato */}
+                    {contratoOptions.length > 0 && (
+                      <OperacaoMultiCombobox
+                        label="Contrato"
+                        options={contratoOptions}
+                        selected={systemContratoFilter}
+                        onChange={setSystemContratoFilter}
+                        formatOption={(o) => o.nome}
+                      />
+                    )}
+
+                    {/* Equipe */}
+                    {equipeOptions.length > 0 && (
+                      <OperacaoMultiCombobox
+                        label="Equipe"
+                        options={equipeOptions}
+                        selected={systemEquipeFilter}
+                        onChange={setSystemEquipeFilter}
+                        formatOption={(o) => o.nome}
+                      />
+                    )}
+
+                    {/* Classificação */}
+                    {classifOptions.length > 0 && (
+                      <OperacaoMultiCombobox
+                        label="Classificação"
+                        options={classifOptions}
+                        selected={systemClassifFilter}
+                        onChange={setSystemClassifFilter}
+                        formatOption={(o) => o.nome}
+                      />
+                    )}
+
+                    {/* Tipo Atendimento */}
+                    {tipoAtendOptions.length > 0 && (
+                      <OperacaoMultiCombobox
+                        label="Tipo Atend."
+                        options={tipoAtendOptions}
+                        selected={systemTipoAtendFilter}
+                        onChange={setSystemTipoAtendFilter}
+                        formatOption={(o) => o.nome}
+                      />
+                    )}
+
+                    {/* ARC/RRC */}
+                    {arcRrcOptions.length > 0 && (
+                      <OperacaoMultiCombobox
+                        label="ARC/RRC"
+                        options={arcRrcOptions}
+                        selected={systemArcRrcFilter}
+                        onChange={setSystemArcRrcFilter}
+                        formatOption={(o) => o.nome}
+                      />
+                    )}
+
+                    {/* Limpar filtros */}
+                    {anyActive && (
+                      <Button size="1" variant="ghost" color="gray" onClick={() => {
+                        setSystemNameFilter('');
+                        setSystemSquadFilter(new Set());
+                        setSystemContratoFilter(new Set());
+                        setSystemEquipeFilter(new Set());
+                        setSystemClassifFilter(new Set());
+                        setSystemTipoAtendFilter(new Set());
+                        setSystemArcRrcFilter(new Set());
+                      }}>✕ Limpar filtros</Button>
                     )}
                   </Flex>
-                </Box>
-              )}
-
-              {/* Filtro por Contrato — multi-seleção com opção "em branco" */}
-              {(() => {
-                const contratoValues = Array.from(new Set(
-                  systems.map(s => s.contratoNome || '').filter(v => v)
-                )).sort();
-                const hasBlanks = systems.some(s => !s.contratoNome);
-                return (contratoValues.length > 0 || hasBlanks) ? (
-                  <Box mb="4">
-                    <Text size="1" weight="bold" color="gray" mb="2" style={{ display: 'block', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-                      Filtrar por Contrato
-                    </Text>
-                    <Flex gap="2" wrap="wrap">
-                      {hasBlanks && (() => {
-                        const isActive = systemContratoFilter.has('__none__');
-                        return (
-                          <button
-                            key="__none__"
-                            type="button"
-                            onClick={() => setSystemContratoFilter(prev => {
-                              const n = new Set(prev); isActive ? n.delete('__none__') : n.add('__none__'); return n;
-                            })}
-                            style={{
-                              padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                              border: isActive ? '1.5px solid var(--orange-9)' : '1.5px solid var(--gray-6)',
-                              background: isActive ? 'var(--orange-3)' : 'var(--gray-2)',
-                              color: isActive ? 'var(--orange-11)' : 'var(--gray-11)', transition: 'all 0.15s',
-                            }}
-                          >
-                            — Sem Contrato
-                          </button>
-                        );
-                      })()}
-                      {contratoValues.map(contrato => {
-                        const isActive = systemContratoFilter.has(contrato);
-                        return (
-                          <button
-                            key={contrato}
-                            type="button"
-                            onClick={() => setSystemContratoFilter(prev => {
-                              const n = new Set(prev); isActive ? n.delete(contrato) : n.add(contrato); return n;
-                            })}
-                            style={{
-                              padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                              border: isActive ? '1.5px solid var(--indigo-9)' : '1.5px solid var(--gray-6)',
-                              background: isActive ? 'var(--indigo-3)' : 'var(--gray-2)',
-                              color: isActive ? 'var(--indigo-11)' : 'var(--gray-11)', transition: 'all 0.15s',
-                            }}
-                          >
-                            {contrato}
-                          </button>
-                        );
-                      })}
-                      {systemContratoFilter.size > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setSystemContratoFilter(new Set())}
-                          style={{
-                            padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                            border: '1.5px solid var(--gray-5)', background: 'transparent', color: 'var(--gray-9)', transition: 'all 0.15s',
-                          }}
-                        >
-                          × Limpar contrato
-                        </button>
-                      )}
-                    </Flex>
-                  </Box>
-                ) : null;
+                );
               })()}
 
               {loadingSystems ? <Loader2 className="spinner-icon" /> : (<>
@@ -1462,18 +1351,24 @@ const Settings = ({ userRole = 'admin' }) => {
                         const matchName = systemNameFilter
                           ? (sys.name || '').toLowerCase().includes(systemNameFilter.toLowerCase())
                           : true;
-                        const matchSquad = systemSquadFilter
-                          ? systemSquadFilter === '__none__'
-                            ? !sys.squadId
-                            : sys.squadId === systemSquadFilter
-                          : true;
+                        const matchSquad = systemSquadFilter.size === 0 ? true :
+                          (systemSquadFilter.has('__none__') && !sys.squadId) ||
+                          (sys.squadId && systemSquadFilter.has(sys.squadId));
                         const matchNatureza = systemNaturezaFilter
                           ? (sys.naturezaIniciativa || sys.naturezaOperacao || '') === systemNaturezaFilter
                           : true;
                         const matchContrato = systemContratoFilter.size === 0 ? true :
                           (systemContratoFilter.has('__none__') && !sys.contratoNome) ||
                           (sys.contratoNome && systemContratoFilter.has(sys.contratoNome));
-                        return matchName && matchSquad && matchNatureza && matchContrato;
+                        const matchEquipe = systemEquipeFilter.size === 0 ? true :
+                          (sys.equipeId && systemEquipeFilter.has(sys.equipeId));
+                        const matchClassif = systemClassifFilter.size === 0 ? true :
+                          (sys.classificacaoId && systemClassifFilter.has(sys.classificacaoId));
+                        const matchTipoAtend = systemTipoAtendFilter.size === 0 ? true :
+                          (sys.tipoAtendimentoId && systemTipoAtendFilter.has(sys.tipoAtendimentoId));
+                        const matchArcRrc = systemArcRrcFilter.size === 0 ? true :
+                          (sys.arcRrcId && systemArcRrcFilter.has(sys.arcRrcId));
+                        return matchName && matchSquad && matchNatureza && matchContrato && matchEquipe && matchClassif && matchTipoAtend && matchArcRrc;
                       });
                     return (
                       <>
@@ -1485,6 +1380,7 @@ const Settings = ({ userRole = 'admin' }) => {
                             <Table.Row>
                               <Table.ColumnHeaderCell style={{ width: 72 }}>AÇÕES</Table.ColumnHeaderCell>
                               <Table.ColumnHeaderCell>NOME</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 100 }}>STATUS</Table.ColumnHeaderCell>
                               <Table.ColumnHeaderCell style={{ width: 160 }}>GRUPO SUPORTE</Table.ColumnHeaderCell>
                               <Table.ColumnHeaderCell style={{ width: 120 }}>SQUAD</Table.ColumnHeaderCell>
                               <Table.ColumnHeaderCell style={{ width: 130 }}>CONTRATO</Table.ColumnHeaderCell>
@@ -1492,6 +1388,8 @@ const Settings = ({ userRole = 'admin' }) => {
                               <Table.ColumnHeaderCell style={{ width: 140 }}>CLASSIFICAÇÃO</Table.ColumnHeaderCell>
                               <Table.ColumnHeaderCell style={{ width: 140 }}>TIPO ATEND.</Table.ColumnHeaderCell>
                               <Table.ColumnHeaderCell style={{ width: 130 }}>ARC/RRC</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 160 }}>TECNOLOGIAS</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 140 }}>BANCO DE DADOS</Table.ColumnHeaderCell>
                             </Table.Row>
                           </Table.Header>
                           <Table.Body>
@@ -1511,6 +1409,11 @@ const Settings = ({ userRole = 'admin' }) => {
                                   </Table.Cell>
                                   <Table.Cell>
                                     <Text weight="bold" size="2">{sys.name}</Text>
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {(!sys.status || sys.status === 'Ativo')
+                                      ? <Badge color="green" variant="soft">Ativo</Badge>
+                                      : <Badge color="red" variant="soft">Inativo</Badge>}
                                   </Table.Cell>
                                   <Table.Cell>
                                     {sys.grupoSuporte
@@ -1547,12 +1450,22 @@ const Settings = ({ userRole = 'admin' }) => {
                                       ? <Badge color="amber" variant="soft">{sys.arcRrcNome}</Badge>
                                       : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
+                                  <Table.Cell>
+                                    {(sys.tecnologias || []).length > 0
+                                      ? <Flex gap="1" wrap="wrap">{(sys.tecnologias || []).map(t => <Badge key={t} color="blue" variant="soft" style={{ fontSize: 10 }}>{t}</Badge>)}</Flex>
+                                      : <Text color="gray" size="1">—</Text>}
+                                  </Table.Cell>
+                                  <Table.Cell>
+                                    {(sys.bancoDados || []).length > 0
+                                      ? <Flex gap="1" wrap="wrap">{(sys.bancoDados || []).map(b => <Badge key={b} color="teal" variant="soft" style={{ fontSize: 10 }}>{b}</Badge>)}</Flex>
+                                      : <Text color="gray" size="1">—</Text>}
+                                  </Table.Cell>
                                 </Table.Row>
                               );
                             })}
                             {filtered.length === 0 && (
                               <Table.Row>
-                                <Table.Cell colSpan={9}>
+                                <Table.Cell colSpan={12}>
                                   <Text color="gray" size="2">Nenhum sistema encontrado com os filtros aplicados.</Text>
                                 </Table.Cell>
                               </Table.Row>
@@ -2655,6 +2568,88 @@ const Settings = ({ userRole = 'admin' }) => {
                   </Select.Content>
                 </Select.Root>
               </label>
+
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Status</Text>
+                <Select.Root
+                  value={systemData.status || 'Ativo'}
+                  onValueChange={(val) => setSystemData({ ...systemData, status: val })}
+                >
+                  <Select.Trigger style={{ width: '100%' }} />
+                  <Select.Content>
+                    <Select.Item value="Ativo">
+                      <Flex align="center" gap="1">
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
+                        Ativo
+                      </Flex>
+                    </Select.Item>
+                    <Select.Item value="Inativo">
+                      <Flex align="center" gap="1">
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />
+                        Inativo
+                      </Flex>
+                    </Select.Item>
+                  </Select.Content>
+                </Select.Root>
+              </label>
+
+              <Box>
+                <Text as="div" size="2" mb="2" weight="bold">Tecnologias</Text>
+                <Flex gap="1" wrap="wrap">
+                  {['.NET', 'Visual Basic 6', 'Visual Basic .NET', 'Java', 'Python', 'Mobile', 'Acquia', 'SharePoint'].map(opt => {
+                    const selected = (systemData.tecnologias || []).includes(opt);
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          const current = systemData.tecnologias || [];
+                          setSystemData({ ...systemData, tecnologias: selected ? current.filter(x => x !== opt) : [...current, opt] });
+                        }}
+                        style={{
+                          padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+                          cursor: 'pointer',
+                          border: selected ? '1.5px solid var(--accent-9)' : '1.5px solid var(--gray-6)',
+                          background: selected ? 'var(--accent-3)' : 'var(--gray-2)',
+                          color: selected ? 'var(--accent-11)' : 'var(--gray-11)',
+                          transition: 'all 0.15s',
+                        }}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </Flex>
+              </Box>
+
+              <Box>
+                <Text as="div" size="2" mb="2" weight="bold">Banco de Dados</Text>
+                <Flex gap="1" wrap="wrap">
+                  {['Oracle', 'Postgresql', 'SQL Server'].map(opt => {
+                    const selected = (systemData.bancoDados || []).includes(opt);
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          const current = systemData.bancoDados || [];
+                          setSystemData({ ...systemData, bancoDados: selected ? current.filter(x => x !== opt) : [...current, opt] });
+                        }}
+                        style={{
+                          padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+                          cursor: 'pointer',
+                          border: selected ? '1.5px solid var(--accent-9)' : '1.5px solid var(--gray-6)',
+                          background: selected ? 'var(--accent-3)' : 'var(--gray-2)',
+                          color: selected ? 'var(--accent-11)' : 'var(--gray-11)',
+                          transition: 'all 0.15s',
+                        }}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </Flex>
+              </Box>
             </Flex>
             <Flex gap="3" mt="4" justify="end">
               <Dialog.Close>

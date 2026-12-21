@@ -1,0 +1,3549 @@
+{
+  "collection": "users",
+  "count": 75,
+  "documents": [
+    {
+      "_id": "Wp7Cw5x8HbbaMJLR9zAkZppZtS83",
+      "primarySquadRole": "Developer",
+      "rcSeniority": "",
+      "squad": "PP",
+      "primarySquadId": "DBLmZKBRGQhCna1b3RYR",
+      "createdAt": "2026-07-14T22:05:43.714Z",
+      "shortName": "Patrick",
+      "role": "user",
+      "rcProfile": "",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Patrick (Leonardo) Thomaz (Dos)",
+      "contract": "Consultoria",
+      "squadId": "DBLmZKBRGQhCna1b3RYR",
+      "squadRole": "Developer",
+      "profile": "",
+      "seniority": "",
+      "email": "pthomazs@emeal.nttdata.com",
+      "csr": "",
+      "status": "Inativo",
+      "squadRoles": [
+        {
+          "squad": "PP",
+          "squadId": "DBLmZKBRGQhCna1b3RYR",
+          "squadRole": "Developer",
+          "squadRoleId": "ci3VxOGqYx9ttFitkSnr"
+        }
+      ],
+      "squadRoleId": "ci3VxOGqYx9ttFitkSnr",
+      "primarySquadName": "PP",
+      "un": "",
+      "updatedAt": "2026-11-06T15:01:20.372Z",
+      "rc": "",
+      "squads": [
+        {
+          "squadId": "DBLmZKBRGQhCna1b3RYR",
+          "squadName": "PP",
+          "role": "Developer"
+        }
+      ],
+      "sapId": "",
+      "tempPassword": "euabjhj8Aa1@"
+    },
+    {
+      "_id": "5JoG73zkEKgKVGXtSwfVBqWWG862",
+      "displayName": "Rildo",
+      "tempPassword": "vw6sqoknAa1@",
+      "primarySquadName": "SALESFORCE",
+      "squads": [
+        {
+          "role": "GP",
+          "squadId": "nxv2jqF4merBwvG7tLTm",
+          "squadName": "SALESFORCE"
+        }
+      ],
+      "primarySquadRole": "GP",
+      "createdAt": "2026-08-24T11:19:21.349Z",
+      "squadId": "nxv2jqF4merBwvG7tLTm",
+      "contract": "GDNe",
+      "role": "admin",
+      "shortName": "Rildo",
+      "updatedAt": "2026-10-07T14:06:20.815Z",
+      "squadRoles": [
+        {
+          "squadRoleId": "HlRXRO1A2bwVHHqCBQ59",
+          "squadId": "nxv2jqF4merBwvG7tLTm",
+          "squadRole": "GP",
+          "squad": "SALESFORCE"
+        }
+      ],
+      "squadRole": "GP",
+      "squadRoleId": "HlRXRO1A2bwVHHqCBQ59",
+      "status": "Ativo",
+      "email": "roteropr@emeal.nttdata.com",
+      "id": "5JoG73zkEKgKVGXtSwfVBqWWG862",
+      "squad": "SALESFORCE",
+      "primarySquadId": "nxv2jqF4merBwvG7tLTm"
+    },
+    {
+      "_id": "yHlfOU3HnHbwMoOm3gzI2CZngpl1",
+      "squadRoleId": "pkW3PWUCdRHUC6Pj7wI9",
+      "foundation": "CFLOW",
+      "dataFimContrato": "2027-05-31T03:00:00Z",
+      "updatedAt": "2026-12-15T20:31:53.566Z",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "contract": "Subcontratado",
+      "tempPassword": "sep6eekoAa1@",
+      "perfilNTT": "Q&A - Q Senior Engineer",
+      "id": "yHlfOU3HnHbwMoOm3gzI2CZngpl1",
+      "squad": "AGV",
+      "primarySquadName": "AGV",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squad": "AGV",
+          "squadRoleId": "pkW3PWUCdRHUC6Pj7wI9",
+          "squadId": "5bBvdamJkEEtfUXKUY9S"
+        }
+      ],
+      "status": "Ativo",
+      "squadRole": "Developer",
+      "csr": "100",
+      "email": "gmonteso@emeal.nttdata.com",
+      "role": "user",
+      "rcSeniority": "Sênior",
+      "seniority": "Sênior",
+      "dataInicio": "2024-11-11T03:00:00Z",
+      "sapId": "",
+      "primarySquadRole": "Developer",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "createdAt": "2026-09-30T14:56:55.505Z",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Gabriel Monteiro Souza",
+      "rc": "100",
+      "shortName": "Gabriel",
+      "squads": [
+        {
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadName": "AGV",
+          "role": "Developer"
+        }
+      ],
+      "perfilRatecard": "Desenvolvedor VB.NET e VB6"
+    },
+    {
+      "_id": "imWUvg4BlKQy3S6nkNWYluDANdx2",
+      "contrato": "Consultoria",
+      "dataInicio": "2021-08-02T03:00:00Z",
+      "rcProfile": "",
+      "displayName": "Gabriel (Luis) Miguel (Da) Silva",
+      "projectCode": "EXT-301785-00177",
+      "contract": "Consultoria",
+      "squadRole": "Developer",
+      "senioridade": "Sênior",
+      "journeyPeriods": [
+        {
+          "dataFim": "2026-11-24T03:00:00Z",
+          "tipo": "Férias",
+          "id": "1791231865727",
+          "dataInicio": "2026-11-04T03:00:00Z"
+        }
+      ],
+      "csr": " 159,07",
+      "primarySquadId": "WkbwjLOSPRmH0TLGREpq",
+      "seniority": "Sênior",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadId": "WkbwjLOSPRmH0TLGREpq",
+          "squadName": "GMP"
+        }
+      ],
+      "status": "Ativo",
+      "uf": "SP",
+      "rcSeniority": "Sênior",
+      "tempPassword": "g63behuiAa1@",
+      "dataNascimento": "1995-11-08T02:00:00Z",
+      "createdAt": "2026-07-14T22:05:21.747Z",
+      "primarySquadRole": "Developer",
+      "squad": "GMP",
+      "shortName": "Gabriel",
+      "rc": "149.34999999999997",
+      "sapId": "206065",
+      "updatedAt": "2026-11-07T13:22:23.050Z",
+      "perfilNTT": "Líder Tecnico",
+      "cidade": "Campinas",
+      "squadRoles": [
+        {
+          "squadRoleId": "Nssk6OcbeEWNtScvz7Rv",
+          "squadId": "WkbwjLOSPRmH0TLGREpq",
+          "squad": "GMP",
+          "squadRole": "Developer"
+        }
+      ],
+      "foundation": "EAPPS",
+      "squadId": "WkbwjLOSPRmH0TLGREpq",
+      "perfilRatecard": "Arquiteto de solução",
+      "un": "",
+      "primarySquadName": "GMP",
+      "squadRoleId": "Nssk6OcbeEWNtScvz7Rv",
+      "role": "user",
+      "email": "gmiguels@emeal.nttdata.com",
+      "profile": ""
+    },
+    {
+      "_id": "2b0eIzYPD6YpsZPvSBSZevNz4gk1",
+      "squad": "CORP",
+      "uf": "SP",
+      "rcProfile": "",
+      "cidade": "São Bernardo do Campo",
+      "squadRole": "Developer",
+      "primarySquadRole": "Developer",
+      "foundation": "EAPPS",
+      "rcSeniority": "Júnior",
+      "hardSkills": [
+        "SAP Security",
+        "com experiência em SAP GRC",
+        "gestão de roles e usuários",
+        "análise de autorizações e troubleshooting de acessos."
+      ],
+      "seniority": "Júnior",
+      "perfilRatecard": "",
+      "tempPassword": "gjwr4zxkAa1@",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squadRoleId": "HUdRq06fiusOF0qYPg5X",
+          "squad": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "csr": "76,92",
+      "createdAt": "2026-07-14T22:05:36.066Z",
+      "senioridade": "Júnior",
+      "shortName": "Kelfla",
+      "projectCode": "EXT-301785-00176",
+      "displayName": "Kelfla Bueno Bento",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "squads": [
+        {
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "role": "Developer"
+        }
+      ],
+      "journeyPeriods": [
+        {
+          "id": "1791200366638",
+          "dataFim": "2026-11-13T03:00:00Z",
+          "tipo": "Férias",
+          "dataInicio": "2026-11-03T03:00:00Z"
+        },
+        {
+          "dataFim": "2027-01-29T03:00:00Z",
+          "tipo": "Férias",
+          "id": "1791285462625",
+          "dataInicio": "2027-01-11T03:00:00Z"
+        }
+      ],
+      "un": "",
+      "updatedAt": "2026-11-07T13:24:30.514Z",
+      "squadRoleId": "HUdRq06fiusOF0qYPg5X",
+      "email": "kbuenobe@emeal.nttdata.com",
+      "clienteId": "CT33886",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "profile": "",
+      "primarySquadName": "CORP",
+      "clienteEmail": "kelfla.buenobento@cpflenergia.onmicrosoft.com",
+      "contato": "(11) 98419-5162",
+      "perfilNTT": "N2",
+      "role": "user",
+      "contrato": "Consultoria",
+      "rc": "72.33",
+      "contract": "Consultoria",
+      "dataInicio": "2024-02-21T03:00:00Z",
+      "dataNascimento": "2003-05-16T03:00:00Z",
+      "sapId": "257370",
+      "status": "Ativo"
+    },
+    {
+      "_id": "bkIPJ5OqjUbU9Kaq5qbjm5UVv8Y2",
+      "role": "user",
+      "squadRoles": [
+        {
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadRoleId": "NAZyXoUNcn85iRXaqxlb",
+          "squadRole": "Developer",
+          "squad": "AGV"
+        }
+      ],
+      "sapId": "SUB 06",
+      "id": "bkIPJ5OqjUbU9Kaq5qbjm5UVv8Y2",
+      "createdAt": "2026-10-02T18:59:29.797Z",
+      "perfilRatecard": "Desenvolvedor Mobile",
+      "primarySquadName": "AGV",
+      "shortName": "Luiz",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "squadRoleId": "NAZyXoUNcn85iRXaqxlb",
+      "squadRole": "Developer",
+      "dataFimContrato": "2027-04-30T03:00:00Z",
+      "foundation": "CFLOW",
+      "email": "lbernard@emeal.nttdata.com",
+      "tempPassword": "ek3774p9Aa1@",
+      "primarySquadRole": "Developer",
+      "contract": "Subcontratado",
+      "status": "Ativo",
+      "dataInicio": "2025-02-10T03:00:00Z",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Luiz Felipe Bernardi Silva",
+      "updatedAt": "2026-12-15T20:32:49.464Z",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "rc": "100",
+      "squad": "AGV",
+      "csr": "100",
+      "squads": [
+        {
+          "squadName": "AGV",
+          "role": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S"
+        }
+      ]
+    },
+    {
+      "_id": "PdnVP1Xbh5bOUJQJS37Eppk2R9z2",
+      "senioridade": "Pleno",
+      "primarySquadRole": "Developer",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "ARQ",
+          "squadId": "FaZgBWbeHy9gQfjU29m7"
+        },
+        {
+          "role": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadName": "AGV"
+        }
+      ],
+      "displayName": "Jose Emerson Batista Da Costa",
+      "projectCode": "EXT-301785-00177",
+      "perfilNTT": "SRE",
+      "sapId": "215589",
+      "updatedAt": "2026-11-07T14:22:34.162Z",
+      "clienteId": "CT35699",
+      "dataInicio": "2022-02-02T00:00:00Z",
+      "dataNascimento": "1989-02-11T00:00:00Z",
+      "rcSeniority": "Pleno",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "id": "1790964242819",
+          "dataInicio": "2026-12-28T03:00:00Z",
+          "dataFim": "2026-01-16T03:00:00Z"
+        }
+      ],
+      "email": "jbatistc@emeal.nttdata.com",
+      "clienteEmail": "jose.costa_ext@cpfl.com.br",
+      "primarySquadId": "FaZgBWbeHy9gQfjU29m7",
+      "status": "Ativo",
+      "uf": "PE",
+      "squadRoles": [
+        {
+          "squad": "AGV",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadRoleId": "VlMwZgNlLwyFYIi9MAqo",
+          "squadRole": "Developer"
+        },
+        {
+          "squadRoleId": "kaeqLFrqitokybNmYlDm",
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "squadRole": "Developer",
+          "squad": "ARQ"
+        }
+      ],
+      "perfilRatecard": "Engenheiro DevSecOps (Cloud e OnPremisse)",
+      "cidade": "Frei Miguelino",
+      "contrato": "GDNe",
+      "seniority": "Pleno",
+      "contract": "GDNe",
+      "rc": "91",
+      "rcProfile": "",
+      "role": "user",
+      "csr": "91",
+      "primarySquadName": "ARQ",
+      "tempPassword": "vvkoyzg2Aa1@",
+      "squadRole": "Developer",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "createdAt": "2026-07-14T22:05:34.829Z",
+      "squad": "AGV",
+      "shortName": "Jose",
+      "profile": "",
+      "foundation": "",
+      "contato": "(81) 98953-4134",
+      "squadRoleId": "VlMwZgNlLwyFYIi9MAqo",
+      "un": ""
+    },
+    {
+      "_id": "NwMKtxq0aUaGyuz78BwuEKAA3SC3",
+      "dataNascimento": "1992-07-15T00:00:00Z",
+      "id": "NwMKtxq0aUaGyuz78BwuEKAA3SC3",
+      "perfilNTT": "Líder de Projeto",
+      "rcSeniority": "Especialista",
+      "uf": "SP",
+      "sapId": "206535",
+      "clienteId": "CT25905",
+      "primarySquadRole": "GP",
+      "updatedAt": "2026-11-07T13:01:11.773Z",
+      "tempPassword": "8rc8bbedAa1@",
+      "projectCode": "EXT-301785-00176",
+      "displayName": "Danilo Cardoso Alves",
+      "email": "dcardosa@emeal.nttdata.com",
+      "senioridade": "Espec",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "dataInicio": "2021-09-08T00:00:00Z",
+      "cidade": "Itu",
+      "csr": " 206,25 ",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2026-10-13T03:00:00Z",
+          "tipo": "Férias",
+          "id": "1791199500156",
+          "dataFim": "2026-10-23T03:00:00Z"
+        },
+        {
+          "tipo": "Folga",
+          "dataFim": "2026-11-11T03:00:00Z",
+          "id": "1793796574962",
+          "dataInicio": "2026-11-11T03:00:00Z"
+        },
+        {
+          "dataInicio": "2026-11-16T03:00:00Z",
+          "dataFim": "2026-11-16T03:00:00Z",
+          "id": "1793796605614",
+          "tipo": "Folga"
+        }
+      ],
+      "contato": "(11) 97599-7309",
+      "seniority": "Especialista",
+      "profile": "",
+      "status": "Ativo",
+      "un": "",
+      "primarySquadName": "CORP",
+      "foundation": "EAPPS",
+      "contract": "Consultoria",
+      "clienteEmail": "danilo.alves_ext@cpfl.com.br",
+      "squadRole": "GP",
+      "role": "admin",
+      "squadRoleId": "3YLxfkEw4S1jrPqUuN5B",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "rcProfile": "",
+      "contrato": "Consultoria",
+      "perfilRatecard": "Gerente de Projetos",
+      "shortName": "Danilo",
+      "rc": "197.76000000000008",
+      "squad": "CORP",
+      "createdAt": "2026-07-14T19:21:23.269Z",
+      "squadRoles": [
+        {
+          "squadRoleId": "3YLxfkEw4S1jrPqUuN5B",
+          "squadRole": "GP",
+          "squad": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "squads": [
+        {
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "role": "GP"
+        }
+      ]
+    },
+    {
+      "_id": "GWobKT0RjjM9y75SpFCGhXfw1cv2",
+      "cidade": "Sumaré",
+      "rc": "105.03999999999999",
+      "perfilRatecard": "",
+      "seniority": "Pleno",
+      "squad": "CORP",
+      "squadRoleId": "rYlKNQ64PHYcPfqi7xZm",
+      "squadRoles": [
+        {
+          "squadRoleId": "rYlKNQ64PHYcPfqi7xZm",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squad": "CORP",
+          "squadRole": "Developer"
+        }
+      ],
+      "rcProfile": "",
+      "clienteEmail": "jose.dsilva_ext@cpfl.com.br",
+      "role": "user",
+      "squadRole": "Developer",
+      "createdAt": "2026-07-14T22:05:33.508Z",
+      "hardSkills": [
+        "Liderança técnica Sap Security"
+      ],
+      "primarySquadName": "CORP",
+      "foundation": "EAPPS",
+      "shortName": "Jose",
+      "un": "",
+      "csr": "110,54",
+      "contract": "Consultoria",
+      "squads": [
+        {
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "role": "Developer",
+          "squadName": "CORP"
+        }
+      ],
+      "email": "jcosmosi@emeal.nttdata.com",
+      "dataInicio": "2024-03-04T03:00:00Z",
+      "contrato": "Consultoria",
+      "perfilNTT": "N3",
+      "rcSeniority": "Pleno",
+      "updatedAt": "2026-11-07T13:23:51.736Z",
+      "dataNascimento": "1996-06-01T03:00:00Z",
+      "clienteId": "CT27107",
+      "profile": "",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "id": "1791200497765",
+          "dataInicio": "2026-12-14T03:00:00Z",
+          "dataFim": "2027-01-08T03:00:00Z"
+        }
+      ],
+      "tempPassword": "qniqbxg4Aa1@",
+      "uf": "SP",
+      "contato": "(19) 98247-6043",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "senioridade": "Pleno",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "sapId": "257818",
+      "displayName": "Jose (Diego) Cosmo (Da) Silva",
+      "projectCode": "EXT-301785-00176",
+      "status": "Ativo",
+      "primarySquadRole": "Developer"
+    },
+    {
+      "_id": "25Xluhjy4wZmGo8FRPZm1pMIvj42",
+      "csr": " 140,03 ",
+      "rc": "134.61999999999995",
+      "displayName": "Gabriel Soriano",
+      "createdAt": "2026-07-14T22:05:23.243Z",
+      "cidade": "São Paulo",
+      "primarySquadRole": "Developer",
+      "senioridade": "Sênior",
+      "foundation": "MAPPS",
+      "shortName": "Gabriel",
+      "perfilRatecard": "Desenvolvedor Lowcode",
+      "squad": "CORP",
+      "profile": "",
+      "rcSeniority": "Sênior",
+      "seniority": "Sênior",
+      "un": "",
+      "squadRoles": [
+        {
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRoleId": "0170aLBHE5mEtqAThIVs",
+          "squadRole": "Developer",
+          "squad": "CORP"
+        },
+        {
+          "squadRole": "Developer",
+          "squad": "PROJETOS",
+          "squadRoleId": "gd5HwFtm4735pcuFqV7F",
+          "squadId": "iPs5xMRlT08aS2h4p744"
+        }
+      ],
+      "rcProfile": "",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "role": "user",
+      "squadRole": "Developer",
+      "dataNascimento": "1996-06-22T03:00:00Z",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "PROJETOS",
+          "squadId": "iPs5xMRlT08aS2h4p744"
+        },
+        {
+          "role": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadName": "CORP"
+        }
+      ],
+      "primarySquadName": "PROJETOS",
+      "email": "gsorianp@emeal.nttdata.com",
+      "tempPassword": "b232ywn9Aa1@",
+      "primarySquadId": "iPs5xMRlT08aS2h4p744",
+      "sapId": "194125",
+      "contract": "Consultoria",
+      "uf": "SP",
+      "contrato": "Consultoria",
+      "perfilNTT": "Lider Tecnico",
+      "dataInicio": "2020-12-21T03:00:00Z",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "id": "1791200644129",
+          "dataInicio": "2026-11-03T03:00:00Z",
+          "dataFim": "2026-11-09T03:00:00Z"
+        }
+      ],
+      "updatedAt": "2026-11-07T13:22:52.547Z",
+      "status": "Ativo",
+      "squadRoleId": "0170aLBHE5mEtqAThIVs"
+    },
+    {
+      "_id": "P2LrxpFn3SVbb3S3CcUDgqWrykJ2",
+      "squadRoles": [
+        {
+          "squad": "CORP",
+          "squadRole": "Developer",
+          "squadRoleId": "WKsD1wXWkg2DvTPjotc8",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "createdAt": "2026-07-14T22:05:30.886Z",
+      "shortName": "Gustavo",
+      "senioridade": "Espec",
+      "un": "",
+      "perfilRatecard": "Arquiteto de solução",
+      "displayName": "Gustavo Enrique Mariano",
+      "projectCode": "EXT-301785-00177",
+      "squad": "CORP",
+      "clienteEmail": "gustavo.mariano_ext@cpfl.com.br",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "seniority": "Especialista",
+      "hardSkills": [
+        ".NET"
+      ],
+      "contato": "(17) 99206-8366",
+      "rc": "144",
+      "rcProfile": "",
+      "rcSeniority": "Especialista",
+      "cidade": "São Paulo",
+      "foundation": "",
+      "primarySquadName": "CORP",
+      "profile": "",
+      "squadRole": "Developer",
+      "role": "user",
+      "status": "Ativo",
+      "dataNascimento": "1991-03-23T03:00:00Z",
+      "tempPassword": "9zxrl2ktAa1@",
+      "email": "genriqum@emeal.nttdata.com",
+      "dataInicio": "2021-06-07T03:00:00Z",
+      "uf": "SP",
+      "contrato": "GDNe",
+      "sapId": "202631",
+      "primarySquadRole": "Developer",
+      "squadRoleId": "WKsD1wXWkg2DvTPjotc8",
+      "perfilNTT": "Líder Tecnico",
+      "csr": "144",
+      "contract": "GDNe",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "updatedAt": "2026-12-09T16:56:38.184Z",
+      "clienteId": "CT26604",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2027-01-04T03:00:00Z",
+          "dataFim": "2027-01-21T03:00:00Z",
+          "id": "1792693085309",
+          "tipo": "Férias"
+        },
+        {
+          "tipo": "Férias",
+          "dataInicio": "2027-04-05T03:00:00Z",
+          "dataFim": "2027-04-16T03:00:00Z",
+          "id": "1796835393688"
+        }
+      ],
+      "squads": [
+        {
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "role": "Developer"
+        }
+      ]
+    },
+    {
+      "_id": "zD9taJ3VjYXm7MUNlsdglNDJrtt1",
+      "squads": [
+        {
+          "squadName": "PROJETOS",
+          "squadId": "iPs5xMRlT08aS2h4p744",
+          "role": "Gerente de Projeto"
+        }
+      ],
+      "contract": "Consultoria",
+      "csr": "298.21",
+      "primarySquadName": "PROJETOS",
+      "updatedAt": "2026-11-06T15:10:38.516Z",
+      "sapId": "191188",
+      "primarySquadRole": "Gerente de Projeto",
+      "tempPassword": "0uxqeaq4Aa1@",
+      "foundation": "DX",
+      "squadRole": "Gerente de Projeto",
+      "squadRoleId": "SHlFiiB8TbcwGqZOaf1g",
+      "id": "zD9taJ3VjYXm7MUNlsdglNDJrtt1",
+      "squadRoles": [
+        {
+          "squad": "PROJETOS",
+          "squadRole": "Gerente de Projeto",
+          "squadRoleId": "SHlFiiB8TbcwGqZOaf1g",
+          "squadId": "iPs5xMRlT08aS2h4p744"
+        }
+      ],
+      "createdAt": "2026-10-02T01:48:29.871Z",
+      "email": "carla.resende.carbonaro@emeal.nttdata.com",
+      "displayName": "Carla Resende Carbonaro",
+      "projectCode": "EXT-301785-00175",
+      "primarySquadId": "iPs5xMRlT08aS2h4p744",
+      "shortName": "Carla",
+      "squad": "PROJETOS",
+      "squadId": "iPs5xMRlT08aS2h4p744",
+      "rc": "298.21",
+      "status": "Ativo",
+      "role": "squad_leader"
+    },
+    {
+      "_id": "xCw55gtbgveMlGrNTD6lX1CsK8g2",
+      "squad": "CORP",
+      "csr": "81",
+      "status": "Ativo",
+      "role": "user",
+      "createdAt": "2026-07-14T22:05:37.277Z",
+      "foundation": "",
+      "shortName": "Lucas",
+      "uf": "GO",
+      "contrato": "GDNe",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRoleId": "0WseKSn4UQ8ZEwY1Ljz6",
+          "squad": "CORP"
+        }
+      ],
+      "rcProfile": "",
+      "primarySquadName": "CORP",
+      "contract": "GDNe",
+      "squadRole": "Developer",
+      "perfilRatecard": "",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "squadRoleId": "0WseKSn4UQ8ZEwY1Ljz6",
+      "seniority": "Pleno",
+      "senioridade": "Pleno",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "projectCode": "EXT-301785-00167",
+      "displayName": "Lucas Rayleno Freitas De Sousa",
+      "email": "lfreitso@emeal.nttdata.com",
+      "journeyPeriods": [
+        {
+          "dataFim": "2027-01-11T03:00:00Z",
+          "dataInicio": "2026-12-21T03:00:00Z",
+          "id": "1791200710222",
+          "tipo": "Férias"
+        }
+      ],
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "un": "",
+      "profile": "",
+      "rcSeniority": "Pleno",
+      "updatedAt": "2026-11-07T14:28:07.580Z",
+      "dataNascimento": "1998-09-09T03:00:00Z",
+      "rc": "80.08",
+      "cidade": "Aparecida de Goiânia",
+      "perfilNTT": "DEV",
+      "sapId": "210152",
+      "primarySquadRole": "Developer",
+      "dataInicio": "2022-01-01T03:00:00Z",
+      "tempPassword": "etib55rjAa1@"
+    },
+    {
+      "_id": "kVkaFUTWAFf9j8tlHyla2QXQ1Bv1",
+      "un": "",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "dataFim": "2027-01-02T03:00:00Z",
+          "id": "1790964025537",
+          "dataInicio": "2026-12-14T03:00:00Z"
+        }
+      ],
+      "dataInicio": "2022-07-13T00:00:00Z",
+      "email": "rfarisil@emeal.nttdata.com",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "sapId": "226694",
+      "csr": "85",
+      "cidade": "Luzerna",
+      "perfilNTT": "Engineer",
+      "primarySquadRole": "Developer",
+      "rc": "85",
+      "dataNascimento": "1982-03-06T00:00:00Z",
+      "squadRoleId": "f0Uiyvn6dbOzj6Znd322",
+      "profile": "",
+      "updatedAt": "2026-11-07T14:28:58.684Z",
+      "tempPassword": "cjvew7l8Aa1@",
+      "clienteId": "CT32155",
+      "contato": "(48) 98423-8826",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Rodrigo Farias Da Silva",
+      "createdAt": "2026-07-14T22:05:47.661Z",
+      "uf": "SC",
+      "shortName": "Rodrigo",
+      "clienteEmail": "rodrigo.farias_ext@cpfl.com.br",
+      "senioridade": "Pleno",
+      "status": "Ativo",
+      "squadRoles": [
+        {
+          "squadRoleId": "f0Uiyvn6dbOzj6Znd322",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squad": "AGV",
+          "squadRole": "Developer"
+        }
+      ],
+      "role": "user",
+      "squad": "AGV",
+      "hardSkills": [
+        "c#",
+        "Markdown",
+        "dart",
+        "postgre",
+        "oracle"
+      ],
+      "contrato": "GDNe",
+      "foundation": "",
+      "rcSeniority": "Pleno",
+      "seniority": "Pleno",
+      "squads": [
+        {
+          "squadName": "AGV",
+          "role": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S"
+        }
+      ],
+      "contract": "GDNe",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "rcProfile": "",
+      "primarySquadName": "AGV",
+      "squadRole": "Developer"
+    },
+    {
+      "_id": "yR8hlqLxOgeet4jyVzKTr1Ng7pj1",
+      "dataInicio": "2026-11-03T03:00:00Z",
+      "email": "matheus@rpa.com",
+      "shortName": "Matheus Rocha",
+      "createdAt": "2026-12-03T14:23:10.199Z",
+      "status": "Ativo",
+      "displayName": "Matheus Rocha Evangelista",
+      "projectCode": "EXT-301785-00167",
+      "squadRoles": [],
+      "dataFimContrato": "2027-01-31T03:00:00Z",
+      "role": "user",
+      "foundation": "4Solutions",
+      "id": "yR8hlqLxOgeet4jyVzKTr1Ng7pj1",
+      "updatedAt": "2026-12-15T20:23:28.291Z",
+      "contract": "Subcontratado",
+      "tempPassword": "nf3irw74Aa1@"
+    },
+    {
+      "_id": "9bCbPIvhHPbBwLbi5W8N87IIQ6M2",
+      "squadRoleId": "rNgtsdeLtL2BpglumHHj",
+      "perfilRatecard": "Analista Funcional Generalista",
+      "primarySquadName": "ARQ",
+      "uf": "SC",
+      "role": "user",
+      "tempPassword": "f7y7zbuwAa1@",
+      "squadId": "FaZgBWbeHy9gQfjU29m7",
+      "cidade": "São José",
+      "perfilNTT": "Governança",
+      "profile": "",
+      "updatedAt": "2026-11-07T14:17:12.980Z",
+      "squad": "ARQ",
+      "dataInicio": "2022-04-06T03:00:00Z",
+      "sapId": "221858",
+      "createdAt": "2026-07-14T22:05:44.980Z",
+      "shortName": "Rafael",
+      "csr": "72,5",
+      "status": "Inativo",
+      "un": "",
+      "primarySquadRole": "Developer",
+      "rcSeniority": "",
+      "dataNascimento": "1995-01-11T02:00:00Z",
+      "foundation": "",
+      "squadRoles": [
+        {
+          "squadRoleId": "rNgtsdeLtL2BpglumHHj",
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "squadRole": "Developer",
+          "squad": "ARQ"
+        }
+      ],
+      "contrato": "GDNe",
+      "squads": [
+        {
+          "squadName": "ARQ",
+          "role": "Developer",
+          "squadId": "FaZgBWbeHy9gQfjU29m7"
+        }
+      ],
+      "seniority": "",
+      "contract": "GDNe",
+      "primarySquadId": "FaZgBWbeHy9gQfjU29m7",
+      "displayName": "Rafael Piedade Oliveira",
+      "projectCode": "EXT-301785-00168",
+      "email": "rpiedado@emeal.nttdata.com",
+      "rcProfile": "",
+      "rc": "",
+      "senioridade": "Pleno",
+      "squadRole": "Developer"
+    },
+    {
+      "_id": "yCdkEPsP0rUAPZbtaiwiYGJJI3H3",
+      "foundation": "4Solutions",
+      "email": "thalles@rpa.com",
+      "contract": "Subcontratado",
+      "updatedAt": "2026-12-15T20:21:57.375Z",
+      "displayName": "Thalles Jeronimo Bitencour",
+      "projectCode": "EXT-301785-00167",
+      "rc": "105",
+      "tempPassword": "ffx9grkhAa1@",
+      "dataInicio": "2026-08-31T03:00:00Z",
+      "createdAt": "2026-10-05T11:59:33.861Z",
+      "shortName": "Thalles",
+      "role": "user",
+      "csr": "105",
+      "status": "Inativo",
+      "dataFimContrato": "2026-12-01T03:00:00Z",
+      "squadRoles": [],
+      "id": "yCdkEPsP0rUAPZbtaiwiYGJJI3H3"
+    },
+    {
+      "_id": "Mn6aiSVMlaaoaSHPn1idefpE3tq1",
+      "updatedAt": "2026-11-07T14:24:19.209Z",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Henrique Alves Xavier",
+      "role": "user",
+      "contract": "GDNe",
+      "squadRoles": [],
+      "email": "henrique@email.com",
+      "csr": "92",
+      "id": "Mn6aiSVMlaaoaSHPn1idefpE3tq1",
+      "tempPassword": "71hj280bAa1@",
+      "sapId": "282935",
+      "createdAt": "2026-10-07T12:37:24.599Z",
+      "status": "Ativo",
+      "shortName": "Henrique Alves "
+    },
+    {
+      "_id": "Pbg25zmNvTUxnyJILPntQJnXoP23",
+      "status": "Inativo",
+      "sapId": "147883",
+      "seniority": "Sênior",
+      "rcProfile": "",
+      "role": "user",
+      "squadRoles": [],
+      "journeyPeriods": [],
+      "tempPassword": "8k92hfdkAa1@",
+      "createdAt": "2026-07-14T22:05:04.178Z",
+      "contract": "GDNe",
+      "uf": "MG",
+      "contrato": "GDNe",
+      "foundation": "MAPPS",
+      "profile": "",
+      "shortName": "Alessandro",
+      "dataNascimento": "1977-07-20T00:00:00Z",
+      "email": "aolivmar@emeal.nttdata.com",
+      "rc": "",
+      "perfilNTT": "Engineering - Senior Engineer",
+      "dataInicio": "2020-11-18T00:00:00Z",
+      "updatedAt": "2026-11-05T13:48:08.864Z",
+      "rcSeniority": "Sênior",
+      "csr": "",
+      "clienteId": "1",
+      "un": "",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "senioridade": "Sênior",
+      "cidade": "Uberlandia",
+      "displayName": "Alessandro De Oliveira Marquess",
+      "projectCode": ""
+    },
+    {
+      "_id": "uNFfdbHqCYSvaLLVBcNIPMGcyos1",
+      "senioridade": "Sênior",
+      "displayName": "Vinicius Alex Da Silva",
+      "perfilNTT": "CSS - TECHNICAL SENIOR SPECIALIST",
+      "projectCode": "EXT-301785-00168",
+      "csr": "98.5",
+      "perfilRatecard": "Desenvolvedor Mobile",
+      "uf": "SP",
+      "updatedAt": "2026-11-07T14:22:57.712Z",
+      "clienteId": "CT39664",
+      "dataInicio": "2025-04-07T00:00:00Z",
+      "tempPassword": "p4a0r4hfAa1@",
+      "rcSeniority": "Sênior",
+      "cidade": "Campinas",
+      "primarySquadRole": "Developer",
+      "squad": "AGV",
+      "role": "user",
+      "squadRoles": [
+        {
+          "squadRoleId": "RwUol9jXDKf04Db1s9qD",
+          "squadRole": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squad": "AGV"
+        }
+      ],
+      "contrato": "GDNe",
+      "contract": "GDNe",
+      "seniority": "Sênior",
+      "dataNascimento": "1995-09-30T00:00:00Z",
+      "un": "",
+      "sapId": "277388",
+      "rcProfile": "",
+      "status": "Ativo",
+      "squadRole": "Developer",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "squads": [
+        {
+          "squadName": "AGV",
+          "role": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S"
+        }
+      ],
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "email": "valexdas@emeal.nttdata.com",
+      "createdAt": "2026-07-14T22:05:50.277Z",
+      "shortName": "Vinicius",
+      "clienteEmail": "vinicius.alexdasilva@cpflenergia.onmicrosoft.com",
+      "profile": "",
+      "journeyPeriods": [
+        {
+          "dataFim": "2027-01-04T03:00:00Z",
+          "tipo": "Férias",
+          "dataInicio": "2026-12-21T03:00:00Z",
+          "id": "1790964122515"
+        }
+      ],
+      "hardSkills": [
+        "React Native",
+        "android",
+        "ios",
+        "java",
+        "kotlin"
+      ],
+      "rc": "98.5",
+      "foundation": "",
+      "primarySquadName": "AGV",
+      "contato": "(35) 98874-9825",
+      "fcmToken": "fqsEWsAH3AWzUVofIg3Ify:APA91bELa7lZs-xLtIGWVgi50piYJvGFS8bt4HgDBObGIdanBOftoSv4ycTSW_AJ7wItOmER-69d4DUNdRg6KjKc9qUnmeEoEh-NEuJmLLdcSX5YPILfMBw",
+      "squadRoleId": "RwUol9jXDKf04Db1s9qD"
+    },
+    {
+      "_id": "4g184775kTWtKSKEwTi65X4RMcI2",
+      "shortName": "Luiz Cypriano",
+      "displayName": "Luiz Cypriano",
+      "projectCode": "EXT-301785-00177",
+      "squadRoles": [],
+      "email": "luiz@cypriano.com",
+      "createdAt": "2026-11-07T15:18:50.036Z",
+      "status": "Inativo",
+      "dataInicio": "2025-05-26T03:00:00Z",
+      "contract": "Subcontratado",
+      "id": "4g184775kTWtKSKEwTi65X4RMcI2",
+      "perfilRatecard": "Analista Funcional Generalista",
+      "csr": "96",
+      "role": "user",
+      "rcSeniority": "Sênior",
+      "dataFimContrato": "2026-12-31T03:00:00Z",
+      "foundation": "LIC",
+      "rc": "172,30",
+      "tempPassword": "qi12vb4gAa1@",
+      "updatedAt": "2026-12-16T11:09:52.194Z"
+    },
+    {
+      "_id": "rk8Z1m3RdqQDI099cRQUz9fIKSt2",
+      "dataInicio": "2024-02-12T03:00:00Z",
+      "squadRoleId": "q0kkvokRCHUUzqn3SuEx",
+      "primarySquadName": "PP",
+      "email": "ncorreic@emeal.nttdata.com",
+      "uf": "SP",
+      "perfilNTT": "DEV",
+      "cidade": "Santo André",
+      "sapId": "256828",
+      "tempPassword": "1b8tvyj3Aa1@",
+      "perfilRatecard": "Analista Funcional Generalista",
+      "updatedAt": "2026-11-07T13:25:08.639Z",
+      "primarySquadRole": "Developer",
+      "primarySquadId": "DBLmZKBRGQhCna1b3RYR",
+      "shortName": "Nathaly",
+      "rcSeniority": "Pleno",
+      "role": "user",
+      "rc": "97.57999999999997",
+      "createdAt": "2026-07-14T22:05:41.182Z",
+      "squad": "PP",
+      "journeyPeriods": [
+        {
+          "dataFim": "2027-04-16T03:00:00Z",
+          "id": "1793796333139",
+          "tipo": "Férias",
+          "dataInicio": "2027-03-22T03:00:00Z"
+        }
+      ],
+      "status": "Ativo",
+      "squadRoles": [
+        {
+          "squadId": "DBLmZKBRGQhCna1b3RYR",
+          "squadRoleId": "q0kkvokRCHUUzqn3SuEx",
+          "squadRole": "Developer",
+          "squad": "PP"
+        }
+      ],
+      "seniority": "Pleno",
+      "csr": "104,7",
+      "un": "",
+      "senioridade": "Pleno",
+      "squadId": "DBLmZKBRGQhCna1b3RYR",
+      "squads": [
+        {
+          "squadName": "PP",
+          "role": "Developer",
+          "squadId": "DBLmZKBRGQhCna1b3RYR"
+        }
+      ],
+      "dataNascimento": "2002-04-19T03:00:00Z",
+      "foundation": "MAPPS",
+      "displayName": "Nathaly Correia (Do) Carmo",
+      "projectCode": "EXT-301785-00177",
+      "contrato": "Consultoria",
+      "squadRole": "Developer",
+      "profile": "",
+      "rcProfile": "",
+      "contract": "Consultoria"
+    },
+    {
+      "_id": "3zYMeAvlqxdjeslxKsi7ifmCuP23",
+      "status": "Ativo",
+      "displayName": "Maurício Sellis",
+      "projectCode": "EXT-301785-00168",
+      "csr": "280",
+      "contract": "Subcontratado",
+      "shortName": "Maurício Sellis",
+      "foundation": "Arpha",
+      "createdAt": "2026-10-06T11:45:21Z",
+      "tempPassword": "a84ajfugAa1@",
+      "id": "3zYMeAvlqxdjeslxKsi7ifmCuP23",
+      "updatedAt": "2026-11-07T16:53:36.380Z",
+      "squadRoles": [],
+      "email": "mauricio@sellis.com",
+      "role": "user"
+    },
+    {
+      "_id": "WWsvMARbTObjNYwxUF9pW0ntPaq2",
+      "primarySquadName": "GOVERNANÇA",
+      "id": "WWsvMARbTObjNYwxUF9pW0ntPaq2",
+      "status": "Ativo",
+      "csr": "149,3",
+      "role": "admin",
+      "updatedAt": "2026-11-07T13:23:13.272Z",
+      "sapId": "226679",
+      "tempPassword": "rkxzocuhAa1@",
+      "displayName": "Helom Kneipp Souza",
+      "projectCode": "EXT-301785-00175",
+      "squadId": "M7Snn7HFci8KALzYL8rO",
+      "squadRoles": [
+        {
+          "squad": "GOVERNANÇA",
+          "squadId": "M7Snn7HFci8KALzYL8rO",
+          "squadRole": "Functional",
+          "squadRoleId": "jRAlcGxeayuAYLzLohYa"
+        }
+      ],
+      "primarySquadRole": "Functional",
+      "squadRole": "Functional",
+      "squadRoleId": "jRAlcGxeayuAYLzLohYa",
+      "email": "hkneipps@emeal.nttdata.com",
+      "createdAt": "2026-08-24T17:07:58.055Z",
+      "primarySquadId": "M7Snn7HFci8KALzYL8rO",
+      "squad": "GOVERNANÇA",
+      "shortName": "Helom",
+      "contract": "Consultoria",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2026-12-21T03:00:00Z",
+          "tipo": "Férias",
+          "id": "1793988050441",
+          "dataFim": "2026-12-31T03:00:00Z"
+        }
+      ],
+      "squads": [
+        {
+          "squadId": "M7Snn7HFci8KALzYL8rO",
+          "role": "Functional",
+          "squadName": "GOVERNANÇA"
+        }
+      ]
+    },
+    {
+      "_id": "8IzLeCH1E1N95hhII2NGAyXt01Z2",
+      "csr": "132,5",
+      "seniority": "",
+      "primarySquadName": "PROJETOS",
+      "rcProfile": "",
+      "rcSeniority": "",
+      "squadRole": "Developer",
+      "squad": "PROJETOS",
+      "squadRoles": [
+        {
+          "squadId": "iPs5xMRlT08aS2h4p744",
+          "squadRoleId": "KE7Nq6Pw4Z2y4BnBAsgy",
+          "squadRole": "Developer",
+          "squad": "PROJETOS"
+        }
+      ],
+      "createdAt": "2026-07-14T22:05:29.633Z",
+      "profile": "",
+      "contract": "GDNe",
+      "shortName": "Guilherme de Cezaro",
+      "squadId": "iPs5xMRlT08aS2h4p744",
+      "role": "user",
+      "displayName": "Guilherme (De) Cezaro Stanga",
+      "projectCode": "EXT-301785-00175",
+      "squadRoleId": "KE7Nq6Pw4Z2y4BnBAsgy",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadId": "iPs5xMRlT08aS2h4p744",
+          "squadName": "PROJETOS"
+        }
+      ],
+      "un": "",
+      "updatedAt": "2026-11-07T14:20:59.967Z",
+      "email": "gcezaros@emeal.nttdata.com",
+      "primarySquadRole": "Developer",
+      "tempPassword": "ss10vyxyAa1@",
+      "rc": "",
+      "sapId": "264551",
+      "status": "Ativo",
+      "primarySquadId": "iPs5xMRlT08aS2h4p744"
+    },
+    {
+      "_id": "uwG4gPGslHNDsEsIE0J39GGNuP13",
+      "squad": "GMP",
+      "role": "user",
+      "foundation": "",
+      "perfilRatecard": "",
+      "hardSkills": [
+        ".Net",
+        "C#",
+        "Java",
+        "Angular",
+        "PL SQL",
+        "Java Script",
+        "HTML"
+      ],
+      "uf": "SP",
+      "updatedAt": "2026-12-03T14:09:49.861Z",
+      "contract": "GDNe",
+      "clienteEmail": "amanda.oliveira_ext@cpfl.com.br",
+      "primarySquadRole": "Developer",
+      "squadRoles": [
+        {
+          "squadId": "WkbwjLOSPRmH0TLGREpq",
+          "squadRoleId": "RBrO0T5737QQjY6IsKn6",
+          "squadRole": "Developer",
+          "squad": "GMP"
+        }
+      ],
+      "contrato": "GDNe",
+      "clienteId": "CT22801",
+      "cidade": "Araraquara",
+      "squadRoleId": "RBrO0T5737QQjY6IsKn6",
+      "perfilNTT": "CD - CENTERS DEVELOPER",
+      "contato": "(16) 99740-3361",
+      "senioridade": "Sênior",
+      "dataNascimento": "1999-12-07T00:00:00Z",
+      "email": "avieirao@emeal.nttdata.com",
+      "profile": "",
+      "status": "Ativo",
+      "displayName": "Amanda Vieira De Oliveira",
+      "projectCode": "EXT-301785-00168",
+      "createdAt": "2026-07-14T22:05:05.607Z",
+      "tempPassword": "ynx7fl7tAa1@",
+      "squadId": "WkbwjLOSPRmH0TLGREpq",
+      "shortName": "Amanda",
+      "un": "",
+      "rcProfile": "",
+      "rcSeniority": "Sênior",
+      "squadRole": "Developer",
+      "primarySquadId": "WkbwjLOSPRmH0TLGREpq",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "GMP",
+          "squadId": "WkbwjLOSPRmH0TLGREpq"
+        }
+      ],
+      "rc": "81",
+      "primarySquadName": "GMP",
+      "dataInicio": "2021-08-09T00:00:00Z",
+      "csr": "81",
+      "sapId": "206382",
+      "journeyPeriods": [
+        {
+          "dataFim": "2026-10-30T03:00:00Z",
+          "dataInicio": "2026-10-13T03:00:00Z",
+          "id": "1791199462579",
+          "tipo": "Férias"
+        },
+        {
+          "dataFim": "2027-02-26T03:00:00Z",
+          "tipo": "Férias",
+          "id": "1791200563526",
+          "dataInicio": "2027-02-15T03:00:00Z"
+        },
+        {
+          "dataFim": "2027-08-26T03:00:00Z",
+          "dataInicio": "2027-02-26T03:00:00Z",
+          "tipo": "Folga",
+          "id": "1792175363973"
+        }
+      ],
+      "seniority": "Sênior"
+    },
+    {
+      "_id": "Pb95mXjNrrPwRWgzZqll9LoOwB83",
+      "createdAt": "2026-10-05T12:01:37.581Z",
+      "foundation": "4Solutions",
+      "displayName": "Lucas Paulino de Brito",
+      "projectCode": "EXT-301785-00167",
+      "dataFimContrato": "2027-01-31T03:00:00Z",
+      "shortName": "Lucas",
+      "tempPassword": "ajlamqmnAa1@",
+      "status": "Ativo",
+      "id": "Pb95mXjNrrPwRWgzZqll9LoOwB83",
+      "role": "user",
+      "dataInicio": "2026-08-31T03:00:00Z",
+      "email": "lucas@rpa.com",
+      "updatedAt": "2026-12-15T20:23:11.556Z",
+      "contract": "Subcontratado",
+      "squadRoles": [],
+      "rc": "90",
+      "csr": "90"
+    },
+    {
+      "_id": "xCpaJPSwHLURo1FgnYQOfVGsiU42",
+      "tempPassword": "yu6qecg1Aa1@",
+      "squads": [
+        {
+          "squadName": "GMP",
+          "role": "GP",
+          "squadId": "WkbwjLOSPRmH0TLGREpq"
+        }
+      ],
+      "primarySquadRole": "GP",
+      "squadRoleId": "8nhOHYWvUf5TfvJUJNQj",
+      "sapId": "206292",
+      "primarySquadId": "WkbwjLOSPRmH0TLGREpq",
+      "squadRoles": [
+        {
+          "squadId": "WkbwjLOSPRmH0TLGREpq",
+          "squadRole": "GP",
+          "squadRoleId": "8nhOHYWvUf5TfvJUJNQj",
+          "squad": "GMP"
+        }
+      ],
+      "rc": null,
+      "email": "jessica.barroscunha@emeal.nttdata.com",
+      "squadId": "WkbwjLOSPRmH0TLGREpq",
+      "foundation": null,
+      "updatedAt": "2026-11-07T14:04:15.539Z",
+      "contract": "GDNe",
+      "role": "admin",
+      "status": "Ativo",
+      "perfilNTT": null,
+      "dataNascimento": null,
+      "cidade": null,
+      "dataInicio": null,
+      "rcSeniority": null,
+      "primarySquadName": "GMP",
+      "createdAt": "2026-08-17T14:15:28.897Z",
+      "shortName": "Jessica",
+      "perfilRatecard": null,
+      "projectCode": "EXT-301785-00168",
+      "displayName": "Jéssica Barros Cuna",
+      "squad": "GMP",
+      "squadRole": "GP",
+      "uf": null,
+      "id": "xCpaJPSwHLURo1FgnYQOfVGsiU42",
+      "seniority": null,
+      "csr": "98,5"
+    },
+    {
+      "_id": "6q8vt7ucudZ4bAgkgdeXlvcLYph2",
+      "perfilRatecard": "",
+      "email": "hcorreao@emeal.nttdata.com",
+      "role": "user",
+      "clienteEmail": "CT36735@cpfl.com.br",
+      "contract": "GDNe",
+      "hardSkills": [
+        "Desenvolvedor Backend / RPA"
+      ],
+      "cidade": "Uberlândia",
+      "contrato": "GDNe",
+      "foundation": "",
+      "contato": "(34) 99937-0640",
+      "squadRoles": [
+        {
+          "squad": "CORP",
+          "squadRole": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRoleId": "JDlhquK9MkxlWtgZzPIP"
+        }
+      ],
+      "perfilNTT": "Desenvolvedor",
+      "profile": "",
+      "clienteId": "CT36735",
+      "updatedAt": "2026-11-06T16:27:15.791Z",
+      "uf": "MG",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "sapId": "263134",
+      "primarySquadRole": "Developer",
+      "squadRoleId": "JDlhquK9MkxlWtgZzPIP",
+      "senioridade": "Pleno",
+      "shortName": "Henrique",
+      "squad": "CORP",
+      "displayName": "Henrique Correa De Oliveira",
+      "projectCode": "EXT-301785-00167",
+      "createdAt": "2026-07-14T22:05:32.149Z",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "rc": "77",
+      "dataNascimento": "2000-01-26T02:00:00Z",
+      "tempPassword": "jgtvzzc4Aa1@",
+      "rcSeniority": "Pleno",
+      "seniority": "Pleno",
+      "primarySquadName": "CORP",
+      "csr": "77",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2026-11-03T03:00:00Z",
+          "id": "1791200664301",
+          "dataFim": "2026-12-03T03:00:00Z",
+          "tipo": "Férias"
+        }
+      ],
+      "status": "Ativo",
+      "squadRole": "Developer",
+      "rcProfile": "",
+      "dataInicio": "2024-07-03T03:00:00Z",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "un": ""
+    },
+    {
+      "_id": "y6E7njZl8Id974SmW74pnJZdDUf1",
+      "status": "Ativo",
+      "id": "y6E7njZl8Id974SmW74pnJZdDUf1",
+      "perfilRatecard": "Analista Funcional Generalista",
+      "rcSeniority": "Sênior",
+      "createdAt": "2026-11-07T15:26:59.708Z",
+      "foundation": "PJ Independente",
+      "role": "user",
+      "shortName": "Sheyla",
+      "squadRoles": [],
+      "dataFimContrato": "2027-02-28T03:00:00Z",
+      "updatedAt": "2026-12-15T20:37:18.988Z",
+      "csr": "74,5",
+      "contract": "Subcontratado",
+      "rc": "172,30",
+      "email": "sheyla@belome.com",
+      "projectCode": "EXT-301785-00168",
+      "displayName": "Sheyla (Cristina) Belome Thiago",
+      "dataInicio": "2026-02-09T03:00:00Z",
+      "tempPassword": "ibrem607Aa1@"
+    },
+    {
+      "_id": "I3SEqqVb0fhPvniQDfUo0QP0ptn2",
+      "hardSkills": [
+        "ava",
+        "Maven",
+        "PHP",
+        "Git",
+        "Docker",
+        "SharePoint",
+        "Swift",
+        "Python"
+      ],
+      "csr": "72.5",
+      "foundation": "",
+      "status": "Ativo",
+      "uf": "PR",
+      "clienteId": "CT38030",
+      "primarySquadRole": "Developer",
+      "squads": [
+        {
+          "squadName": "CORP",
+          "role": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "updatedAt": "2026-11-07T14:16:30.668Z",
+      "perfilNTT": "DEV",
+      "squadRoleId": "55ndTFGxJaFbOK7mPN3M",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squadRoleId": "55ndTFGxJaFbOK7mPN3M",
+          "squad": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "tempPassword": "cnlmnky6Aa1@",
+      "perfilRatecard": "",
+      "squad": "CORP",
+      "displayName": "Rodiney Branta",
+      "projectCode": "EXT-301785-00177",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "sapId": "215468",
+      "senioridade": "Pleno",
+      "clienteEmail": "rodiney.branta_ext@cpfl.com.br",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "shortName": "Rodiney",
+      "contrato": "GDNe",
+      "profile": "",
+      "contato": "(41) 99879-9182",
+      "un": "",
+      "contract": "GDNe",
+      "createdAt": "2026-07-14T22:05:46.300Z",
+      "dataNascimento": "1990-09-01T03:00:00Z",
+      "squadRole": "Developer",
+      "dataInicio": "2023-05-17T03:00:00Z",
+      "cidade": "Londrina",
+      "rcSeniority": "Pleno",
+      "rcProfile": "",
+      "rc": "72.5",
+      "email": "robranta@emeal.nttdata.com",
+      "seniority": "Pleno",
+      "role": "user",
+      "primarySquadName": "CORP"
+    },
+    {
+      "_id": "mwnxQeLM79SJxkSem4WBgPh4fE03",
+      "email": "sidnei.ferreiraoliveira@emeal.nttdata.com",
+      "squadRole": "Developer",
+      "primarySquadRole": "Developer",
+      "squad": "AGV",
+      "updatedAt": "2026-11-07T13:28:31.778Z",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Sidnei Ferreira de Oliveira",
+      "primarySquadName": "AGV",
+      "squadRoles": [
+        {
+          "squad": "AGV",
+          "squadRole": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadRoleId": "68Cqm0FEccfpZ4JmyepF"
+        }
+      ],
+      "squads": [
+        {
+          "role": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadName": "AGV"
+        }
+      ],
+      "perfilNTT": "Engineering - Engineer",
+      "id": "mwnxQeLM79SJxkSem4WBgPh4fE03",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "squadRoleId": "68Cqm0FEccfpZ4JmyepF",
+      "contract": "Consultoria",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "status": "Ativo",
+      "foundation": "EAPPS",
+      "sapId": "207991",
+      "tempPassword": "7kcum5o8Aa1@",
+      "role": "user",
+      "shortName": "Sidnei ",
+      "createdAt": "2026-10-02T19:01:12.172Z",
+      "csr": "104,7"
+    },
+    {
+      "_id": "a6Fi06k4UmToZmoMkIZEbAbPyXg1",
+      "contato": "(11) 97085-2369",
+      "primarySquadRole": "Developer",
+      "dataNascimento": null,
+      "profile": "",
+      "sapId": "224375",
+      "foundation": "",
+      "shortName": "Diego",
+      "squadId": "WkbwjLOSPRmH0TLGREpq",
+      "createdAt": "2026-07-14T22:05:15.174Z",
+      "hardSkills": [
+        "C#",
+        "DOTNET Framework",
+        ".Net Core",
+        ".NET 6+",
+        "EF Core",
+        "EF",
+        "AspNet MVC",
+        "Jquery",
+        "javascript",
+        "DDD",
+        "SQL Server",
+        "PL SQL",
+        "Angular"
+      ],
+      "squadRoleId": "uh3B6xH179buv7rZL3fG",
+      "squadRole": "Developer",
+      "email": "dlunafer@emeal.nttdata.com",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squad": "GMP",
+          "squadId": "WkbwjLOSPRmH0TLGREpq",
+          "squadRoleId": "uh3B6xH179buv7rZL3fG"
+        }
+      ],
+      "rcProfile": "",
+      "uf": "",
+      "primarySquadId": "WkbwjLOSPRmH0TLGREpq",
+      "contract": "GDNe",
+      "tempPassword": "tgcrkjwgAa1@",
+      "cidade": "",
+      "seniority": "Pleno",
+      "contrato": "GDNe",
+      "journeyPeriods": [],
+      "rc": "87",
+      "clienteEmail": "diego.lunaferreira@cpflenergia.onmicrosoft.com",
+      "status": "Ativo",
+      "csr": "87",
+      "role": "user",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Diego Luna Ferreira",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "primarySquadName": "GMP",
+      "senioridade": "Pleno",
+      "clienteId": "CT42292",
+      "updatedAt": "2026-11-07T14:28:39.151Z",
+      "squad": "GMP",
+      "un": "",
+      "perfilNTT": "DEV",
+      "squads": [
+        {
+          "squadId": "WkbwjLOSPRmH0TLGREpq",
+          "role": "Developer",
+          "squadName": "GMP"
+        }
+      ],
+      "dataInicio": null,
+      "rcSeniority": "Pleno"
+    },
+    {
+      "_id": "vluRFVYTXdfjvvkSXoNnaOJPFAp2",
+      "tempPassword": "ofwdjobuAa1@",
+      "status": "Ativo",
+      "id": "vluRFVYTXdfjvvkSXoNnaOJPFAp2",
+      "primarySquadRole": "Developer",
+      "updatedAt": "2026-11-07T14:15:30.568Z",
+      "contract": "GDNe",
+      "squads": [
+        {
+          "squadName": "AGV",
+          "role": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S"
+        }
+      ],
+      "squadRoleId": "dfzRRwV8c7LOeRQmcC1Y",
+      "squad": "AGV",
+      "perfilRatecard": "Analista Desenvolvedor - APIs",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "role": "user",
+      "perfilNTT": "GDN-e - CSS - TECHNICAL SENIOR SPECIALIST",
+      "journeyPeriods": [
+        {
+          "id": "1790967214246",
+          "dataFim": "2026-11-07T03:00:00Z",
+          "tipo": "Férias",
+          "dataInicio": "2026-10-19T03:00:00Z"
+        }
+      ],
+      "sapId": "211557",
+      "createdAt": "2026-10-02T18:51:09.215Z",
+      "squadRoles": [
+        {
+          "squad": "AGV",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadRole": "Developer",
+          "squadRoleId": "dfzRRwV8c7LOeRQmcC1Y"
+        }
+      ],
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "shortName": "Leandro",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Leandro Caetano da Silva",
+      "email": "lcaetans@emeal.nttdata.com",
+      "squadRole": "Developer",
+      "rcSeniority": "Sênior",
+      "seniority": "Sênior",
+      "primarySquadName": "AGV",
+      "csr": "110",
+      "rc": "110"
+    },
+    {
+      "_id": "qdZysMwo4gUv9fhqF5pFW736pU43",
+      "squadId": "DBLmZKBRGQhCna1b3RYR",
+      "csr": "124,36",
+      "primarySquadName": "PP",
+      "rcSeniority": "",
+      "contract": "Consultoria",
+      "profile": "",
+      "rc": "",
+      "status": "Ativo",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "PP",
+          "squadId": "DBLmZKBRGQhCna1b3RYR"
+        }
+      ],
+      "squad": "PP",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Solange Vilas (Boas) Magalhaes (Frota)",
+      "updatedAt": "2026-11-07T13:29:03.428Z",
+      "un": "",
+      "foundation": "EAPPS",
+      "createdAt": "2026-07-14T22:05:49.012Z",
+      "tempPassword": "33xvbi2jAa1@",
+      "shortName": "Solange",
+      "role": "user",
+      "dataNascimento": "1985-12-14T00:00:00Z",
+      "primarySquadRole": "Developer",
+      "squadRoleId": "gkA7aSbI8YcuYh7Ebc6x",
+      "sapId": "150012",
+      "cidade": "São Paulo",
+      "email": "svilasma@emeal.nttdata.com",
+      "seniority": "",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "id": "1790967108646",
+          "dataFim": "2027-06-03T03:00:00Z",
+          "dataInicio": "2027-05-03T03:00:00Z"
+        }
+      ],
+      "rcProfile": "",
+      "primarySquadId": "DBLmZKBRGQhCna1b3RYR",
+      "squadRoles": [
+        {
+          "squadId": "DBLmZKBRGQhCna1b3RYR",
+          "squadRole": "Developer",
+          "squad": "PP",
+          "squadRoleId": "gkA7aSbI8YcuYh7Ebc6x"
+        }
+      ],
+      "uf": "SP",
+      "squadRole": "Developer"
+    },
+    {
+      "_id": "gtsv8JMB9eZEjdQ75V2C0BDpyFa2",
+      "contract": "GDNe",
+      "cidade": "Paulista",
+      "dataNascimento": "2000-02-09T02:00:00Z",
+      "contrato": "GDNe",
+      "squadRoleId": "48FQio8w1gVUxmf5zKrB",
+      "uf": "PE",
+      "squad": "ARQ",
+      "csr": "",
+      "perfilNTT": "SRE",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2026-08-10T03:00:00Z",
+          "dataFim": "2027-02-10T03:00:00Z",
+          "tipo": "Atestado",
+          "id": "1791200456771"
+        }
+      ],
+      "role": "user",
+      "profile": "",
+      "primarySquadId": "FaZgBWbeHy9gQfjU29m7",
+      "primarySquadName": "ARQ",
+      "updatedAt": "2026-11-07T14:24:49.213Z",
+      "dataInicio": "2025-10-13T03:00:00Z",
+      "squadId": "FaZgBWbeHy9gQfjU29m7",
+      "rcSeniority": "",
+      "shortName": "Gabriella",
+      "perfilRatecard": "Engenheiro DevSecOps (Cloud e OnPremisse)",
+      "createdAt": "2026-07-14T22:05:24.420Z",
+      "rc": "",
+      "squads": [
+        {
+          "squadName": "ARQ",
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "role": "Developer"
+        }
+      ],
+      "tempPassword": "je2cay5cAa1@",
+      "foundation": "",
+      "sapId": "287485",
+      "senioridade": "Júnior",
+      "primarySquadRole": "Developer",
+      "seniority": "",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squad": "ARQ",
+          "squadRoleId": "48FQio8w1gVUxmf5zKrB",
+          "squadId": "FaZgBWbeHy9gQfjU29m7"
+        }
+      ],
+      "un": "",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Gabriella Santos Rodrigues Da Silva De Moura",
+      "email": "grodrmou@emeal.nttdata.com",
+      "status": "Inativo",
+      "squadRole": "Developer",
+      "rcProfile": ""
+    },
+    {
+      "_id": "2DzHmzeflcNqPPPnYZQ2npcG13i1",
+      "squadId": "DBLmZKBRGQhCna1b3RYR",
+      "seniority": "",
+      "cidade": "Campinas",
+      "dataNascimento": "1993-08-10T00:00:00Z",
+      "csr": "111,5",
+      "primarySquadName": "PP",
+      "rcSeniority": "",
+      "profile": "",
+      "squadRole": "GP",
+      "tempPassword": "e35kug6mAa1@",
+      "squad": "PP",
+      "foundation": null,
+      "rcProfile": "",
+      "shortName": "Wilson",
+      "id": "2DzHmzeflcNqPPPnYZQ2npcG13i1",
+      "primarySquadId": "DBLmZKBRGQhCna1b3RYR",
+      "squadRoles": [
+        {
+          "squadRole": "GP",
+          "squad": "PP",
+          "squadId": "DBLmZKBRGQhCna1b3RYR",
+          "squadRoleId": "6fP70PW50UyXdothnEsE"
+        },
+        {
+          "squadRole": "Functional",
+          "squadId": "M7Snn7HFci8KALzYL8rO",
+          "squad": "GOVERNANÇA",
+          "squadRoleId": "f4rAG4OB8pfJvgn0wMtp"
+        }
+      ],
+      "uf": "SP",
+      "createdAt": "2026-07-14T19:20:36.544Z",
+      "journeyPeriods": [
+        {
+          "id": "1793801552108",
+          "tipo": "Férias",
+          "dataFim": "2027-01-03T03:00:00Z",
+          "dataInicio": "2026-12-26T03:00:00Z"
+        }
+      ],
+      "role": "admin",
+      "displayName": "Wilson Marto Filho",
+      "projectCode": "EXT-301785-00177",
+      "contract": "GDNe",
+      "rc": "",
+      "perfilNTT": null,
+      "primarySquadRole": "GP",
+      "squadRoleId": "6fP70PW50UyXdothnEsE",
+      "squads": [
+        {
+          "squadId": "DBLmZKBRGQhCna1b3RYR",
+          "squadName": "PP",
+          "role": "GP"
+        },
+        {
+          "squadId": "M7Snn7HFci8KALzYL8rO",
+          "squadName": "GOVERNANÇA",
+          "role": "Functional"
+        }
+      ],
+      "perfilRatecard": null,
+      "email": "wmartofi@emeal.nttdata.com",
+      "updatedAt": "2026-11-07T14:27:46.283Z",
+      "sapId": "204662",
+      "un": "",
+      "status": "Ativo",
+      "dataInicio": null,
+      "photoURL": "https://firebasestorage.googleapis.com/v0/b/sgt-renato.firebasestorage.app/o/profiles%2F2DzHmzeflcNqPPPnYZQ2npcG13i1?alt=media&token=c0d1b883-5fc2-4d9d-8261-608d11f953e6"
+    },
+    {
+      "_id": "D6YPyf7uCtXaeympNFeRc2z3kH12",
+      "updatedAt": "2026-12-15T20:22:59.989Z",
+      "id": "D6YPyf7uCtXaeympNFeRc2z3kH12",
+      "projectCode": "EXT-301785-00167",
+      "displayName": "Daniel Marcos Vilela",
+      "status": "Ativo",
+      "dataFimContrato": "2027-01-19T03:00:00Z",
+      "role": "user",
+      "foundation": "4Solutions",
+      "tempPassword": "fouf85edAa1@",
+      "contract": "Subcontratado",
+      "email": "daniel@rpa.com",
+      "squadRoles": [],
+      "createdAt": "2026-11-23T18:21:18.850Z",
+      "dataInicio": "2026-10-19T03:00:00Z",
+      "csr": "85",
+      "shortName": "Daniel"
+    },
+    {
+      "_id": "8CRHQchllJfd4eqofoS2Nh1OUxz1",
+      "createdAt": "2026-11-07T18:12:00.588Z",
+      "squadRoles": [],
+      "id": "8CRHQchllJfd4eqofoS2Nh1OUxz1",
+      "status": "Inativo",
+      "role": "admin",
+      "shortName": "Alexandre Losada",
+      "displayName": "Alexandre Lucas Losada",
+      "updatedAt": "2026-12-03T13:15:21.350Z",
+      "tempPassword": "gjlwge7cAa1@",
+      "email": "alucaslo@emeal.nttdata.com"
+    },
+    {
+      "_id": "BMYkYDhfbdW4Jl7UAp0udVupqS52",
+      "squadRoles": [],
+      "seniority": "Especialista",
+      "rc": "295",
+      "contract": "Subcontratado",
+      "updatedAt": "2026-11-27T16:45:47.298Z",
+      "cidade": "Rio de Janeiro",
+      "sapId": "",
+      "displayName": "Andre de Brito Ribeiro",
+      "projectCode": "EXT-301785-00168",
+      "tempPassword": "ml646vqsAa1@",
+      "dataInicio": "2026-07-31T03:00:00Z",
+      "createdAt": "2026-09-29T17:28:56.282Z",
+      "uf": "RJ",
+      "dataNascimento": "1996-08-05T03:00:00Z",
+      "email": "anbrribe@emeal.nttdata.com",
+      "csr": "249",
+      "id": "BMYkYDhfbdW4Jl7UAp0udVupqS52",
+      "status": "Ativo",
+      "shortName": "Andre",
+      "rcSeniority": "Especialista",
+      "dataFimContrato": null,
+      "role": "user",
+      "foundation": "Arpha"
+    },
+    {
+      "_id": "dtF5SDraOIQThCtTGB0UHglcafh2",
+      "shortName": "Roberto",
+      "createdAt": "2026-07-16T15:15:05.806Z",
+      "squadRoleId": "bJeAhQVxsP2d5fvQX2KK",
+      "un": "",
+      "foundation": null,
+      "cidade": null,
+      "csr": "279",
+      "rc": "279",
+      "primarySquadRole": "Scrum Master",
+      "seniority": "",
+      "squadRoles": [
+        {
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "squad": "ARQ",
+          "squadRoleId": "bJeAhQVxsP2d5fvQX2KK",
+          "squadRole": "Scrum Master"
+        }
+      ],
+      "squadRole": "Scrum Master",
+      "photoURL": "https://firebasestorage.googleapis.com/v0/b/sgt-renato.firebasestorage.app/o/profiles%2FdtF5SDraOIQThCtTGB0UHglcafh2?alt=media&token=72b97256-44a9-4577-b6e5-c3e9d319e618",
+      "squad": "ARQ",
+      "rcProfile": "",
+      "perfilRatecard": null,
+      "uf": "SP",
+      "primarySquadId": "FaZgBWbeHy9gQfjU29m7",
+      "sapId": "257425",
+      "tempPassword": "bufd6fklAa1@",
+      "rcSeniority": "",
+      "squads": [
+        {
+          "role": "Scrum Master",
+          "squadName": "ARQ",
+          "squadId": "FaZgBWbeHy9gQfjU29m7"
+        }
+      ],
+      "dataNascimento": null,
+      "perfilNTT": null,
+      "status": "Ativo",
+      "role": "admin",
+      "profile": "",
+      "contract": "GDNe",
+      "dataInicio": null,
+      "updatedAt": "2026-11-07T14:29:44.510Z",
+      "primarySquadName": "ARQ",
+      "displayName": "Roberto Jun Ohara",
+      "projectCode": "EXT-301785-00177",
+      "squadId": "FaZgBWbeHy9gQfjU29m7",
+      "email": "roberto.junohara@emeal.nttdata.com"
+    },
+    {
+      "_id": "5sbJJmBN8VSN407M6cZYtqg3fRs1",
+      "dataInicio": "2024-11-11T03:00:00Z",
+      "squadRoleId": "TM4FDnimNlVlVHn5qSe8",
+      "squads": [
+        {
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadName": "AGV",
+          "role": "Developer"
+        }
+      ],
+      "dataFimContrato": "2027-05-31T03:00:00Z",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "csr": "100",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "tempPassword": "9k8hw5uyAa1@",
+      "uf": "SC",
+      "id": "5sbJJmBN8VSN407M6cZYtqg3fRs1",
+      "email": "lulermen@emeal.nttdata.com",
+      "primarySquadName": "AGV",
+      "updatedAt": "2026-12-15T20:32:09.129Z",
+      "contract": "Subcontratado",
+      "status": "Ativo",
+      "role": "user",
+      "cidade": "Florianópilis",
+      "shortName": "Lucas",
+      "createdAt": "2026-10-02T18:57:52.602Z",
+      "squadRoles": [
+        {
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadRole": "Developer",
+          "squadRoleId": "TM4FDnimNlVlVHn5qSe8",
+          "squad": "AGV"
+        }
+      ],
+      "squadRole": "Developer",
+      "foundation": "CFLOW",
+      "squad": "AGV",
+      "primarySquadRole": "Developer",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Lucas Lermen",
+      "rc": "100"
+    },
+    {
+      "_id": "oJn71vEMc1PHAp9WcS0YnLScl7w1",
+      "role": "user",
+      "clienteId": "CT35390",
+      "status": "Ativo",
+      "primarySquadName": "CORP",
+      "foundation": "EAPPS",
+      "rc": "100.97000000000001",
+      "updatedAt": "2026-11-07T13:21:24.428Z",
+      "sapId": "201156",
+      "clienteEmail": "ct35390@cpfl.com.br",
+      "hardSkills": [
+        "AA360",
+        "Power Automate",
+        "Power Automate desktop."
+      ],
+      "dataNascimento": "1991-02-28T03:00:00Z",
+      "contract": "Consultoria",
+      "perfilNTT": "Desenvolvedor",
+      "contrato": "Consultoria",
+      "un": "",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2026-12-14T03:00:00Z",
+          "id": "1791200687936",
+          "dataFim": "2026-12-21T03:00:00Z",
+          "tipo": "Férias"
+        }
+      ],
+      "profile": "",
+      "squadRoleId": "pzzfTx3C5s5kQGXhTLg2",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "email": "fcamilol@emeal.nttdata.com",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "squadRoles": [
+        {
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRoleId": "pzzfTx3C5s5kQGXhTLg2",
+          "squadRole": "Developer",
+          "squad": "CORP"
+        }
+      ],
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "squadRole": "Developer",
+      "projectCode": "EXT-301785-00167",
+      "displayName": "Francisco (Jonas) Camilo",
+      "rcProfile": "",
+      "senioridade": "Pleno",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "seniority": "Pleno",
+      "primarySquadRole": "Developer",
+      "dataInicio": "2021-05-19T03:00:00Z",
+      "uf": "MG",
+      "rcSeniority": "Pleno",
+      "squad": "CORP",
+      "csr": " 106,93 ",
+      "shortName": "Francisco",
+      "createdAt": "2026-07-14T22:05:20.535Z",
+      "tempPassword": "tor7e28pAa1@",
+      "cidade": "Uberlândia"
+    },
+    {
+      "_id": "BKEvZCKCQlbgnfnUZgeI1HktMii2",
+      "createdAt": "2026-12-07T15:29:14.195Z",
+      "role": "user",
+      "shortName": "Matias",
+      "dataInicio": "2026-10-21T03:00:00Z",
+      "squadRoles": [],
+      "displayName": "Matias Gonzalves Nascimento",
+      "projectCode": "EXT-301785-00168",
+      "tempPassword": "oxkrsin9Aa1@",
+      "email": "Matias12.GonzalvezNascimento.sa@emeal.nttdata.com",
+      "status": "Ativo",
+      "foundation": "CFLOW",
+      "updatedAt": "2026-12-15T20:30:14.886Z",
+      "contract": "Subcontratado",
+      "dataFimContrato": "2027-01-21T03:00:00Z",
+      "id": "BKEvZCKCQlbgnfnUZgeI1HktMii2"
+    },
+    {
+      "_id": "oljBVRL5wffRPhybINkrTv0e5PD3",
+      "perfilNTT": "Desenvolvedor",
+      "csr": "88",
+      "status": "Ativo",
+      "sapId": "228493",
+      "uf": "PE",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "dataInicio": "2026-09-21T03:00:00Z",
+          "dataFim": "2026-10-06T03:00:00Z",
+          "id": "1791199442351"
+        }
+      ],
+      "clienteId": "CT31220",
+      "contato": "(81) 99752-0733",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "updatedAt": "2026-11-07T14:18:06.969Z",
+      "profile": "",
+      "rcSeniority": "Pleno",
+      "primarySquadRole": "Developer",
+      "contrato": "GDNe",
+      "tempPassword": "u1zropolAa1@",
+      "dataInicio": "2022-09-19T00:00:00Z",
+      "dataNascimento": "2001-10-08T00:00:00Z",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Anderthonn Luyz Melo Gomes Batista",
+      "email": "amelobat@emeal.nttdata.com",
+      "contract": "GDNe",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadName": "CORP"
+        }
+      ],
+      "senioridade": "Pleno",
+      "clienteEmail": "anderthonn.batista_ext@cpfl.com.br",
+      "squadRoleId": "OKvHXQ89ceo5elOBf6F3",
+      "seniority": "Pleno",
+      "un": "",
+      "squadRole": "Developer",
+      "foundation": "",
+      "hardSkills": [
+        "C#",
+        ".NET",
+        "VB.NET",
+        "Angular",
+        "SQL",
+        "HTML",
+        "CSS",
+        "JavaScritp",
+        "Azure",
+        "PostgreSQL",
+        "Oracle",
+        "MSSQL."
+      ],
+      "rcProfile": "",
+      "rc": "88",
+      "shortName": "Anderthonn",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "squadRoles": [
+        {
+          "squad": "CORP",
+          "squadRoleId": "OKvHXQ89ceo5elOBf6F3",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRole": "Developer"
+        }
+      ],
+      "createdAt": "2026-07-14T22:05:06.888Z",
+      "primarySquadName": "CORP",
+      "cidade": "São Lourenço da Mata",
+      "role": "user",
+      "squad": "CORP"
+    },
+    {
+      "_id": "VsuNWF9fn9PCBoLvAPKKZZgRCC03",
+      "foundation": "",
+      "seniority": "Pleno",
+      "hardSkills": [
+        "SQL",
+        ".NET",
+        "JS",
+        "Java"
+      ],
+      "squadRole": "Developer",
+      "squad": "CORP",
+      "rcProfile": "",
+      "uf": "RS",
+      "shortName": "Luciana",
+      "primarySquadName": "CORP",
+      "createdAt": "2026-07-14T22:05:38.688Z",
+      "role": "user",
+      "contrato": "GDNe",
+      "squadRoleId": "RHYYrWhGGUEHtz8m7mwh",
+      "clienteEmail": "luciana.costa_ext@cpfl.com.br",
+      "contract": "GDNe",
+      "perfilRatecard": "",
+      "cidade": "Porto Alegre",
+      "squadRoles": [
+        {
+          "squadRoleId": "RHYYrWhGGUEHtz8m7mwh",
+          "squad": "CORP",
+          "squadRole": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "perfilNTT": "DEV",
+      "displayName": "Luciana Rocha Costa",
+      "projectCode": "EXT-301785-00177",
+      "status": "Ativo",
+      "tempPassword": "czcywq1tAa1@",
+      "csr": "73.5",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "senioridade": "Pleno",
+      "clienteId": "CT31707",
+      "un": "",
+      "email": "lrochcos@emeal.nttdata.com",
+      "updatedAt": "2026-11-07T14:18:32.993Z",
+      "dataInicio": "2022-10-17T03:00:00Z",
+      "dataNascimento": "1995-01-07T02:00:00Z",
+      "sapId": "229582",
+      "rcSeniority": "Pleno",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "primarySquadRole": "Developer",
+      "rc": "73.5",
+      "contato": "(67) 99265-6973",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadName": "CORP"
+        }
+      ],
+      "profile": ""
+    },
+    {
+      "_id": "Q5zxKLaIrvacHuvxYddYOdzCtNf1",
+      "rcSeniority": "",
+      "cidade": "Recife",
+      "uf": "PE",
+      "profile": "",
+      "foundation": "",
+      "role": "user",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "senioridade": "Júnior",
+      "tempPassword": "m2c1mhn5Aa1@",
+      "displayName": "Maycon Leandro Da Silva",
+      "squadRoles": [],
+      "updatedAt": "2026-10-05T15:26:45.313Z",
+      "csr": "",
+      "perfilNTT": "CJ - CENTERS JUNIOR",
+      "contrato": "GDNe",
+      "contract": "GDNe",
+      "email": "mleandrs@emeal.nttdata.com",
+      "un": "",
+      "shortName": "Maycon",
+      "createdAt": "2026-07-14T22:05:39.933Z",
+      "rc": "",
+      "rcProfile": "",
+      "sapId": "",
+      "dataInicio": "2022-10-17T03:00:00Z",
+      "seniority": "",
+      "status": "Inativo",
+      "dataNascimento": "1992-06-13T03:00:00Z"
+    },
+    {
+      "_id": "17oto8fvRuN6rWHxND8TDW9XRNN2",
+      "csr": "100",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Dener Lermen",
+      "rc": "308,34",
+      "status": "Ativo",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "sapId": "",
+      "seniority": "",
+      "dataInicio": "2026-02-01T00:00:00Z",
+      "senioridade": "Espec",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "primarySquadName": "AGV",
+      "squadRole": "Líder Técnico",
+      "profile": "",
+      "rcProfile": "",
+      "shortName": "Dener",
+      "rcSeniority": "Especialista",
+      "createdAt": "2026-07-14T22:05:13.802Z",
+      "dataNascimento": "1994-05-14T00:00:00Z",
+      "un": "",
+      "contrato": "Subcontratado",
+      "email": "delermen@emeal.nttdata.com",
+      "contract": "Subcontratado",
+      "squads": [
+        {
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "role": "Líder Técnico",
+          "squadName": "AGV"
+        }
+      ],
+      "perfilNTT": "",
+      "dataFimContrato": "2027-04-30T03:00:00Z",
+      "primarySquadRole": "Líder Técnico",
+      "squadRoles": [
+        {
+          "squad": "AGV",
+          "squadRoleId": "p5vpj68mLg67PNDnSjF2",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadRole": "Líder Técnico"
+        }
+      ],
+      "updatedAt": "2026-12-15T20:31:30.400Z",
+      "uf": "SC",
+      "tempPassword": "ngtts977Aa1@",
+      "foundation": "CFLOW",
+      "perfilRatecard": "Arquiteto de Software",
+      "squadRoleId": "p5vpj68mLg67PNDnSjF2",
+      "cidade": "Floripa",
+      "role": "user",
+      "squad": "AGV"
+    },
+    {
+      "_id": "FUuG2CrKDTOW5sbcWgI61ChZMGO2",
+      "squadRole": "Developer",
+      "squad": "GMP",
+      "role": "user",
+      "rcProfile": "",
+      "status": "Inativo",
+      "seniority": "",
+      "squadRoleId": "Ud0eolV8tsMiooGtBATY",
+      "primarySquadName": "GMP",
+      "un": "",
+      "primarySquadId": "WkbwjLOSPRmH0TLGREpq",
+      "csr": "136,5",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squad": "GMP",
+          "squadRoleId": "Ud0eolV8tsMiooGtBATY",
+          "squadId": "WkbwjLOSPRmH0TLGREpq"
+        }
+      ],
+      "foundation": "",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "GMP",
+          "squadId": "WkbwjLOSPRmH0TLGREpq"
+        }
+      ],
+      "dataNascimento": "1989-10-16T02:00:00Z",
+      "shortName": "Wallace",
+      "rc": "",
+      "createdAt": "2026-07-14T22:05:52.867Z",
+      "primarySquadRole": "Developer",
+      "dataInicio": "2025-05-05T03:00:00Z",
+      "tempPassword": "l0imflbwAa1@",
+      "updatedAt": "2026-11-07T14:23:49.704Z",
+      "email": "wsantosp@emeal.nttdata.com",
+      "rcSeniority": "",
+      "perfilNTT": "DEV",
+      "uf": "RJ",
+      "displayName": "Wallace Dos Santos Pessanha",
+      "projectCode": "EXT-301785-00177",
+      "senioridade": "",
+      "profile": "",
+      "perfilRatecard": "",
+      "contract": "GDNe",
+      "cidade": "São Gonçalo",
+      "sapId": "279296",
+      "squadId": "WkbwjLOSPRmH0TLGREpq",
+      "contrato": "GDNe"
+    },
+    {
+      "_id": "GpeEJGRkIThgqyD30l9rGSY3hxx2",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "profile": "",
+      "un": "",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ],
+      "contato": "(48) 98480-3272",
+      "displayName": "Guilherme Silveira Vieira",
+      "projectCode": "EXT-301785-00176",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2026-12-28T03:00:00Z",
+          "tipo": "Férias",
+          "id": "1791200529290",
+          "dataFim": "2027-01-01T03:00:00Z"
+        }
+      ],
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "squadRoles": [
+        {
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRoleId": "Ot2mlozc0ESBxWq92AZx",
+          "squad": "CORP",
+          "squadRole": "Developer"
+        }
+      ],
+      "senioridade": "Júnior",
+      "squad": "CORP",
+      "rc": "65.5",
+      "hardSkills": [
+        "Banco de dados",
+        "python",
+        "jira",
+        "kanban",
+        "automação ."
+      ],
+      "perfilNTT": "N1",
+      "dataNascimento": "2001-02-26T03:00:00Z",
+      "foundation": "",
+      "status": "Ativo",
+      "clienteId": "CT34841",
+      "rcSeniority": "Júnior",
+      "updatedAt": "2026-11-07T14:25:25.767Z",
+      "role": "user",
+      "primarySquadRole": "Developer",
+      "clienteEmail": "guilherme.vieira@cpflenergia.onmicrosoft.com",
+      "shortName": "Guilherme",
+      "cidade": "Florianopolis",
+      "createdAt": "2026-07-14T22:05:28.112Z",
+      "dataInicio": "2024-02-12T03:00:00Z",
+      "tempPassword": "5y95184pAa1@",
+      "uf": "SC",
+      "email": "gsilveiv@emeal.nttdata.com",
+      "seniority": "Júnior",
+      "csr": "65.5",
+      "primarySquadName": "CORP",
+      "sapId": "256665",
+      "squadRoleId": "Ot2mlozc0ESBxWq92AZx",
+      "squadRole": "Developer",
+      "contract": "GDNe",
+      "perfilRatecard": "",
+      "rcProfile": "",
+      "contrato": "GDNe"
+    },
+    {
+      "_id": "Kb1r4yQZJobzxYzrJVwparvaQAB2",
+      "squadRoles": [],
+      "status": "Inativo",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Isabela Salvador",
+      "csr": "54",
+      "updatedAt": "2026-12-16T11:09:46.825Z",
+      "email": "isabela@salvador.com",
+      "role": "user",
+      "id": "Kb1r4yQZJobzxYzrJVwparvaQAB2",
+      "rcSeniority": "Júnior",
+      "createdAt": "2026-11-07T15:21:56.708Z",
+      "shortName": "Isabela Salvador",
+      "rc": "103,69",
+      "foundation": "LIC",
+      "contract": "Subcontratado",
+      "tempPassword": "d1lgs3awAa1@"
+    },
+    {
+      "_id": "nUA6mbL8H5dLhBagN6PZj6qU0aC3",
+      "squads": [
+        {
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "role": "Developer",
+          "squadName": "CORP"
+        }
+      ],
+      "profile": "",
+      "contract": "Consultoria",
+      "contato": "(19) 98800-9308",
+      "csr": "94,19",
+      "contrato": "Consultoria",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "sapId": "206283",
+      "dataNascimento": "1995-12-13T02:00:00Z",
+      "uf": "SP",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2026-10-21T03:00:00Z",
+          "tipo": "Férias",
+          "id": "1792094976881",
+          "dataFim": "2026-10-21T03:00:00Z"
+        }
+      ],
+      "dataInicio": "2021-08-09T03:00:00Z",
+      "primarySquadName": "CORP",
+      "email": "vcintras@emeal.nttdata.com",
+      "perfilNTT": "DEV",
+      "fcmToken": "fqsEWsAH3AWzUVofIg3Ify:APA91bELa7lZs-xLtIGWVgi50piYJvGFS8bt4HgDBObGIdanBOftoSv4ycTSW_AJ7wItOmER-69d4DUNdRg6KjKc9qUnmeEoEh-NEuJmLLdcSX5YPILfMBw",
+      "updatedAt": "2026-11-07T13:29:40.902Z",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "squadRoleId": "6qmaRjKo7JfQPeXEHcx7",
+      "clienteEmail": "vinicius.dsantos_ext@cpfl.com.br",
+      "status": "Ativo",
+      "clienteId": "CT27465",
+      "createdAt": "2026-07-14T22:05:51.652Z",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "senioridade": "Júnior",
+      "foundation": "EAPPS",
+      "cidade": "Campinas",
+      "displayName": "Vinicius Cintra (Dos) Santos",
+      "projectCode": "EXT-301785-00177",
+      "tempPassword": "rqntchueAa1@",
+      "shortName": "Vinicius",
+      "role": "user",
+      "hardSkills": [
+        "SQL",
+        "C#(Básico)"
+      ],
+      "un": "",
+      "rcSeniority": "Júnior",
+      "squad": "CORP",
+      "seniority": "Júnior",
+      "rcProfile": "",
+      "rc": "94.19000000000001",
+      "squadRole": "Developer",
+      "squadRoles": [
+        {
+          "squad": "CORP",
+          "squadRole": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRoleId": "6qmaRjKo7JfQPeXEHcx7"
+        }
+      ],
+      "primarySquadRole": "Developer"
+    },
+    {
+      "_id": "inxFXtaJ79f45Ily8BUwkpwt2pj2",
+      "profile": "",
+      "squadRole": "Developer",
+      "dataNascimento": "2026-11-22T03:00:00Z",
+      "displayName": "Geuasley Miranda (De) Lima",
+      "projectCode": "EXT-301785-00168",
+      "csr": "120",
+      "squads": [
+        {
+          "squadName": "PP",
+          "role": "Developer",
+          "squadId": "DBLmZKBRGQhCna1b3RYR"
+        }
+      ],
+      "rc": "120",
+      "rcProfile": "",
+      "senioridade": "Sênior",
+      "squad": "PP",
+      "squadId": "DBLmZKBRGQhCna1b3RYR",
+      "seniority": "Sênior",
+      "primarySquadRole": "Developer",
+      "tempPassword": "45z0rv54Aa1@",
+      "un": "",
+      "primarySquadId": "DBLmZKBRGQhCna1b3RYR",
+      "rcSeniority": "Sênior",
+      "dataInicio": "2019-01-07T02:00:00Z",
+      "shortName": "Geuasley",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "dataInicio": "2026-10-26T03:00:00Z",
+          "dataFim": "2026-11-10T03:00:00Z",
+          "id": "1791386242696"
+        },
+        {
+          "tipo": "Férias",
+          "dataFim": "2026-12-30T03:00:00Z",
+          "id": "1791386292852",
+          "dataInicio": "2026-12-15T03:00:00Z"
+        }
+      ],
+      "createdAt": "2026-07-14T22:05:26.846Z",
+      "status": "Ativo",
+      "cidade": "Uberlândia",
+      "primarySquadName": "PP",
+      "email": "gmiranli@emeal.nttdata.com",
+      "updatedAt": "2026-12-03T13:53:16.833Z",
+      "foundation": "",
+      "perfilNTT": "DEV",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "uf": "MG",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squadRoleId": "Z44VByDkZ7YAk5hOKz8r",
+          "squad": "PP",
+          "squadId": "DBLmZKBRGQhCna1b3RYR"
+        }
+      ],
+      "squadRoleId": "Z44VByDkZ7YAk5hOKz8r",
+      "contract": "GDNe",
+      "sapId": "171349",
+      "role": "user",
+      "contrato": "GDNe"
+    },
+    {
+      "_id": "bBmasBeNeQOp1KvO9V0krqNDZnE2",
+      "clienteEmail": "CT35779@cpfl.com.br",
+      "uf": "RJ",
+      "sapId": "258285",
+      "primarySquadName": "CORP",
+      "shortName": "Cristiane",
+      "createdAt": "2026-07-14T22:05:12.333Z",
+      "squadRoleId": "M90wocnHy85k9X7J9Tq6",
+      "squadRole": "Developer",
+      "rcProfile": "",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "perfilRatecard": "",
+      "seniority": "Sênior",
+      "contato": "(21) 98558-9655",
+      "dataInicio": "2024-03-11T03:00:00Z",
+      "cidade": "Rio de Janeiro",
+      "profile": "",
+      "email": "colisilv@emeal.nttdata.com",
+      "csr": "123",
+      "rcSeniority": "Sênior",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "status": "Ativo",
+      "un": "",
+      "primarySquadRole": "Developer",
+      "contrato": "GDNe",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2026-12-28T03:00:00Z",
+          "tipo": "Férias",
+          "id": "1791200585698",
+          "dataFim": "2027-01-01T03:00:00Z"
+        },
+        {
+          "dataInicio": "2026-10-19T03:00:00Z",
+          "dataFim": "2026-10-19T03:00:00Z",
+          "tipo": "Folga",
+          "id": "1791675421905"
+        }
+      ],
+      "contract": "GDNe",
+      "foundation": "",
+      "senioridade": "Sênior",
+      "clienteId": "CT35779",
+      "rc": "123",
+      "squadRoles": [
+        {
+          "squad": "CORP",
+          "squadRoleId": "M90wocnHy85k9X7J9Tq6",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRole": "Developer"
+        }
+      ],
+      "projectCode": "EXT-301785-00176",
+      "displayName": "Cristiane Oliveira Da Silva",
+      "role": "user",
+      "dataNascimento": "1979-10-19T03:00:00Z",
+      "updatedAt": "2026-11-07T14:26:54.817Z",
+      "perfilNTT": "Desenvolvedor",
+      "squad": "CORP",
+      "tempPassword": "hp1ejw3zAa1@",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue"
+        }
+      ]
+    },
+    {
+      "_id": "nUdlzvRGLVZxd960PfudOABOsWb2",
+      "dataNascimento": "1996-05-30T00:00:00Z",
+      "clienteEmail": "diego.costa_ext@cpfl.com.br",
+      "csr": "150.5",
+      "status": "Ativo",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "squads": [
+        {
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadName": "AGV",
+          "role": "Developer"
+        }
+      ],
+      "squad": "AGV",
+      "clienteId": "CT32521",
+      "updatedAt": "2026-11-07T14:19:30.752Z",
+      "dataInicio": null,
+      "primarySquadName": "AGV",
+      "journeyPeriods": [
+        {
+          "id": "1790964161340",
+          "dataFim": "2026-11-30T03:00:00Z",
+          "dataInicio": "2026-11-20T03:00:00Z",
+          "tipo": "Férias"
+        }
+      ],
+      "contract": "GDNe",
+      "perfilNTT": "CLS - TECHNICAL LEADER SPECIALIST",
+      "squadRoleId": "KY9ESE1BvSjM9bzxyPSb",
+      "uf": "SC",
+      "contrato": "GDNe",
+      "senioridade": "Sênior",
+      "hardSkills": [
+        "PHP",
+        "JS",
+        "TS",
+        "React",
+        "C#(pouco)",
+        "twig"
+      ],
+      "role": "user",
+      "foundation": "",
+      "displayName": "Diego Souza Costa",
+      "projectCode": "EXT-301785-00177",
+      "rc": "150.5",
+      "perfilRatecard": "Acquia Developer",
+      "shortName": "Diego",
+      "sapId": "232968",
+      "createdAt": "2026-07-14T22:05:16.450Z",
+      "rcSeniority": "Sênior",
+      "profile": "",
+      "squadRole": "Developer",
+      "cidade": "Criciúma",
+      "email": "dsouzcos@emeal.nttdata.com",
+      "contato": "(48) 99610-9497",
+      "primarySquadRole": "Developer",
+      "rcProfile": "",
+      "seniority": "Sênior",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "squadRoles": [
+        {
+          "squadRoleId": "KY9ESE1BvSjM9bzxyPSb",
+          "squadRole": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squad": "AGV"
+        }
+      ],
+      "un": "",
+      "tempPassword": "teztzp42Aa1@"
+    },
+    {
+      "_id": "6dfEG9oDuVhgCAf4TamUjyl45p13",
+      "dataInicio": "2026-10-31T03:00:00Z",
+      "contract": "Subcontratado",
+      "dataFimContrato": "2027-01-31T03:00:00Z",
+      "updatedAt": "2026-12-15T20:22:21.977Z",
+      "rc": "105",
+      "tempPassword": "9mt1rsoiAa1@",
+      "projectCode": "EXT-301785-00167",
+      "displayName": "Juliano Marques da Silva Leite",
+      "squadRoles": [],
+      "foundation": "4Solutions",
+      "csr": "105",
+      "email": "juliano@rpa.com",
+      "id": "6dfEG9oDuVhgCAf4TamUjyl45p13",
+      "status": "Ativo",
+      "createdAt": "2026-10-05T12:01:19.172Z",
+      "shortName": "Juliano",
+      "role": "user"
+    },
+    {
+      "_id": "yoF8FDGMnvdbv8pFDgQREEtZmG83",
+      "dataInicio": "2021-08-11T03:00:00Z",
+      "un": "",
+      "role": "user",
+      "squads": [
+        {
+          "squadId": "DBLmZKBRGQhCna1b3RYR",
+          "squadName": "PP",
+          "role": "Developer"
+        }
+      ],
+      "primarySquadName": "PP",
+      "status": "Ativo",
+      "tempPassword": "npb2faj1Aa1@",
+      "updatedAt": "2026-11-07T13:26:16.687Z",
+      "rc": "96.82999999999997",
+      "perfilRatecard": "Desenvolvedor Web (Backend e Frontend)",
+      "squadRoleId": "NowP9LEcSMuAl76BW6Uv",
+      "squad": "PP",
+      "perfilNTT": "DEV",
+      "displayName": "Paloma Novaes (De) Araujo",
+      "projectCode": "EXT-301785-00177",
+      "uf": "SP",
+      "contrato": "Consultoria",
+      "sapId": "206724",
+      "primarySquadId": "DBLmZKBRGQhCna1b3RYR",
+      "senioridade": "Pleno",
+      "contract": "Consultoria",
+      "createdAt": "2026-07-14T22:05:42.409Z",
+      "csr": "100,36",
+      "shortName": "Paloma",
+      "cidade": "Campinas",
+      "squadRoles": [
+        {
+          "squadRoleId": "NowP9LEcSMuAl76BW6Uv",
+          "squadRole": "Developer",
+          "squad": "PP",
+          "squadId": "DBLmZKBRGQhCna1b3RYR"
+        }
+      ],
+      "rcProfile": "",
+      "foundation": "EAPPS",
+      "dataNascimento": "2024-09-17T03:00:00Z",
+      "rcSeniority": "Pleno",
+      "squadRole": "Developer",
+      "squadId": "DBLmZKBRGQhCna1b3RYR",
+      "email": "pnovaesa@emeal.nttdata.com",
+      "primarySquadRole": "Developer",
+      "profile": "",
+      "seniority": "Pleno"
+    },
+    {
+      "_id": "x1gf0eh7rWZVjJKvlc9GQLswNq02",
+      "squad": "AGV",
+      "role": "user",
+      "tempPassword": "5nrvuwmiAa1@",
+      "journeyPeriods": [],
+      "updatedAt": "2026-11-07T14:21:30.235Z",
+      "squadRoles": [
+        {
+          "squadRoleId": "AX7XNR9dSB8asctKqbiE",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "squadRole": "Developer",
+          "squad": "AGV"
+        }
+      ],
+      "perfilNTT": "",
+      "primarySquadRole": "Developer",
+      "contract": "GDNe",
+      "squadRoleId": "AX7XNR9dSB8asctKqbiE",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "displayName": "Fernando (Mos) Pereira Figueiredo",
+      "projectCode": "EXT-301785-00177",
+      "perfilRatecard": "Analista Desenvolvedor - APIs",
+      "email": "Fernando.PereiraFigueiredo@emeal.nttdata.com",
+      "status": "Inativo",
+      "shortName": "Fernando",
+      "rc": "126.5",
+      "createdAt": "2026-07-14T22:05:19.255Z",
+      "rcSeniority": "Especialista",
+      "squadRole": "Developer",
+      "csr": "126.5",
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "rcProfile": "",
+      "primarySquadName": "AGV",
+      "squads": [
+        {
+          "squadName": "AGV",
+          "role": "Developer",
+          "squadId": "5bBvdamJkEEtfUXKUY9S"
+        }
+      ],
+      "seniority": "Especialista",
+      "profile": "",
+      "sapId": "284822",
+      "un": ""
+    },
+    {
+      "_id": "r5DmRxbtfyefHbqN04sWqw4qByB2",
+      "primarySquadId": "FaZgBWbeHy9gQfjU29m7",
+      "sapId": "189331",
+      "squadRoleId": "qAzgBVoZ9KnBVvitibeu",
+      "squadRole": "Tester",
+      "updatedAt": "2026-12-03T13:29:31.466Z",
+      "squads": [
+        {
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "squadName": "ARQ",
+          "role": "Tester"
+        }
+      ],
+      "id": "r5DmRxbtfyefHbqN04sWqw4qByB2",
+      "status": "Ativo",
+      "shortName": "Rosi",
+      "tempPassword": "a4o1bdrvAa1@",
+      "primarySquadRole": "Tester",
+      "squadRoles": [
+        {
+          "squadRole": "Tester",
+          "squad": "ARQ",
+          "squadRoleId": "qAzgBVoZ9KnBVvitibeu",
+          "squadId": "FaZgBWbeHy9gQfjU29m7"
+        }
+      ],
+      "contract": "Consultoria",
+      "createdAt": "2026-08-17T18:57:52.920Z",
+      "squadId": "FaZgBWbeHy9gQfjU29m7",
+      "role": "user",
+      "email": "rosiane.dos.anjos.cordeiro@emeal.nttdata.com",
+      "csr": "96,90",
+      "squad": "ARQ",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Rosiane Anjos Cordeiro",
+      "primarySquadName": "ARQ"
+    },
+    {
+      "_id": "jPRth9XlKKQSdZdLPPFr5u7cED42",
+      "rc": "204,8709",
+      "squadRoles": [],
+      "displayName": "Ronaldo Neves",
+      "perfilRatecard": "Analista Desenvolvedor - APIs",
+      "shortName": "Ronaldo Neves",
+      "createdAt": "2026-11-17T20:44:55.958Z",
+      "rcSeniority": "Especialista",
+      "id": "jPRth9XlKKQSdZdLPPFr5u7cED42",
+      "status": "Inativo",
+      "updatedAt": "2026-11-23T19:00:30.505Z",
+      "tempPassword": "6wxuqxxhAa1@",
+      "email": "ronaldoneves@user.com",
+      "role": "user"
+    },
+    {
+      "_id": "QxeJuyHtqrP8Rqm290y4tRdHTq33",
+      "csr": "85",
+      "dataFimContrato": "2027-01-31T03:00:00Z",
+      "id": "QxeJuyHtqrP8Rqm290y4tRdHTq33",
+      "contract": "Subcontratado",
+      "status": "Ativo",
+      "squadRoles": [],
+      "displayName": "Ricardo de Araujo",
+      "projectCode": "EXT-301785-00167",
+      "createdAt": "2026-10-05T12:01:53.859Z",
+      "dataInicio": "2026-09-14T03:00:00Z",
+      "role": "user",
+      "shortName": "Ricardo",
+      "updatedAt": "2026-12-15T20:23:44.092Z",
+      "rc": "85",
+      "email": "ricardo@rpa.com",
+      "contato": "(43) 99117-3666",
+      "tempPassword": "wg943qecAa1@",
+      "foundation": "4Solutions"
+    },
+    {
+      "_id": "36oOrfMKdudZSV21DgsUAYjSbYs2",
+      "email": "tstellet@emeal.nttdata.com",
+      "dataNascimento": null,
+      "senioridade": "",
+      "perfilRatecard": "",
+      "cidade": "",
+      "shortName": "Tadeu",
+      "uf": "",
+      "displayName": "Tadeu Stellet",
+      "createdAt": "2026-07-24T12:58:51.202Z",
+      "id": "36oOrfMKdudZSV21DgsUAYjSbYs2",
+      "foundation": "PJ (EXT-301785-00093)",
+      "squadRoles": [],
+      "tempPassword": "q0q4kibeAa1@",
+      "updatedAt": "2026-10-05T15:29:32.769Z",
+      "role": "squad_leader",
+      "status": "Inativo",
+      "contract": "Subcontratado",
+      "perfilNTT": "",
+      "contrato": "Subcontratado",
+      "dataInicio": null
+    },
+    {
+      "_id": "rpqberT2xtZiCbjy45YzqPIwOhu1",
+      "clienteId": "CT21195",
+      "email": "apaffrat@emeal.nttdata.com",
+      "dataInicio": null,
+      "updatedAt": "2026-11-07T12:57:02.082Z",
+      "perfilNTT": "Líder Tecnico",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "ARQ",
+          "squadId": "FaZgBWbeHy9gQfjU29m7"
+        }
+      ],
+      "perfilRatecard": "Arquiteto de Software (Cloud e OnPremisse)",
+      "rc": "229.4499999999999",
+      "rcSeniority": "Especialista",
+      "primarySquadRole": "Developer",
+      "clienteEmail": "abatista@cpfl.com.br",
+      "status": "Ativo",
+      "displayName": "Andre Paffrath Batista",
+      "projectCode": "EXT-301785-00168",
+      "un": "",
+      "sapId": "206016",
+      "senioridade": "Espec",
+      "csr": " 239,53",
+      "primarySquadName": "ARQ",
+      "squad": "ARQ",
+      "squadRole": "Developer",
+      "squadRoleId": "3SF2kjIJyMJEJ0nzWsv0",
+      "dataNascimento": null,
+      "rcProfile": "",
+      "squadRoles": [
+        {
+          "squadRoleId": "3SF2kjIJyMJEJ0nzWsv0",
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "squad": "ARQ",
+          "squadRole": "Developer"
+        }
+      ],
+      "seniority": "Especialista",
+      "cidade": "Campinas",
+      "tempPassword": "udwcv7ftAa1@",
+      "role": "user",
+      "primarySquadId": "FaZgBWbeHy9gQfjU29m7",
+      "hardSkills": [
+        "Drupal (Acquia)",
+        "PHP",
+        "ASP.NET C#",
+        "e SharePoint"
+      ],
+      "squadId": "FaZgBWbeHy9gQfjU29m7",
+      "foundation": "EAPPS",
+      "shortName": "Andre",
+      "uf": "SP",
+      "contrato": "Consultoria",
+      "contato": "(19) 99274-6381",
+      "contract": "Consultoria",
+      "profile": "",
+      "createdAt": "2026-07-14T22:05:09.412Z"
+    },
+    {
+      "_id": "gjNE0Z1u1uRZumMrjlMq9AZ5uAw1",
+      "shortName": "Elton",
+      "un": "",
+      "createdAt": "2026-07-14T22:05:17.857Z",
+      "primarySquadId": "DBLmZKBRGQhCna1b3RYR",
+      "clienteEmail": "elton.santos_ext@cpfl.com.br",
+      "contrato": "Consultoria",
+      "dataInicio": "2021-08-09T00:00:00Z",
+      "contract": "Consultoria",
+      "journeyPeriods": [
+        {
+          "id": "1790967176164",
+          "tipo": "Férias",
+          "dataInicio": "2026-11-30T03:00:00Z",
+          "dataFim": "2026-12-11T03:00:00Z"
+        }
+      ],
+      "sapId": "206349",
+      "dataNascimento": "1990-04-25T00:00:00Z",
+      "csr": " 199,62",
+      "seniority": "Especialista",
+      "role": "user",
+      "rc": "194.2800000000001",
+      "squadId": "DBLmZKBRGQhCna1b3RYR",
+      "email": "erodsant@emeal.nttdata.com",
+      "primarySquadName": "PP",
+      "contato": "(19) 99105-8508",
+      "squadRole": "Developer",
+      "cidade": "Indaiatuba",
+      "profile": "",
+      "rcProfile": "",
+      "squadRoleId": "PxeoalDDwTODCwe8vrbo",
+      "senioridade": "Espec",
+      "uf": "SP",
+      "squadRoles": [
+        {
+          "squad": "PP",
+          "squadRoleId": "PxeoalDDwTODCwe8vrbo",
+          "squadRole": "Developer",
+          "squadId": "DBLmZKBRGQhCna1b3RYR"
+        }
+      ],
+      "displayName": "Elton Rodrigues (Dos) Santos",
+      "projectCode": "EXT-301785-00177",
+      "status": "Ativo",
+      "perfilNTT": "Líder Tecnico",
+      "rcSeniority": "Especialista",
+      "squad": "PP",
+      "squads": [
+        {
+          "role": "Developer",
+          "squadName": "PP",
+          "squadId": "DBLmZKBRGQhCna1b3RYR"
+        }
+      ],
+      "clienteId": "CT27466",
+      "primarySquadRole": "Developer",
+      "hardSkills": [
+        ".net",
+        "oracle",
+        "postgres",
+        "sql server"
+      ],
+      "perfilRatecard": "Arquiteto de solução",
+      "tempPassword": "0a6zk56eAa1@",
+      "updatedAt": "2026-11-07T13:03:00.084Z",
+      "foundation": "EAPPS"
+    },
+    {
+      "_id": "m4ftT4Mft4OzXU7x60rAjytEpGs1",
+      "rcSeniority": "Júnior",
+      "perfilNTT": "Desenvolvedor",
+      "un": "",
+      "squads": [
+        {
+          "squadName": "CORP",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "role": "Developer"
+        }
+      ],
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "csr": "80",
+      "updatedAt": "2026-11-19T18:50:28.896Z",
+      "squad": "CORP",
+      "clienteId": "CT36087",
+      "rc": "68",
+      "contrato": "GDNe",
+      "tempPassword": "n9qpacwgAa1@",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "dataNascimento": "1997-12-28T02:00:00Z",
+      "senioridade": "Júnior",
+      "contract": "GDNe",
+      "projectCode": "EXT-301785-00176",
+      "displayName": "Gessica Santos Silva",
+      "status": "Ativo",
+      "role": "user",
+      "dataInicio": "2023-04-05T03:00:00Z",
+      "profile": "",
+      "primarySquadName": "CORP",
+      "contato": "(34) 99257-6944",
+      "uf": "MG",
+      "cidade": "Uberlândia",
+      "seniority": "Júnior",
+      "foundation": "",
+      "email": "gesantos@emeal.nttdata.com",
+      "clienteEmail": "gessica.ssilva_ext@cpfl.com.br",
+      "rcProfile": "",
+      "squadRoleId": "da0Vad4oT0nGPYzphR8n",
+      "hardSkills": [
+        "Formação e Certificações - Graduado em Sistemas de Informação - Certificação Automation Anywhere A360 Advanced   Linguagens de Programação - Python - C - C# - Java - JavaScript - VBScript....+   Automação (RPA) - Conhecimento em plataformas de automação",
+        "como Power Automate e UiPath   Bancos de Dados - Conhecimento em SQL (CRUD) e NoQSL   Versionamento e Metodologias - Conhecimento em GitHub e versionamento de código - Conhecimento na metodologia DevOps   Sistemas Corporativos - Conhecimento em SAP e suas particularidades   Outras Ferramentas e Conhecimentos - Pacote Office - Postman - Tableau - Alteryx - Sistemas embarcados"
+      ],
+      "squadRole": "Developer",
+      "primarySquadRole": "Developer",
+      "sapId": "245138",
+      "createdAt": "2026-07-14T22:05:25.630Z",
+      "shortName": "Gessica",
+      "squadRoles": [
+        {
+          "squad": "CORP",
+          "squadRole": "Developer",
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadRoleId": "da0Vad4oT0nGPYzphR8n"
+        }
+      ],
+      "perfilRatecard": ""
+    },
+    {
+      "_id": "IYuYObc5WYhbJqaoX5BKm6dI44T2",
+      "primarySquadName": "ARQ",
+      "primarySquadId": "FaZgBWbeHy9gQfjU29m7",
+      "csr": "85,5",
+      "projectCode": "EXT-301785-00168",
+      "displayName": "Nathalia Leessa Oliveira Silva",
+      "squadId": "FaZgBWbeHy9gQfjU29m7",
+      "status": "Ativo",
+      "createdAt": "2026-08-17T18:58:41.431Z",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "dataInicio": "2027-01-25T03:00:00Z",
+          "id": "1796067850577",
+          "dataFim": "2027-02-03T03:00:00Z"
+        },
+        {
+          "tipo": "Férias",
+          "dataFim": "2027-05-28T03:00:00Z",
+          "id": "1796067869719",
+          "dataInicio": "2027-05-24T03:00:00Z"
+        },
+        {
+          "dataFim": "2027-07-05T03:00:00Z",
+          "id": "1796067890416",
+          "tipo": "Férias",
+          "dataInicio": "2027-06-21T03:00:00Z"
+        }
+      ],
+      "sapId": "208776",
+      "shortName": "Nathalia",
+      "primarySquadRole": "Tester",
+      "squadRoles": [
+        {
+          "squad": "ARQ",
+          "squadRole": "Tester",
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "squadRoleId": "Ke6DqZT9Afd7FPn7swiB"
+        }
+      ],
+      "updatedAt": "2026-11-30T19:44:54.635Z",
+      "email": "nathalia.oliveirasilva@emeal.nttdata.com",
+      "squad": "ARQ",
+      "squadRole": "Tester",
+      "id": "IYuYObc5WYhbJqaoX5BKm6dI44T2",
+      "squadRoleId": "Ke6DqZT9Afd7FPn7swiB",
+      "tempPassword": "208w5igiAa1@",
+      "squads": [
+        {
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "role": "Tester",
+          "squadName": "ARQ"
+        }
+      ],
+      "contract": "GDNe",
+      "role": "user"
+    },
+    {
+      "_id": "TK9cygf9zVVBtrDooal4bzAv5EH3",
+      "contract": "GDNe",
+      "createdAt": "2026-07-14T22:05:10.673Z",
+      "email": "csilvfre@emeal.nttdata.com",
+      "squadRoleId": "zey8r4yRf5QqRpAmY3v3",
+      "contrato": "GDNe",
+      "tempPassword": "c1v7atf5Aa1@",
+      "shortName": "Carlos",
+      "cidade": "Aracati",
+      "dataNascimento": null,
+      "foundation": "",
+      "un": "",
+      "hardSkills": [
+        "Power Center",
+        "Python",
+        "SQL",
+        "PL-SQL",
+        "ETL",
+        "Pentaho Data Integration",
+        "Oracle",
+        "SQL Server",
+        "Postgres"
+      ],
+      "role": "user",
+      "primarySquadName": "CORP",
+      "squadRoles": [
+        {
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squad": "CORP",
+          "squadRole": "Developer",
+          "squadRoleId": "zey8r4yRf5QqRpAmY3v3"
+        }
+      ],
+      "csr": "135.5",
+      "seniority": "Sênior",
+      "journeyPeriods": [
+        {
+          "dataInicio": "2027-01-04T03:00:00Z",
+          "tipo": "Férias",
+          "dataFim": "2027-01-23T03:00:00Z",
+          "id": "1791200608818"
+        }
+      ],
+      "rcProfile": "",
+      "rc": "135.5",
+      "sapId": "258085",
+      "squadRole": "Developer",
+      "primarySquadId": "Zo0XsRH38eCkGaLEwxue",
+      "perfilRatecard": "",
+      "squad": "CORP",
+      "rcSeniority": "Sênior",
+      "squads": [
+        {
+          "squadId": "Zo0XsRH38eCkGaLEwxue",
+          "squadName": "CORP",
+          "role": "Developer"
+        }
+      ],
+      "uf": "CE",
+      "contato": "(85) 99708-9990",
+      "profile": "",
+      "status": "Ativo",
+      "perfilNTT": "Líder Tecnico",
+      "updatedAt": "2026-11-07T14:26:36.338Z",
+      "dataInicio": null,
+      "senioridade": "Sênior",
+      "squadId": "Zo0XsRH38eCkGaLEwxue",
+      "clienteEmail": "carlos.silvafreitas@cpflenergia.onmicrosoft.com",
+      "clienteId": "CT35780",
+      "primarySquadRole": "Developer",
+      "displayName": "Carlos Andros Silva De Freitas",
+      "projectCode": "EXT-301785-00176"
+    },
+    {
+      "_id": "ogoHmjDNzBWCO50uWYPEBoN7liH2",
+      "tempPassword": "wbmhbne5Aa1@",
+      "foundation": "CFLOW",
+      "updatedAt": "2026-12-15T20:30:42.003Z",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Thiago Pereira Martins",
+      "email": "thiagododennet@nttdata.com",
+      "shortName": "Thiago",
+      "status": "Inativo",
+      "createdAt": "2026-09-24T14:44:58.837Z",
+      "csr": "100",
+      "role": "user",
+      "contract": "Subcontratado",
+      "squadRoles": [],
+      "id": "ogoHmjDNzBWCO50uWYPEBoN7liH2"
+    },
+    {
+      "_id": "0ewnhCui0UPRrgJI3930Zwol0Tj1",
+      "tempPassword": "5ro63lg8Aa1@",
+      "squadRoles": [],
+      "csr": "42,19",
+      "contract": "GDNe",
+      "role": "user",
+      "updatedAt": "2026-11-07T14:27:25.151Z",
+      "sapId": "310563",
+      "displayName": "Andrea Cristina Pucci Reis",
+      "projectCode": "EXT-301785-00177",
+      "status": "Ativo",
+      "createdAt": "2026-10-05T18:33:01.389Z",
+      "shortName": "Andrea Cristina",
+      "email": "andrea@andrea.com",
+      "id": "0ewnhCui0UPRrgJI3930Zwol0Tj1"
+    },
+    {
+      "_id": "ktUkU0c0JJaU0kRq1Ko7UZ5fTKg1",
+      "primarySquadRole": "GP",
+      "email": "rafael.nicolaucardoso@emeal.nttdata.com",
+      "contract": "Consultoria",
+      "rcSeniority": "Especialista",
+      "primarySquadId": "FaZgBWbeHy9gQfjU29m7",
+      "foundation": "EAPPS",
+      "cidade": null,
+      "tempPassword": "ieqeqrsdAa1@",
+      "uf": "SP",
+      "displayName": "Rafael Nicolau Cardoso",
+      "projectCode": "EXT-301785-00177",
+      "squadRoles": [
+        {
+          "squad": "ARQ",
+          "squadRole": "GP",
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "squadRoleId": "7gLwq0WetyqUmP5abWhv"
+        }
+      ],
+      "perfilNTT": null,
+      "id": "ktUkU0c0JJaU0kRq1Ko7UZ5fTKg1",
+      "sapId": "314791",
+      "updatedAt": "2026-11-30T20:09:49.650Z",
+      "dataNascimento": "1991-06-12T00:00:00Z",
+      "createdAt": "2026-09-22T12:13:33.998Z",
+      "photoURL": "https://firebasestorage.googleapis.com/v0/b/sgt-renato.firebasestorage.app/o/profiles%2FktUkU0c0JJaU0kRq1Ko7UZ5fTKg1?alt=media&token=738fdc58-4ef9-4813-9882-f6b4f867fa9c",
+      "shortName": "Rafael",
+      "squad": "ARQ",
+      "rc": "220",
+      "squadRoleId": "7gLwq0WetyqUmP5abWhv",
+      "status": "Ativo",
+      "primarySquadName": "ARQ",
+      "perfilRatecard": null,
+      "squadId": "FaZgBWbeHy9gQfjU29m7",
+      "squads": [
+        {
+          "squadId": "FaZgBWbeHy9gQfjU29m7",
+          "role": "GP",
+          "squadName": "ARQ"
+        }
+      ],
+      "csr": "220,71",
+      "seniority": null,
+      "role": "admin",
+      "dataInicio": null,
+      "squadRole": "GP"
+    },
+    {
+      "_id": "NuWow134HpaXJ3emQeJgiPFDpn52",
+      "rc": "186,145804",
+      "tempPassword": "9x0ahj0wAa1@",
+      "rcSeniority": "Especialista",
+      "email": "carloscasagrande@user.com",
+      "updatedAt": "2026-11-23T19:00:16.858Z",
+      "role": "user",
+      "shortName": "Carlos Casagrande",
+      "id": "NuWow134HpaXJ3emQeJgiPFDpn52",
+      "squadRoles": [],
+      "createdAt": "2026-11-17T20:44:30.621Z",
+      "displayName": "Carlos Casagrande",
+      "status": "Inativo",
+      "perfilRatecard": "Arquiteto de Dados",
+      "contract": "GDNe"
+    },
+    {
+      "_id": "pmsANgzhdsQwZ1YYhicwXhSWKFz1",
+      "rc": "",
+      "squadRole": "GP",
+      "rcProfile": "",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Renato Honório",
+      "seniority": "",
+      "primarySquadName": "GOVERNANÇA",
+      "status": "Ativo",
+      "foundation": "EAPPS",
+      "contract": "Consultoria",
+      "email": "rhonorin@emeal.nttdata.com",
+      "fcmToken": "cdn1lcuBPRKGPWvVtcwayy:APA91bEDOPfJcbgjo285Gj_zSrBng5BOK1-l1cfA8DMhJ9lfAX6Zrb6EcFUAmj3sVafICzi9yk2kD9KWyBcYpFRYI63OrxH-MJm-Ijirekle2sQHcDlJZl0",
+      "role": "admin",
+      "rcSeniority": "",
+      "profile": "",
+      "squads": [
+        {
+          "squadName": "GOVERNANÇA",
+          "squadId": "M7Snn7HFci8KALzYL8rO",
+          "role": "GP"
+        }
+      ],
+      "sapId": "309805",
+      "un": "",
+      "squadRoles": [
+        {
+          "squadRoleId": "6KBW6aiSsGhMYMRGVe7v",
+          "squadRole": "GP",
+          "squadId": "M7Snn7HFci8KALzYL8rO",
+          "squad": "GOVERNANÇA"
+        }
+      ],
+      "csr": "299,03",
+      "perfilRatecard": null,
+      "shortName": "Renato",
+      "squadId": "M7Snn7HFci8KALzYL8rO",
+      "createdAt": "2026-07-03T21:38:28.682Z",
+      "primarySquadId": "M7Snn7HFci8KALzYL8rO",
+      "primarySquadRole": "GP",
+      "updatedAt": "2026-11-07T13:27:43.585Z",
+      "photoURL": "https://firebasestorage.googleapis.com/v0/b/sgt-renato.firebasestorage.app/o/profiles%2FpmsANgzhdsQwZ1YYhicwXhSWKFz1?alt=media&token=a6fe083c-2b9e-4946-9e4e-1099f129a861",
+      "squad": "GOVERNANÇA",
+      "perfilNTT": null,
+      "uf": "SP",
+      "dataNascimento": "1990-03-22T00:00:00Z",
+      "cidade": "Campinas",
+      "dataInicio": "2026-06-15T00:00:00Z",
+      "squadRoleId": "6KBW6aiSsGhMYMRGVe7v"
+    },
+    {
+      "_id": "RqKlAU7QslczVY1EOauRLz3OyRU2",
+      "rcProfile": "",
+      "rcSeniority": "Sênior",
+      "un": "",
+      "squadRole": "Developer",
+      "status": "Ativo",
+      "tempPassword": "jasy4kezAa1@",
+      "dataNascimento": "1988-06-30T00:00:00Z",
+      "sapId": "206088",
+      "csr": "161",
+      "primarySquadName": "AGV",
+      "seniority": "Sênior",
+      "senioridade": "Sênior",
+      "contato": "(81) 99509-7999",
+      "email": "asilarau@emeal.nttdata.com",
+      "displayName": "Andre Luiz Silva Araujo",
+      "projectCode": "EXT-301785-00177",
+      "profile": "",
+      "rc": "161",
+      "journeyPeriods": [
+        {
+          "tipo": "Férias",
+          "dataFim": "2026-11-07T03:00:00Z",
+          "id": "1790967248523",
+          "dataInicio": "2026-11-03T03:00:00Z"
+        }
+      ],
+      "role": "user",
+      "createdAt": "2026-07-14T22:05:08.185Z",
+      "dataInicio": "2021-08-09T00:00:00Z",
+      "squads": [
+        {
+          "squadName": "AGV",
+          "squadId": "5bBvdamJkEEtfUXKUY9S",
+          "role": "Developer"
+        }
+      ],
+      "squadId": "5bBvdamJkEEtfUXKUY9S",
+      "primarySquadId": "5bBvdamJkEEtfUXKUY9S",
+      "shortName": "Andre",
+      "uf": "PE",
+      "updatedAt": "2026-11-07T14:05:27.986Z",
+      "clienteId": "CT24235",
+      "primarySquadRole": "Developer",
+      "perfilRatecard": "Arquiteto de solução",
+      "foundation": "",
+      "hardSkills": [
+        "C# .net framework .net core android nativo oracle sqlserver postgresql HTML",
+        "CSS",
+        "javascript"
+      ],
+      "perfilNTT": "CSS - TECHNICAL SENIOR SPECIALIST",
+      "squadRoleId": "KodFL3wZ0uRvX91Pw89e",
+      "contract": "GDNe",
+      "squad": "AGV",
+      "contrato": "GDNe",
+      "squadRoles": [
+        {
+          "squadRole": "Developer",
+          "squadRoleId": "KodFL3wZ0uRvX91Pw89e",
+          "squad": "AGV",
+          "squadId": "5bBvdamJkEEtfUXKUY9S"
+        }
+      ],
+      "cidade": "Paulista",
+      "clienteEmail": "andre.araujo_ext@cpfl.com.br"
+    },
+    {
+      "_id": "372n3wYqOqgiJ3CiwtKKAQVdSH82",
+      "status": "Ativo",
+      "squadRoles": [],
+      "id": "372n3wYqOqgiJ3CiwtKKAQVdSH82",
+      "shortName": "Robson",
+      "createdAt": "2026-11-03T17:39:36.490Z",
+      "displayName": "Robson Lopes de Sousa",
+      "role": "squad_leader",
+      "email": "robson.sousasoares@emeal.nttdata.com",
+      "updatedAt": "2026-12-03T13:14:42.540Z",
+      "tempPassword": "43p46kzhAa1@"
+    },
+    {
+      "_id": "KKy395I07lWyEa3aFlhAzAD2UoS2",
+      "squadRoles": [],
+      "email": "ricardo@feio.com",
+      "status": "Ativo",
+      "id": "KKy395I07lWyEa3aFlhAzAD2UoS2",
+      "createdAt": "2026-10-07T12:40:44.754Z",
+      "shortName": "Ricardo Feio",
+      "role": "user",
+      "journeyPeriods": [],
+      "updatedAt": "2026-12-18T12:15:46.428Z",
+      "contract": "Consultoria",
+      "csr": "313",
+      "tempPassword": "xysm7anpAa1@",
+      "sapId": "135807",
+      "projectCode": "EXT-301785-00177",
+      "displayName": "Ricardo (Feio De) Lemos Gerhard"
+    }
+  ]
+}

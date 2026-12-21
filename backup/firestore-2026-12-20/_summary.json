@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-20T21:46:42.050Z",
+  "project": "sgt-renato",
+  "collections": {
+    "tickets_global": {
+      "count": 22373
+    },
+    "ciclos": {
+      "count": 0
+    },
+    "releases": {
+      "count": 0
+    },
+    "users": {
+      "count": 75
+    },
+    "squads": {
+      "count": 10
+    },
+    "systems": {
+      "count": 143
+    },
+    "grupo_atendimento": {
+      "count": 105
+    },
+    "ticket_classificacoes": {
+      "count": 10
+    },
+    "purchase_orders": {
+      "count": 0
+    },
+    "operacao_stats": {
+      "count": 1
+    },
+    "operacao_carga_configs": {
+      "count": 0
+    },
+    "permission_profiles": {
+      "count": 0
+    },
+    "squad_roles": {
+      "count": 0
+    },
+    "squad_role_assignments": {
+      "count": 0
+    },
+    "holidays": {
+      "count": 0
+    },
+    "jql_configs": {
+      "count": 0
+    },
+    "settings": {
+      "count": 1
+    },
+    "financeiro_controles": {
+      "count": 0
+    },
+    "financeiro_expenses": {
+      "count": 5
+    },
+    "financeiro_receita": {
+      "count": 6
+    },
+    "financeiro_termos": {
+      "count": 1
+    },
+    "financeiro_gl_accounts": {
+      "count": 52
+    },
+    "financeiro_fiscal_years": {
+      "count": 1
+    },
+    "financeiro_alocacoes": {
+      "count": 65
+    },
+    "subcontratados": {
+      "count": 0
+    },
+    "baseline_percentual": {
+      "count": 0
+    },
+    "audit_logs": {
+      "count": 0
+    }
+  },
+  "totalDocs": 22848
+}

@@ -365,6 +365,22 @@ export async function saveEstimaCSR(periodoYM, csrOverrides, savedBy) {
   logFinanceiroChange({ tab: "HORA", action: "save_estima_csr", periodo: periodoYM, details: `CSR Estimativa salvo por ${savedBy}` });
 }
 
+/* ─── WIP ────────────────────────────────────────────
+   Collection: financeiro_wip
+   Doc ID: periodoYM — WIP Acumulado (mês 0 editável) e Faturamento Net por projeto/mês.
+────────────────────────────────────────────────────── */
+export function subscribeToWip(periodoYM, callback) {
+  if (!periodoYM) return () => {};
+  const ref = doc(db, "financeiro_wip", periodoYM);
+  return onSnapshot(ref, (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
+}
+
+export async function saveWip(periodoYM, projects, savedBy) {
+  if (!periodoYM) return;
+  const ref = doc(db, "financeiro_wip", periodoYM);
+  await setDoc(ref, { startMonth: periodoYM, projects, savedAt: serverTimestamp(), savedBy }, { merge: false });
+}
+
 export async function saveResumoSnapshot(periodoYM, snapshotData, savedBy) {
   if (!periodoYM) return;
   const ref = doc(db, "financeiro_resumo_snapshot", periodoYM);

@@ -1,0 +1,636 @@
+{
+  "collection": "grupo_atendimento",
+  "count": 105,
+  "documents": [
+    {
+      "_id": "ti-cws",
+      "nome": "TI_CWS",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:43:39.079Z"
+    },
+    {
+      "_id": "ti-web-sga",
+      "updatedAt": "2026-12-18T12:43:57.088Z",
+      "nome": "TI_WEB_SGA",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-infra-bancodados-postgre-dedicado",
+      "origem": "jira_refresh",
+      "nome": "TI_Infra_BancoDados_Postgre_Dedicado",
+      "updatedAt": "2026-11-21T11:31:25.663Z"
+    },
+    {
+      "_id": "ti-agencia-virtual",
+      "nome": "TI_Agência_Virtual",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:28:01.659Z"
+    },
+    {
+      "_id": "ti-sapccs-tac-crm-5-0",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:27:45.507Z",
+      "nome": "TI_SAPCCS_TAC (CRM 5.0)"
+    },
+    {
+      "_id": "ti-mensageria-cpfl",
+      "nome": "TI_Mensageria_CPFL",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-26T11:13:34.954Z"
+    },
+    {
+      "_id": "ti-web-operacao",
+      "updatedAt": "2026-12-18T12:44:02.366Z",
+      "origem": "jira_sync",
+      "nome": "TI_WEB_Operação"
+    },
+    {
+      "_id": "ti-infra-rede",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-12-16T10:21:51.918Z",
+      "nome": "TI_Infra_Rede"
+    },
+    {
+      "_id": "ti-web-sanf",
+      "updatedAt": "2026-12-18T12:43:57.088Z",
+      "origem": "jira_sync",
+      "nome": "TI_WEB_SANF"
+    },
+    {
+      "_id": "ti-infra-cloud-dedicado",
+      "nome": "TI_INFRA_CLOUD_DEDICADO",
+      "updatedAt": "2026-11-21T11:31:15.375Z",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "vulnerabilidade-ams-web",
+      "updatedAt": "2026-11-21T11:54:34.292Z",
+      "nome": "Vulnerabilidade_AMS_WEB",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-renovaveis-sogi",
+      "updatedAt": "2026-12-18T12:43:54.738Z",
+      "origem": "jira_sync",
+      "nome": "TI_Renováveis_SOGI"
+    },
+    {
+      "_id": "ti-infra-sharepoint-dedicado",
+      "updatedAt": "2026-12-16T10:22:05.806Z",
+      "origem": "jira_refresh",
+      "nome": "TI_Infra_Sharepoint_Dedicado"
+    },
+    {
+      "_id": "ti-solucoes-wbc",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-21T11:31:24.022Z",
+      "nome": "TI_Soluções_WBC"
+    },
+    {
+      "_id": "ti-gmp",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:28:01.659Z",
+      "nome": "TI_GMP"
+    },
+    {
+      "_id": "ti-infra-proxy",
+      "origem": "jira_refresh",
+      "nome": "TI_Infra_Proxy",
+      "updatedAt": "2026-12-16T10:21:56.866Z"
+    },
+    {
+      "_id": "ti-solucionador-sgce",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:43:54.738Z",
+      "nome": "TI_Solucionador_SGCE"
+    },
+    {
+      "_id": "ti-solucionador-projetos-particulares",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:43:21.065Z",
+      "nome": "TI_Solucionador_Projetos_Particulares"
+    },
+    {
+      "_id": "ti-perfil-crm",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:29:03.599Z",
+      "nome": "TI_Perfil_CRM"
+    },
+    {
+      "_id": "ti-web-novo-ged-suporte-n2",
+      "nome": "TI - WEB - Novo GED_Suporte_N2",
+      "updatedAt": "2026-12-18T12:43:57.088Z",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-perfil-sgce",
+      "updatedAt": "2026-11-21T11:31:55.994Z",
+      "origem": "jira_refresh",
+      "nome": "TI_Perfil_SGCE"
+    },
+    {
+      "_id": "ti-web-apontamentohoras",
+      "nome": "TI_WEB_ApontamentoHoras",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:44:01.116Z"
+    },
+    {
+      "_id": "ti-sapccs-sec",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-12-16T10:21:21.437Z",
+      "nome": "TI_SAPCCS_SEC"
+    },
+    {
+      "_id": "ti-web-portaloperacoes",
+      "nome": "TI_WEB_PortalOperações",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:44:02.366Z"
+    },
+    {
+      "_id": "ti-sharepoint",
+      "updatedAt": "2026-12-18T12:44:02.366Z",
+      "origem": "jira_sync",
+      "nome": "TI_Sharepoint"
+    },
+    {
+      "_id": "ti-web-logos",
+      "nome": "TI_WEB_Logos",
+      "updatedAt": "2026-12-18T12:44:02.366Z",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-weblogradouros",
+      "origem": "jira_sync",
+      "nome": "TI_WebLogradouros",
+      "updatedAt": "2026-12-18T12:27:48.378Z"
+    },
+    {
+      "_id": "ti-web-clientes-vip",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:43:15.725Z",
+      "nome": "TI_WEB_Clientes_VIP"
+    },
+    {
+      "_id": "ti-web-agencia-virtual",
+      "origem": "jira_sync",
+      "nome": "TI_WEB_Agência_Virtual",
+      "updatedAt": "2026-12-18T12:44:02.366Z"
+    },
+    {
+      "_id": "ti-sap-pi",
+      "nome": "TI_SAP_PI",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-21T11:31:13.644Z"
+    },
+    {
+      "_id": "ti-web-lumens",
+      "updatedAt": "2026-12-18T12:43:52.506Z",
+      "nome": "TI_WEB_Lumens",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-pid",
+      "nome": "TI_PID",
+      "updatedAt": "2026-12-18T12:28:01.659Z",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-solucionador-dcaf",
+      "origem": "jira_refresh",
+      "nome": "TI_Solucionador_DCAF",
+      "updatedAt": "2026-11-21T11:53:05.254Z"
+    },
+    {
+      "_id": "ti-solucionador-epm",
+      "updatedAt": "2026-12-18T12:43:54.738Z",
+      "origem": "jira_sync",
+      "nome": "TI_Solucionador_EPM"
+    },
+    {
+      "_id": "ti-sap-hr-successfactory-multi",
+      "updatedAt": "2026-12-16T10:20:45.392Z",
+      "nome": "TI_SAP/HR - SuccessFactory - Multi",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-perfil-salesforce",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:44:01.116Z",
+      "nome": "TI_PERFIL_SALESFORCE"
+    },
+    {
+      "_id": "ti-web-siga",
+      "updatedAt": "2026-12-18T12:43:59.098Z",
+      "nome": "TI_WEB_SIGA",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-salesforce",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:44:01.116Z",
+      "nome": "TI_SALESFORCE"
+    },
+    {
+      "_id": "ti-infra-sap-basis",
+      "updatedAt": "2026-11-25T13:21:39.039Z",
+      "nome": "TI_Infra_SAP_Basis",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-cpflempresas",
+      "nome": "TI_CPFLEmpresas",
+      "updatedAt": "2026-12-18T12:27:45.507Z",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-siase",
+      "updatedAt": "2026-12-18T12:43:45.640Z",
+      "origem": "jira_sync",
+      "nome": "TI_Siase"
+    },
+    {
+      "_id": "ti-web-sigen",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:31:26.872Z",
+      "nome": "TI_WEB_SIGEn"
+    },
+    {
+      "_id": "ti-web-energia",
+      "nome": "TI_WEB_Energia",
+      "updatedAt": "2026-12-18T12:44:02.366Z",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-solucionador-crm",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:29:03.599Z",
+      "nome": "TI_Solucionador_CRM"
+    },
+    {
+      "_id": "ti-web-comercial",
+      "nome": "TI_WEB_Comercial",
+      "updatedAt": "2026-12-18T12:43:59.098Z",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-web-inspecoes-rapidas",
+      "origem": "jira_sync",
+      "nome": "TI_WEB_Inspeções Rapidas",
+      "updatedAt": "2026-12-18T12:29:02.173Z"
+    },
+    {
+      "_id": "ti-solucionador-mastersaf",
+      "nome": "TI_Solucionador_Mastersaf",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:28:22.027Z"
+    },
+    {
+      "_id": "ti-infra-cloud",
+      "origem": "jira_refresh",
+      "nome": "TI_INFRA_CLOUD",
+      "updatedAt": "2026-11-25T13:21:50.075Z"
+    },
+    {
+      "_id": "ti-web-cpflempresas",
+      "origem": "jira_sync",
+      "nome": "TI_WEB_CPFLEmpresas",
+      "updatedAt": "2026-12-18T12:44:02.366Z"
+    },
+    {
+      "_id": "ti-perfil-spap",
+      "origem": "jira_sync",
+      "nome": "TI_Perfil_SPAP",
+      "updatedAt": "2026-12-18T12:28:44.760Z"
+    },
+    {
+      "_id": "ti-sefic",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:27:48.378Z",
+      "nome": "TI_SEFIC"
+    },
+    {
+      "_id": "ti-seguranca-soc",
+      "nome": "TI_Segurança_SOC",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-12-16T10:22:05.806Z"
+    },
+    {
+      "_id": "ti-atendimento",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:28:01.659Z",
+      "nome": "TI_Atendimento"
+    },
+    {
+      "_id": "ti-web-spap",
+      "updatedAt": "2026-12-18T12:43:59.098Z",
+      "nome": "TI_WEB_SPAP",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-sgdo",
+      "nome": "TI_SGDO",
+      "updatedAt": "2026-11-25T13:21:35.338Z",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-sapccs-acc",
+      "nome": "TI_SAPCCS_ACC",
+      "updatedAt": "2026-12-16T10:21:15.270Z",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-suporte-totem-sistema",
+      "updatedAt": "2026-12-18T12:43:39.079Z",
+      "origem": "jira_sync",
+      "nome": "TI_Suporte_TOTEM_Sistema"
+    },
+    {
+      "_id": "ti-siclope",
+      "updatedAt": "2026-09-24T21:43:20.906Z",
+      "origem": "jira_sync",
+      "nome": "TI_SICLOPE"
+    },
+    {
+      "_id": "ti-web-gmp",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:43:57.088Z",
+      "nome": "TI_WEB_GMP"
+    },
+    {
+      "_id": "ti-infra-firewall-dedicado",
+      "updatedAt": "2026-12-16T10:22:05.806Z",
+      "nome": "TI_Infra_Firewall_Dedicado",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-solucionador-logos-web",
+      "origem": "jira_sync",
+      "nome": "TI_Solucionador_Logos Web",
+      "updatedAt": "2026-12-18T12:44:02.366Z"
+    },
+    {
+      "_id": "ti-eip-coe-sap",
+      "origem": "jira_refresh",
+      "nome": "TI_EIP_CoE_SAP",
+      "updatedAt": "2026-11-25T13:21:20.170Z"
+    },
+    {
+      "_id": "ti-inspecoes-rapidas",
+      "nome": "TI_Inspeções Rapidas",
+      "updatedAt": "2026-11-21T11:53:00.910Z",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-solicitacao-software",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-21T11:31:57.968Z",
+      "nome": "TI_Solicitação_Software"
+    },
+    {
+      "_id": "ti-bi-st-operacao",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:28:59.587Z",
+      "nome": "TI_BI_ST_Operação"
+    },
+    {
+      "_id": "ti-inapp",
+      "nome": "TI_InApp",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-21T11:31:50.154Z"
+    },
+    {
+      "_id": "ti-spap",
+      "nome": "TI_SPAP",
+      "updatedAt": "2026-12-18T12:28:01.659Z",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-sap-ecc-plm",
+      "nome": "TI_SAP ECC_PLM",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-25T13:21:42.589Z"
+    },
+    {
+      "_id": "ti-suporte-spir",
+      "nome": "TI_SUPORTE_SPIR",
+      "updatedAt": "2026-11-25T13:21:50.075Z",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-renovaveis-arquivei",
+      "nome": "TI_Renováveis_ARQUIVEI",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:37:29.231Z"
+    },
+    {
+      "_id": "ti-mensageria",
+      "updatedAt": "2026-12-16T10:21:56.866Z",
+      "nome": "TI_Mensageria",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-web-novo-ged-suporte",
+      "updatedAt": "2026-12-18T12:44:02.366Z",
+      "nome": "TI - WEB - Novo GED_Suporte",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-gis-funcional",
+      "updatedAt": "2026-11-25T13:21:27.864Z",
+      "nome": "TI_GIS_Funcional",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-perfil-projetos-particulares",
+      "updatedAt": "2026-12-18T12:28:57.069Z",
+      "nome": "TI_PERFIL_PROJETOS PARTICULARES",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-rpa",
+      "nome": "TI_RPA",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:29:02.173Z"
+    },
+    {
+      "_id": "ti-web-weblogradouros",
+      "updatedAt": "2026-12-18T12:44:01.116Z",
+      "origem": "jira_sync",
+      "nome": "TI_WEB_WebLogradouros"
+    },
+    {
+      "_id": "ti-n1-sap",
+      "nome": "TI_N1_SAP",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-25T13:21:44.360Z"
+    },
+    {
+      "_id": "ti-arq-integra-aggrandize",
+      "updatedAt": "2026-12-16T10:21:59.709Z",
+      "origem": "jira_refresh",
+      "nome": "TI_Arq_Integra_Aggrandize"
+    },
+    {
+      "_id": "ti-cdre-n1",
+      "updatedAt": "2026-12-18T12:42:12.297Z",
+      "origem": "jira_sync",
+      "nome": "TI_CDRE_N1"
+    },
+    {
+      "_id": "ti-renovaveis-intranet",
+      "updatedAt": "2026-12-18T12:43:32.477Z",
+      "origem": "jira_sync",
+      "nome": "TI_Renováveis_INTRANET"
+    },
+    {
+      "_id": "ti-ged-for",
+      "nome": "TI_GED_FOR",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:43:47.817Z"
+    },
+    {
+      "_id": "ti-service-desk",
+      "nome": "TI_Service Desk",
+      "updatedAt": "2026-12-16T10:22:05.806Z",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-renovaveis-sis",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:40:09.692Z",
+      "nome": "TI_Renováveis_SIS"
+    },
+    {
+      "_id": "ti-sapccs-fat",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-12-16T10:22:01.115Z",
+      "nome": "TI_SAPCCS_FAT"
+    },
+    {
+      "_id": "cpfl-t-sustain-gts",
+      "origem": "jira_refresh",
+      "nome": "CPFL-T_Sustain_GTS",
+      "updatedAt": "2026-11-21T11:31:27.405Z"
+    },
+    {
+      "_id": "ti-cadeia-reversa-mobilidade",
+      "updatedAt": "2026-12-18T12:38:29.152Z",
+      "origem": "jira_sync",
+      "nome": "TI _Cadeia_Reversa_Mobilidade"
+    },
+    {
+      "_id": "ti-web-rhap",
+      "updatedAt": "2026-12-18T12:43:47.817Z",
+      "nome": "TI_WEB_RHAP",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-infra-rede-dedicado",
+      "nome": "TI_Infra_Rede_Dedicado",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-21T11:31:29.339Z"
+    },
+    {
+      "_id": "ti-infra-windows-dedicado",
+      "nome": "TI_Infra_Windows_Dedicado",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-25T13:21:35.338Z"
+    },
+    {
+      "_id": "ti-web-corporativo",
+      "origem": "jira_sync",
+      "nome": "TI_WEB_Corporativo",
+      "updatedAt": "2026-12-18T12:44:02.366Z"
+    },
+    {
+      "_id": "ti-infra-bancodados-oracle",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:27:48.378Z",
+      "nome": "TI_Infra_BancoDados_Oracle"
+    },
+    {
+      "_id": "ti-perfil-gisd",
+      "updatedAt": "2026-12-18T12:28:59.587Z",
+      "nome": "TI_Perfil_GISD",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-web-gdo",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:43:52.506Z",
+      "nome": "TI_WEB_GDO"
+    },
+    {
+      "_id": "ti-field-bauru",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-25T13:22:11.809Z",
+      "nome": "TI_Field_Bauru"
+    },
+    {
+      "_id": "ti-field-campinas-sede",
+      "nome": "TI_Field_Campinas_Sede",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-25T13:21:31.772Z"
+    },
+    {
+      "_id": "ti-perfil-ad",
+      "nome": "TI_Perfil_AD",
+      "updatedAt": "2026-11-21T11:31:50.154Z",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-web-pid",
+      "origem": "jira_sync",
+      "updatedAt": "2026-12-18T12:44:02.366Z",
+      "nome": "TI_WEB_PID"
+    },
+    {
+      "_id": "ti-hydro-4-0-aplicacao",
+      "origem": "jira_sync",
+      "nome": "TI_Hydro 4.0 - Aplicação",
+      "updatedAt": "2026-09-24T21:38:45.051Z"
+    },
+    {
+      "_id": "ti-web-rdct",
+      "updatedAt": "2026-12-18T12:41:21.517Z",
+      "nome": "TI_WEB_RDCT",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-infra-bancodados-sql",
+      "origem": "jira_refresh",
+      "nome": "TI_Infra_BancoDados_SQL",
+      "updatedAt": "2026-11-21T11:25:05.428Z"
+    },
+    {
+      "_id": "ti-sap-hr-successfactors-ec-central-do-colaborador",
+      "updatedAt": "2026-11-21T11:31:24.022Z",
+      "nome": "TI_SAP/HR - SuccessFactors - EC - Central do colaborador",
+      "origem": "jira_refresh"
+    },
+    {
+      "_id": "ti-web-controlegarantias",
+      "nome": "TI_WEB_ControleGarantias",
+      "updatedAt": "2026-12-18T12:43:50.287Z",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-web-sefic",
+      "updatedAt": "2026-12-18T12:39:25.625Z",
+      "nome": "TI_WEB_SEFIC",
+      "origem": "jira_sync"
+    },
+    {
+      "_id": "ti-perfil-logos-oracle-ppbg",
+      "origem": "jira_refresh",
+      "updatedAt": "2026-11-21T11:31:36.118Z",
+      "nome": "TI_Perfil_Logos_Oracle_PPBG"
+    },
+    {
+      "_id": "ti-infra-windows",
+      "nome": "TI_Infra_Windows",
+      "updatedAt": "2026-11-21T11:24:43.341Z",
+      "origem": "jira_refresh"
+    }
+  ]
+}

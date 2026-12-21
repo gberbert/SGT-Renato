@@ -11,6 +11,7 @@ import FinanceiroExpenses from "./FinanceiroExpenses";
 import FinanceiroReceita from "./FinanceiroReceita";
 import FinanceiroResumo from "./FinanceiroResumo";
 import FinanceiroTermos from "./FinanceiroTermos";
+import FinanceiroWip from "./FinanceiroWip";
 import FinanceiroHorasEvolutivos from "./FinanceiroHorasEvolutivos";
 import FinanceiroHorasCapacity from "./FinanceiroHorasCapacity";
 import FinanceiroAlocacoes from "./FinanceiroAlocacoes";
@@ -1411,6 +1412,7 @@ export default function Financeiro() {
           { id: "expenses", label: "EXPENSES", dot: "var(--red-9)" },
           { id: "receita", label: "RECEITA", dot: "var(--green-9)" },
           { id: "termos", label: "📄 TERMOS", dot: null },
+          { id: "wip", label: "📊 WIP", dot: null },
           ...(canViewLog ? [{ id: "log", label: "📋 LOG", dot: null }] : []),
         ].map((tab) => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ padding: "10px 16px", fontSize: 13, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", background: "transparent", color: activeTab === tab.id ? "var(--indigo-11)" : "var(--gray-10)", border: "none", borderBottom: activeTab === tab.id ? "2px solid var(--indigo-11)" : "2px solid transparent", cursor: "pointer", transition: "all 0.15s", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -1683,6 +1685,15 @@ export default function Financeiro() {
           </div>
         );
       })()}
+
+      {/* ── WIP TAB ── */}
+      {activeTab === "wip" && (
+        <FinanceiroWip
+          projectCodes={projectCodeOptions}
+          months={months}
+          startMonth={startMonth}
+        />
+      )}
 
       {/* ── TERMOS TAB ── */}
       {activeTab === "termos" && (

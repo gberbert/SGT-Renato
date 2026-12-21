@@ -1,0 +1,86 @@
+{
+  "collection": "ticket_classificacoes",
+  "count": 10,
+  "documents": [
+    {
+      "_id": "1XJJKmTHRXmGIR5bZ095",
+      "classificacao": "Aguardando Aprovação",
+      "createdAt": "2026-12-15T19:32:31.565Z",
+      "tipo": "IMPEDIMENTO",
+      "escopoRelacionado": "PROBLEMA",
+      "updatedAt": "2026-12-15T19:32:31.565Z"
+    },
+    {
+      "_id": "CPb8T7GLxiu5WAL7DZtn",
+      "escopoRelacionado": "PROBLEMA",
+      "classificacao": "Em Desenvolvimento",
+      "updatedAt": "2026-12-15T19:38:48.498Z",
+      "tipo": "FUNCIONAL",
+      "createdAt": "2026-12-15T19:38:48.498Z"
+    },
+    {
+      "_id": "rFxOGYmdEXBstp2ztLwm",
+      "updatedAt": "2026-12-15T19:39:09.300Z",
+      "escopoRelacionado": "PROBLEMA",
+      "tipo": "FUNCIONAL",
+      "createdAt": "2026-12-15T19:39:09.300Z",
+      "classificacao": "Desenvolvimento Pendente"
+    },
+    {
+      "_id": "yKUPcMETZOEo6wphUJv0",
+      "tipo": "IMPEDIMENTO",
+      "escopoRelacionado": "PROBLEMA",
+      "updatedAt": "2026-12-15T19:33:03.785Z",
+      "classificacao": "Aguardando Alinhamento Técnico ",
+      "createdAt": "2026-12-15T19:33:03.785Z"
+    },
+    {
+      "_id": "1Zxod0rSv6eXDtcZHFLi",
+      "updatedAt": "2026-12-16T00:49:39.406Z",
+      "escopoRelacionado": "DEMANDA",
+      "createdAt": "2026-12-16T00:49:39.406Z",
+      "tipo": "FUNCIONAL",
+      "classificacao": "Demanda Congelada"
+    },
+    {
+      "_id": "fAAbtjUbH0t4twETny9Q",
+      "classificacao": "Demanda de outro Fornecedor",
+      "updatedAt": "2026-12-16T09:45:37.986Z",
+      "escopoRelacionado": "DEMANDA",
+      "tipo": "FUNCIONAL",
+      "createdAt": "2026-12-16T09:45:31.745Z"
+    },
+    {
+      "_id": "swlqUYzcgu9QqmQ0H7rC",
+      "escopoRelacionado": "PROBLEMA",
+      "classificacao": "RCA em Desenvolvimento",
+      "createdAt": "2026-12-15T19:38:32.159Z",
+      "tipo": "FUNCIONAL",
+      "updatedAt": "2026-12-15T19:38:32.159Z"
+    },
+    {
+      "_id": "2A4kWAenI7YoqR4Y1TAj",
+      "classificacao": "Aguardando RCA de outra fila",
+      "updatedAt": "2026-12-15T19:32:43.852Z",
+      "tipo": "IMPEDIMENTO",
+      "createdAt": "2026-12-15T19:32:43.852Z",
+      "escopoRelacionado": "PROBLEMA"
+    },
+    {
+      "_id": "80uGwb4e37EcMHvitIIs",
+      "classificacao": "Problema deve ser cancelado",
+      "updatedAt": "2026-12-17T15:17:10.484Z",
+      "createdAt": "2026-12-17T15:17:10.484Z",
+      "escopoRelacionado": "PROBLEMA",
+      "tipo": "IMPEDIMENTO"
+    },
+    {
+      "_id": "qREESwTm11KgICRj269Y",
+      "classificacao": "Aguardando Abertura de Demanda",
+      "createdAt": "2026-12-15T19:30:47.559Z",
+      "escopoRelacionado": "PROBLEMA",
+      "tipo": "IMPEDIMENTO",
+      "updatedAt": "2026-12-15T19:30:47.559Z"
+    }
+  ]
+}

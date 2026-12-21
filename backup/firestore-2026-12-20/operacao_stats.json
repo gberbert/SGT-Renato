@@ -1,0 +1,278 @@
+{
+  "collection": "operacao_stats",
+  "count": 1,
+  "documents": [
+    {
+      "_id": "summary",
+      "radarByEscopo": [
+        {
+          "issueTypes": [
+            {
+              "name": "Problem",
+              "total": 215
+            },
+            {
+              "name": "RCA",
+              "total": 75
+            },
+            {
+              "total": 48,
+              "name": "Execução"
+            },
+            {
+              "total": 20,
+              "name": "Planejamento"
+            }
+          ],
+          "key": "PROBLEMAS",
+          "color": "#f87171",
+          "total": 358,
+          "label": "PROBLEMAS"
+        },
+        {
+          "key": "DEMANDA FAST",
+          "label": "DEMANDA FAST",
+          "issueTypes": [
+            {
+              "name": "[System] Service request",
+              "total": 833
+            },
+            {
+              "total": 189,
+              "name": "[System] Incidente"
+            }
+          ],
+          "total": 1022,
+          "color": "#fb923c"
+        },
+        {
+          "label": "DEMANDA",
+          "color": "#facc15",
+          "total": 499,
+          "issueTypes": [
+            {
+              "name": "História",
+              "total": 323
+            },
+            {
+              "name": "Solicitação",
+              "total": 176
+            }
+          ],
+          "key": "DEMANDA"
+        },
+        {
+          "key": "INCIDENTE",
+          "issueTypes": [
+            {
+              "total": 9977,
+              "name": "[System] Incidente"
+            }
+          ],
+          "color": "#4ade80",
+          "total": 9977,
+          "label": "INCIDENTE"
+        },
+        {
+          "label": "SOLICITAÇÃO",
+          "issueTypes": [
+            {
+              "name": "[System] Service request",
+              "total": 6916
+            }
+          ],
+          "total": 6916,
+          "color": "#22d3ee",
+          "key": "SOLICITACAO"
+        },
+        {
+          "label": "CATÁLOGO",
+          "total": 3050,
+          "color": "#a78bfa",
+          "key": "CATALOGO",
+          "issueTypes": [
+            {
+              "total": 3050,
+              "name": "Apontamento de Horas"
+            }
+          ]
+        }
+      ],
+      "byStatus.Aguardando Execução": 3,
+      "byStatus.Horas Reprovadas": 166,
+      "lastSyncTicketsUpserted": 21822,
+      "byStatus.Aguardando Atendimento": 41,
+      "byEscopo.SOLICITACAO": 5658,
+      "byIssueTypeByEscopo": {
+        "CATALOGO": {
+          "Apontamento de Horas": 3050
+        },
+        "DEMANDA FAST": {
+          "[System] Incidente": 189,
+          "[System] Service request": 833
+        },
+        "DEMANDA PRECIFICACAO": {
+          "Precificação": 12,
+          "Precificação da Demanda": 81
+        },
+        "PROBLEMAS": {
+          "Problem": 215,
+          "Planejamento": 20,
+          "RCA": 75,
+          "Execução": 48
+        },
+        "DEMANDA": {
+          "Solicitação": 176,
+          "História": 323
+        },
+        "INCIDENTE": {
+          "[System] Incidente": 9977,
+          "[System] Service request": 175
+        },
+        "SOLICITACAO": {
+          "[System] Service request": 6916
+        }
+      },
+      "byStatus.Aguardando Aprovação Tecnica": 9,
+      "lastSyncAt": "2026-12-18T12:45:44.723Z",
+      "totalTickets": 21822,
+      "byStatus": {
+        "Aguardando Profissional de TI": 9,
+        "Aguardando RCA": 1,
+        "Revisão de Requisitos de Projeto": 7,
+        "Em homologação": 10,
+        "Aguardando Aprovação Governança RCA": 2,
+        "Em Planejamento": 9,
+        "Cancelada": 262,
+        "Escrita de Requerimento": 3,
+        "Aguardando Mudança": 6,
+        "Revisão de homologação": 5,
+        "Em Teste": 1,
+        "Aguardando Validação Ger. Problema": 2,
+        "Aprovação de Planejamento": 2,
+        "Congelada": 3,
+        "Aguardando Fornecedor": 7,
+        "Aguardando Solicitante": 90,
+        "Fechada": 17198,
+        "Resolvido": 280,
+        "Aguardando Atendimento": 76,
+        "Concluída": 156,
+        "Aguardando Demanda/Projeto": 11,
+        "Execução": 1,
+        "Aguardando Aprovação Horas": 212,
+        "RCA em Desenvolvimento": 3,
+        "Etapa de Execução": 29,
+        "Aguardando Revisão Horas": 18,
+        "Aguardando Análise Técnica": 11,
+        "Aguardando Execução": 1,
+        "Aguardando Validação Lider de Torre": 5,
+        "Em Execução": 34,
+        "Etapa de KT": 7,
+        "Análise e T-Shirt": 4,
+        "Aguardando Demanda": 3,
+        "Detalhamento de Requisitos": 9,
+        "Aguardando Problema": 30,
+        "Aguardando Validação": 33,
+        "Canceled": 63,
+        "Em Atendimento": 116,
+        "Aprovação Demanda Fast": 15,
+        "Aguardando Aprovação Tecnica RCA": 2,
+        "Horas Aprovadas": 2568,
+        "Agendado": 12,
+        "Validação Comitê": 1,
+        "Aguardando Aprovação Tecnica": 23,
+        "Planejamento": 2,
+        "Aguardando Planejamento": 10,
+        "Em Monitoramento": 1,
+        "Cancelado": 97,
+        "Aguardando Aprovação Gestor": 1,
+        "Fechado": 63,
+        "Aguardando Aprovação PO": 1,
+        "Em Análise": 3,
+        "Reaberto": 6,
+        "Aguardando Aprovação Ger. Problema": 1,
+        "Aguardando Aprovação Governança": 1,
+        "Reprovado": 121,
+        "Horas Reprovadas": 197,
+        "Aguardando Aprovação Gestor Imediato": 1,
+        "Solução Rejeitada": 1,
+        "Etapa de RCA": 6
+      },
+      "byStatus.Aguardando Profissional de TI": 6,
+      "byStatus.Reprovado": 83,
+      "byEscopo.DEMANDA_FAST": 941,
+      "byStatus.Em Atendimento": 141,
+      "byStatus.Em Execução": 63,
+      "byStatus.Revisão de Requisitos de Projeto": 4,
+      "byStatus.Aguardando Aprovação Tecnica RCA": 8,
+      "byProject.TI": 124,
+      "byStatus.Aguardando Revisão Horas": 19,
+      "totalTicketsExact": 21822,
+      "lastIncrementalAt": "2026-12-18T12:45:44.237Z",
+      "byStatus.Aguardando Solicitante": 82,
+      "byProject.DEMANDA": 162,
+      "byStatus.Concluída": 151,
+      "byStatus.RCA em Desenvolvimento": 17,
+      "byStatus.Agendado": 14,
+      "lastRunStartedAt": "2026-12-18T12:27:39.093Z",
+      "byStatus.Aguardando Validação": 16,
+      "byStatus.Revisão de homologação": 3,
+      "byStatus.Aguardando Aprovação Governança": 1,
+      "byStatus.Em homologação": 9,
+      "byStatus.Aguardando Aprovação Gestor": 2,
+      "byProject.AHF": 2329,
+      "byEscopo": {
+        "DEMANDA": 499,
+        "DEMANDA_FAST": 1022,
+        "DEMANDA_PRECIFICACAO": 93,
+        "CATALOGO": 3050,
+        "INCIDENTE": 9977,
+        "SOLICITACAO": 6916,
+        "PROBLEMAS": 358
+      },
+      "byEscopo.PROBLEMAS": 330,
+      "byStatus.Em Planejamento": 15,
+      "byEscopo.CATALOGO": 2329,
+      "byStatus.Horas Aprovadas": 1944,
+      "byEscopo.INCIDENTE": 21603,
+      "byStatus.Aguardando RCA": 30,
+      "byProject.PROB": 206,
+      "byEscopo.DEMANDA": 517,
+      "byStatus.Fechado": 27498,
+      "byStatus.Aguardando Demanda/Projeto": 17,
+      "byStatus.Validação Comitê": 2,
+      "byStatus.Resolvido": 316,
+      "byStatus.Aguardando Mudança": 11,
+      "byProject": {
+        "SERVICE": 17915,
+        "TI": 123,
+        "PROB": 235,
+        "SUST": 323,
+        "AHF": 3050,
+        "DEMANDA": 176
+      },
+      "byStatus.Etapa de KT": 1,
+      "byStatus.Aguardando Solicitação": 3,
+      "byStatus.Cancelado": 124,
+      "byStatus.Aprovação de Planejamento": 4,
+      "byStatus.Aguardando Aprovação Horas": 178,
+      "byStatus.Análise e T-Shirt": 6,
+      "byStatus.Detalhamento de Requisitos": 32,
+      "byStatus.Aprovação Demanda Fast": 17,
+      "updatedAt": "2026-09-29T15:39:21.160Z",
+      "byStatus.Planejamento": 5,
+      "byStatus.Escrita de Requerimento": 5,
+      "byStatus.Aguardando Problema": 49,
+      "byStatus.Aguardando Aprovação Lider de Torre": 2,
+      "byStatus.Aguardando Aprovação Governança RCA": 3,
+      "byStatus.Reaberto": 3,
+      "byStatus.Criação de Projeto": 1,
+      "byProject.SERVICE": 28202,
+      "byStatus.Aguardando Planejamento": 15,
+      "byStatus.Cancelada": 256,
+      "byProject.SUST": 355,
+      "byStatus.Aguardando Fornecedor": 3,
+      "syncInProgress": false
+    }
+  ]
+}

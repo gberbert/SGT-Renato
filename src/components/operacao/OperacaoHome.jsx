@@ -350,6 +350,34 @@ function resolveGrupoSuporteFromTicket(ticket, systems) {
   return grupos.length ? grupos.join(', ') : null;
 }
 
+/** Resolve squad name from a grupoSolucionador/grupoSuporte key via systems → squadId → squad name */
+function resolveSquadFromGrupo(grupoKey, systems, squads) {
+  if (!grupoKey || !systems.length || !squads.length) return null;
+  const g = grupoKey.trim().toLowerCase();
+  const sys = systems.find((s) => (s.grupoSuporte || '').trim().toLowerCase() === g);
+  if (!sys?.squadId) return null;
+  return squads.find((sq) => sq.id === sys.squadId)?.name || null;
+}
+
+/**
+ * Returns resolved squad names for a ticket using all available paths:
+ * 1. squadPrincipal field
+ * 2. sistemasImpactados → squadId → squad name
+ * 3. For INCIDENTE/SOLICITACAO: grupoSolucionador/grupoSuporte → system.grupoSuporte → squadId → squad name
+ */
+function resolveTicketSquadNames(ticket, systems, squads) {
+  if (ticket.squadPrincipal) return [ticket.squadPrincipal];
+  const fromSistemas = resolveSquadsArrayFromTicket(ticket, systems, squads);
+  if (fromSistemas.length > 0) return fromSistemas;
+  const esc = String(ticket.escopo || '').toUpperCase();
+  if (esc === 'INCIDENTE' || esc === 'SOLICITACAO') {
+    const grupoKey = ticket.grupoSolucionador || ticket.grupoSuporte;
+    const sqFromGrupo = resolveSquadFromGrupo(grupoKey, systems, squads);
+    if (sqFromGrupo) return [sqFromGrupo];
+  }
+  return [];
+}
+
 const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   const systems = useSystems();
   const squads = useSquads();
@@ -445,12 +473,14 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   // GERAL tab issuetype + escopo filters
   const [geralIssueTypeFilter, setGeralIssueTypeFilter] = useState(() => new Set());
   const [geralEscopoFilter, setGeralEscopoFilter] = useState(() => new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']));
-  // GERAL tab fila filter
-  const [geralFilaFilter, setGeralFilaFilter] = useState(() => new Set());
+  // GERAL tab fila filter — NTT Data + CPFL pre-selected by default
+  const [geralFilaFilter, setGeralFilaFilter] = useState(() => new Set(['NTT Data', 'CPFL']));
   // GERAL tab grupoSuporte filter
   const [geralGrupoSuporteFilter, setGeralGrupoSuporteFilter] = useState(() => new Set());
   // GERAL tab grupoSolucionador filter
   const [geralGrupoSolucionadorFilter, setGeralGrupoSolucionadorFilter] = useState(() => new Set());
+  // GERAL tab squad filter
+  const [geralSquadFilter, setGeralSquadFilter] = useState(() => new Set());
   // Workflow modal
   const [showWorkflowModal, setShowWorkflowModal] = useState(false);
   const [computedRadar, setComputedRadar] = useState(null);
@@ -481,7 +511,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   const [geralChartCollapsed, setGeralChartCollapsed] = useState({ donut: false, escopo: false, status: false });
   const toggleGeralChart = (key) => setGeralChartCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
   // GERAL tab: active escopo card selection (filters all charts below)
-  const [geralActiveEscopo, setGeralActiveEscopo] = useState(null);
+  const [geralActiveEscopo, setGeralActiveEscopo] = useState(new Set());
 
   // Pre-compute squad per issueKey as soon as drillTickets + systems + squads are available
   const squadByIssueKey = useMemo(() => {
@@ -493,10 +523,17 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
       // 1. Try to resolve squad name via sistemas → squadId → squad name
       const sq = resolveSquadFromTicket(ticket, systems, squads);
       if (sq) { map.set(ticket.issueKey, sq); continue; }
-      // 2. Fallback: grupoSuporte from matching system
+      // 2. For INCIDENTE/SOLICITACAO: resolve via grupoSolucionador → system.grupoSuporte → squadId
+      const esc = String(ticket.escopo || '').toUpperCase();
+      if (esc === 'INCIDENTE' || esc === 'SOLICITACAO') {
+        const grupoKey = ticket.grupoSolucionador || ticket.grupoSuporte;
+        const sqFromGrupo = resolveSquadFromGrupo(grupoKey, systems, squads);
+        if (sqFromGrupo) { map.set(ticket.issueKey, sqFromGrupo); continue; }
+      }
+      // 3. Fallback: grupoSuporte from matching system
       const gs = resolveGrupoSuporteFromTicket(ticket, systems);
       if (gs) { map.set(ticket.issueKey, gs); continue; }
-      // 3. Fallback: direct ticket.grupoSuporte field
+      // 4. Fallback: direct ticket.grupoSuporte field
       if (ticket.grupoSuporte) map.set(ticket.issueKey, stripNumericPrefix(ticket.grupoSuporte));
     }
     return map;
@@ -706,52 +743,76 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
     setDrillError('');
   };
 
-  // Handler: clicking an escopo card → filter all charts + open drill table
+  // Helper: check if a ticket matches geralSquadFilter (by squad ID → squad name resolution)
+  const ticketMatchesGeralSquadFilter = useCallback((t) => {
+    if (geralSquadFilter.size === 0) return true;
+    // squadFilter stores squad IDs; resolve ticket squad names → IDs
+    const squadNames = resolveSquadsArrayFromTicket(t, systems, squads);
+    return squadNames.some((name) => {
+      const sq = squads.find((s) => (s.name || s.nome || '') === name);
+      return sq && geralSquadFilter.has(sq.id);
+    });
+  }, [geralSquadFilter, systems, squads]);
+
+  // Handler: clicking an escopo card → multi-select filter + open drill table (only on single selection)
   const handleGeralEscopoCardClick = useCallback((key) => {
     setGeralActiveEscopo(prev => {
-      const next = prev === key ? null : key;
-      // Update geralEscopoFilter
-      setGeralEscopoFilter(next ? new Set([next]) : new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']));
-      // Open drill table with escopo tickets
-      const PROBLEMAS_ISSUE_TYPES = new Set(['Problema', 'Problem']);
-      const tickets = (Array.isArray(ticketsCache) ? ticketsCache : []).filter(t => {
-        const esc = String(t.escopo || '').toUpperCase();
-        if (!next) return false; // clearing selection → no drill
-        if (esc !== next) return false;
-        // For PROBLEMAS escopo, only show Problema/Problem issue types
-        if (next === 'PROBLEMAS' && !PROBLEMAS_ISSUE_TYPES.has(t.issueType || '')) return false;
-        const sRaw = t.status ? String(t.status).trim() : '';
-        if (geralStatusFilter.size === 0 && GERAL_STATUS_EXCLUIDOS.has(sRaw)) return false;
-        if (geralStatusFilter.size > 0 && !geralStatusFilter.has(sRaw)) return false;
-        if (geralDateFrom) { const c = t.createdAt ? String(t.createdAt).slice(0, 10) : null; if (!c || c < geralDateFrom) return false; }
-        if (geralDateTo)   { const c = t.createdAt ? String(t.createdAt).slice(0, 10) : null; if (!c || c > geralDateTo)   return false; }
-        // ── Filtros adicionais do painel GERAL ──────────────────────────
-        if (geralIssueTypeFilter.size > 0) {
-          const it = t.issueType ? String(t.issueType).trim() : '';
-          if (!geralIssueTypeFilter.has(it)) return false;
-        }
-        if (geralFilaFilter.size > 0) {
-          const filaMapCard = STATUS_FILA_BY_ESCOPO[next] || new Map();
-          const fila = filaMapCard.get(sRaw) || '';
-          if (!geralFilaFilter.has(fila)) return false;
-        }
-        if (geralGrupoSuporteFilter.size > 0) {
-          const gs = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
-          if (!geralGrupoSuporteFilter.has(gs)) return false;
-        }
-        if (geralGrupoSolucionadorFilter.size > 0) {
-          const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
-          if (!geralGrupoSolucionadorFilter.has(gs)) return false;
-        }
-        return true;
-      });
-      if (next) {
-        // slight defer so state updates propagate first
-        setTimeout(() => openDrillDirect(tickets, next), 0);
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+
+      // Update geralEscopoFilter based on selection
+      if (next.size === 0) {
+        setGeralEscopoFilter(new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']));
+      } else {
+        setGeralEscopoFilter(new Set(next));
       }
+
+      // Open drill table only when exactly one escopo is selected
+      if (next.size === 1) {
+        const selectedKey = [...next][0];
+        const PROBLEMAS_ISSUE_TYPES = new Set(['Problema', 'Problem']);
+        const tickets = (Array.isArray(ticketsCache) ? ticketsCache : []).filter(t => {
+          const esc = String(t.escopo || '').toUpperCase();
+          if (esc !== selectedKey) return false;
+          if (selectedKey === 'PROBLEMAS' && !PROBLEMAS_ISSUE_TYPES.has(t.issueType || '')) return false;
+          const sRaw = t.status ? String(t.status).trim() : '';
+          if (geralStatusFilter.size === 0 && GERAL_STATUS_EXCLUIDOS.has(sRaw)) return false;
+          if (geralStatusFilter.size > 0 && !geralStatusFilter.has(sRaw)) return false;
+          if (geralDateFrom) { const c = t.createdAt ? String(t.createdAt).slice(0, 10) : null; if (!c || c < geralDateFrom) return false; }
+          if (geralDateTo)   { const c = t.createdAt ? String(t.createdAt).slice(0, 10) : null; if (!c || c > geralDateTo)   return false; }
+          if (geralIssueTypeFilter.size > 0) {
+            const it = t.issueType ? String(t.issueType).trim() : '';
+            if (!geralIssueTypeFilter.has(it)) return false;
+          }
+          if (geralFilaFilter.size > 0) {
+            const filaMapCard = STATUS_FILA_BY_ESCOPO[selectedKey] || new Map();
+            const fila = filaMapCard.get(sRaw) || '';
+            if (!geralFilaFilter.has(fila)) return false;
+          }
+          if (geralGrupoSuporteFilter.size > 0) {
+            const gs = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
+            if (!geralGrupoSuporteFilter.has(gs)) return false;
+          }
+          if (geralGrupoSolucionadorFilter.size > 0) {
+            const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+            if (!geralGrupoSolucionadorFilter.has(gs)) return false;
+          }
+          if (geralSquadFilter.size > 0) {
+            const squadNames = resolveTicketSquadNames(t, systems, squads);
+            const matchSq = squadNames.some((name) => {
+              const sq = squads.find((s) => (s.name || s.nome || '') === name);
+              return sq && geralSquadFilter.has(sq.id);
+            });
+            if (!matchSq) return false;
+          }
+          return true;
+        });
+        setTimeout(() => openDrillDirect(tickets, selectedKey), 0);
+      }
+
       return next;
     });
-  }, [ticketsCache, geralStatusFilter, geralDateFrom, geralDateTo, geralIssueTypeFilter, geralFilaFilter, geralGrupoSuporteFilter, geralGrupoSolucionadorFilter, openDrillDirect]);
+  }, [ticketsCache, geralStatusFilter, geralDateFrom, geralDateTo, geralIssueTypeFilter, geralFilaFilter, geralGrupoSuporteFilter, geralGrupoSolucionadorFilter, geralSquadFilter, systems, squads, openDrillDirect]);
 
   // NOTE: geralStatusFilter and geralGrupoSolucionadorFilter are NOT auto-populated from ticketsCache.
   // When empty (size=0), the filter logic falls back to excluding GERAL_STATUS_EXCLUIDOS (terminal statuses).
@@ -1196,7 +1257,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                   {/* Single unified filter bar: date + all comboboxes */}
                   {(() => {
                     const COLORS = ['#38bdf8','#4ade80','#f97316','#a78bfa','#fb923c','#34d399','#60a5fa','#f472b6','#facc15','#2dd4bf','#818cf8','#c084fc','#e879f9','#86efac','#fbbf24','#99f6e4','#bae6fd','#bbf7d0','#fde68a','#ddd6fe','#fca5a5','#6ee7b7','#67e8f9','#a5b4fc','#f9a8d4'];
-                    const hashColor = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) & 0xffff; return COLORS[h % COLORS.length]; };
+                                    const hashColor = (s) => { if (s === '(sem squad)') return 'rgba(140,140,140,0.4)'; let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) & 0xffff; return COLORS[h % COLORS.length]; };
                     const GERAL_ESCOPOS = [
                       { id: 'PROBLEMAS', nome: 'PROBLEMAS' },
                       { id: 'DEMANDA FAST', nome: 'DEMANDA FAST' },
@@ -1235,7 +1296,25 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                         if (gs) grupoSolucionadorCounts.set(gs, (grupoSolucionadorCounts.get(gs) || 0) + 1);
                       }
                     }
-                    const allGrupoSolucionador = [...grupoSolucionadorCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
+                    // Build grupo → contrato map from systems collection
+                    const grupoToContratoMap = {};
+                    for (const sys of systems) {
+                      if (sys.grupoSuporte && sys.contratoNome) {
+                        grupoToContratoMap[sys.grupoSuporte.trim()] = sys.contratoNome.trim();
+                      }
+                    }
+                    // Enrich allGrupoSolucionador with contratoNome and sort by contrato → nome
+                    const allGrupoSolucionador = [...grupoSolucionadorCounts.entries()]
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([s]) => ({ id: s, nome: s, contratoNome: grupoToContratoMap[s] || '' }))
+                      .sort((a, b) => {
+                        const ca = a.contratoNome || '\uFFFF';
+                        const cb = b.contratoNome || '\uFFFF';
+                        if (ca !== cb) return ca.localeCompare(cb, 'pt-BR');
+                        return a.nome.localeCompare(b.nome, 'pt-BR');
+                      });
+                    // Squad options (from squads list already loaded at component level)
+                    const squadOptions = squads.map((s) => ({ id: s.id, nome: s.name || s.nome || s.id }));
                     const allStatuses = [...statusCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
                     const allIssueTypes = [...issueTypeCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
 
@@ -1261,10 +1340,10 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                         if (!geralIssueTypeFilter.has(it)) return false;
                       }
                       if (geralFilaFilter.size > 0) {
-                        const esc = String(t.escopo || '').toUpperCase();
-                        const s = t.status ? String(t.status).trim() : '';
-                        const filaMap = STATUS_FILA_BY_ESCOPO[esc] || new Map();
-                        const fila = filaMap.get(s) || '';
+                        const escF = String(t.escopo || '').toUpperCase();
+                        const sF = t.status ? String(t.status).trim() : '';
+                        const filaMap = STATUS_FILA_BY_ESCOPO[escF] || new Map();
+                        const fila = filaMap.get(sF) || '';
                         if (!geralFilaFilter.has(fila)) return false;
                       }
                       if (geralGrupoSuporteFilter.size > 0) {
@@ -1274,6 +1353,14 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                       if (geralGrupoSolucionadorFilter.size > 0) {
                         const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
                         if (!geralGrupoSolucionadorFilter.has(gs)) return false;
+                      }
+                      if (geralSquadFilter.size > 0) {
+                        const squadNames = resolveTicketSquadNames(t, systems, squads);
+                        const matchSq = squadNames.some((name) => {
+                          const sq = squads.find((s) => (s.name || s.nome || '') === name);
+                          return sq && geralSquadFilter.has(sq.id);
+                        });
+                        if (!matchSq) return false;
                       }
                       return true;
                     }) : [];
@@ -1303,8 +1390,9 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                     const DEFAULT_DATE_TO = new Date().toISOString().slice(0, 10);
                     const isDefault2 = geralDateFrom === DEFAULT_DATE_FROM && geralDateTo === DEFAULT_DATE_TO;
 
+                    const filaIsDefault = geralFilaFilter.size === 2 && geralFilaFilter.has('NTT Data') && geralFilaFilter.has('CPFL');
                     const hasAnyFilter = geralStatusFilter.size > 0 || geralIssueTypeFilter.size > 0 ||
-                      geralEscopoFilter.size < 5 || geralFilaFilter.size > 0 || geralGrupoSuporteFilter.size > 0 || geralGrupoSolucionadorFilter.size > 0 || !isDefault2;
+                      geralEscopoFilter.size < 5 || !filaIsDefault || geralGrupoSuporteFilter.size > 0 || geralGrupoSolucionadorFilter.size > 0 || geralSquadFilter.size > 0 || !isDefault2;
 
                     return (
                       <>
@@ -1389,11 +1477,24 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                 selected={geralGrupoSolucionadorFilter}
                                 onChange={setGeralGrupoSolucionadorFilter}
                                 formatOption={(item) => item.nome}
+                                formatMeta={(item) => item.contratoNome ? `📋 ${item.contratoNome}` : ''}
+                              />
+                            </Box>
+                          )}
+                          {squadOptions.length > 0 && (
+                            <Box style={{ position: 'relative', flexShrink: 0 }}>
+                              <OperacaoMultiCombobox
+                                label="Squad"
+                                placeholder={geralSquadFilter.size === 0 ? 'Todas' : `${geralSquadFilter.size} sel.`}
+                                options={squadOptions}
+                                selected={geralSquadFilter}
+                                onChange={setGeralSquadFilter}
+                                formatOption={(item) => item.nome}
                               />
                             </Box>
                           )}
                           {hasAnyFilter && (
-                            <button type="button" onClick={() => { setGeralStatusFilter(new Set()); setGeralIssueTypeFilter(new Set()); setGeralEscopoFilter(new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'])); setGeralFilaFilter(new Set()); setGeralGrupoSuporteFilter(new Set()); setGeralGrupoSolucionadorFilter(new Set()); setGeralDateFrom('2024-01-01'); setGeralDateTo(new Date().toISOString().slice(0, 10)); }}
+                            <button type="button" onClick={() => { setGeralStatusFilter(new Set()); setGeralIssueTypeFilter(new Set()); setGeralEscopoFilter(new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'])); setGeralFilaFilter(new Set(['NTT Data', 'CPFL'])); setGeralGrupoSuporteFilter(new Set()); setGeralGrupoSolucionadorFilter(new Set()); setGeralSquadFilter(new Set()); setGeralDateFrom('2024-01-01'); setGeralDateTo(new Date().toISOString().slice(0, 10)); setGeralActiveEscopo(new Set()); }}
                               style={{ fontSize: 13, fontWeight: 500, padding: '9px 16px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', flexShrink: 0, minHeight: 38, transition: 'background 0.15s' }}>
                               ✕ Limpar
                             </button>
@@ -1411,7 +1512,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                           geralDateTo={geralDateTo}
                           onDrillDirect={openDrillDirect}
                           onCardClick={handleGeralEscopoCardClick}
-                          activeEscopoKey={geralActiveEscopo}
+                          activeEscopoKeys={geralActiveEscopo}
                         />
 
                         {/* Donut chart: Com quem está a bola (by fila) */}
@@ -1528,6 +1629,100 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                           );
                         })()}
 
+                        {/* Chart: Barras por Escopo segmentadas por Squad */}
+                        {(() => {
+                          const ESCOPO_LABELS2 = { 'INCIDENTE': 'Incidente', 'PROBLEMAS': 'Problemas', 'DEMANDA': 'Demanda', 'DEMANDA FAST': 'Demanda Fast', 'SOLICITACAO': 'Solicitação' };
+                          // Build: for each escopo → squad → count
+                          const escopoSquadData = {};
+                          const squadColorMap = {};
+                          for (const t of filteredTickets) {
+                            const esc = String(t.escopo || '').toUpperCase();
+                            if (!ESCOPO_LABELS2[esc]) continue;
+                            const sqNames = resolveTicketSquadNames(t, systems, squads);
+                            const squadName = sqNames.length > 0 ? sqNames[0] : '(sem squad)';
+                            if (!escopoSquadData[esc]) escopoSquadData[esc] = {};
+                            escopoSquadData[esc][squadName] = (escopoSquadData[esc][squadName] || 0) + 1;
+                            if (!squadColorMap[squadName]) squadColorMap[squadName] = hashColor(squadName);
+                          }
+                          const escopoSquadEntries = Object.entries(escopoSquadData)
+                            .map(([esc, squadCounts]) => ({ esc, total: Object.values(squadCounts).reduce((a, b) => a + b, 0), squadCounts }))
+                            .filter(e => e.total > 0)
+                            .sort((a, b) => b.total - a.total);
+                          if (escopoSquadEntries.length === 0) return null;
+                          const maxEscopoSquadTotal = escopoSquadEntries[0].total || 1;
+                          // Top squads across all escopos for legend
+                          const squadTotals = {};
+                          for (const { squadCounts } of escopoSquadEntries) {
+                            for (const [sq, c] of Object.entries(squadCounts)) {
+                              squadTotals[sq] = (squadTotals[sq] || 0) + c;
+                            }
+                          }
+                          const topSquads = Object.entries(squadTotals).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([sq]) => sq);
+                          return (
+                            <Box mt="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, overflow: 'hidden' }}>
+                              <Flex align="center" justify="between" style={{ padding: '14px 20px', cursor: 'pointer', borderBottom: geralChartCollapsed.squad ? 'none' : '1px solid rgba(255,255,255,0.06)' }} onClick={() => toggleGeralChart('squad')}>
+                                <Flex align="center" gap="3">
+                                  <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)' }}>Por Escopo · Squad</Text>
+                                  <Flex align="center" gap="2" style={{ flexWrap: 'wrap' }}>
+                                    {topSquads.map(sq => (
+                                      <Flex key={sq} align="center" gap="1">
+                                        <span style={{ width: 8, height: 8, borderRadius: 2, background: squadColorMap[sq] || '#888', flexShrink: 0, display: 'inline-block' }} />
+                                        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>{sq}</span>
+                                      </Flex>
+                                    ))}
+                                  </Flex>
+                                </Flex>
+                                <span style={{ fontSize: 18, color: 'var(--gray-9)' }}>{geralChartCollapsed.squad ? '▶' : '▼'}</span>
+                              </Flex>
+                              {!geralChartCollapsed.squad && <Box style={{ padding: 20 }}>
+                              <Box style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                {escopoSquadEntries.map(({ esc, total, squadCounts }) => {
+                                  const barW = (total / maxEscopoSquadTotal) * 100;
+                                  const squadEntries = Object.entries(squadCounts).sort((a, b) => b[1] - a[1]);
+                                  return (
+                                    <button key={esc} type="button" disabled={drillLoading}
+                                      onClick={() => openDrillDirect(filteredTickets.filter(t => String(t.escopo || '').toUpperCase() === esc), `Escopo: ${ESCOPO_LABELS2[esc]}`)}
+                                      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+                                      <Flex align="center" gap="3">
+                                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-12)', minWidth: 44, textAlign: 'right', flexShrink: 0 }}>{formatNumber(total)}</span>
+                                        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', minWidth: 100, flexShrink: 0 }}>{ESCOPO_LABELS2[esc]}</span>
+                                        <Box style={{ flex: 1, height: 10, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex' }}>
+                                          {squadEntries.map(([sq, count]) => {
+                                            if (!count) return null;
+                                            const segW = (count / total) * barW;
+                                            return <Box key={sq} style={{ height: '100%', width: `${segW}%`, background: squadColorMap[sq] || '#888', flexShrink: 0 }} title={`${sq}: ${count}`} />;
+                                          })}
+                                        </Box>
+                                      </Flex>
+                                    </button>
+                                  );
+                                })}
+                              </Box>
+                              {/* Top squads legend */}
+                              <Box mt="3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 12 }}>
+                                <Text size="1" color="gray" style={{ marginBottom: 8, display: 'block' }}>Top squads (todos os escopos)</Text>
+                                <Flex gap="2" style={{ flexWrap: 'wrap' }}>
+                                  {Object.entries(squadTotals).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([sq, cnt]) => (
+                                    <button key={sq} type="button" disabled={drillLoading}
+                                      onClick={() => openDrillDirect(
+                                        filteredTickets.filter(t => { const names = resolveTicketSquadNames(t, systems, squads); return names.length > 0 ? names[0] === sq : sq === '(sem squad)'; }),
+                                        `Squad: ${sq}`
+                                      )}
+                                      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
+                                      <Flex align="center" gap="1" style={{ padding: '3px 8px', borderRadius: 6, border: `1px solid ${squadColorMap[sq] || '#888'}44`, background: `${squadColorMap[sq] || '#888'}11` }}>
+                                        <span style={{ width: 8, height: 8, borderRadius: 2, background: squadColorMap[sq] || '#888', display: 'inline-block', flexShrink: 0 }} />
+                                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)', fontWeight: 600 }}>{sq}</span>
+                                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginLeft: 2 }}>{cnt}</span>
+                                      </Flex>
+                                    </button>
+                                  ))}
+                                </Flex>
+                              </Box>
+                              </Box>}
+                            </Box>
+                          );
+                        })()}
+
                         {/* Chart 1: Barras por Escopo segmentadas por Fila */}
                         {(() => {
                           const FILA_COLORS = { 'NTT Data': '#3b82f6', 'CPFL': '#f97316', 'CPFL Prevista': '#f59e0b' };
@@ -1595,7 +1790,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                           );
                         })()}
 
-                        {/* Chart 2: Por Status — raias por fila, mesma escala global */}
+                        {/* Chart: Por Status — raias por fila, mesma escala global */}
                         {(() => {
                           const FILA_DEFS2 = [
                             { fila: 'NTT Data',      color: '#3b82f6', border: 'rgba(59,130,246,0.4)', bg: 'rgba(59,130,246,0.06)', label: 'Aguardando ação do time da operação' },

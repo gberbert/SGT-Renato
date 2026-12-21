@@ -4,9 +4,10 @@ import {
   doc, onSnapshot, setDoc, getDocs, addDoc, updateDoc, deleteDoc,
   collection, query, orderBy, serverTimestamp, where,
 } from "firebase/firestore";
-import { Settings, Plus, Trash2, ChevronDown, X, Save, FileText, Pencil, Eye } from "lucide-react";
+import { Settings, Plus, Trash2, ChevronDown, X, Save, FileText, Pencil, Eye, Download } from "lucide-react";
 import { subscribeToUsers } from "../services/settingsService";
 import { loadCapacityConfig, DEFAULT_BASE_PARAMS } from "../services/teamCapacityService";
+import * as XLSX from "xlsx";
 
 // Deterministic color from string
 const COLOR_PALETTE = ["#38bdf8","#f59e0b","#a78bfa","#4ade80","#f87171","#fb923c","#e879f9","#34d399","#60a5fa","#facc15","#22d3ee","#c084fc"];
@@ -108,6 +109,13 @@ function todayYM() {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function addMonthsToYM(ym, n) {
+  if (!ym) return "";
+  const [y, m] = ym.split("-").map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
 async function loadAllContratos() {
   const projectsSnap = await getDocs(collection(db, "projects"));
   const result = [];
@@ -185,19 +193,32 @@ function ContratoPicker({ value, contratos, onChange }) {
 }
 
 /* ── Criar Termo Modal ─────────────────────────────────────────── */
-function CriarTermoModal({ contratos, projectCodes, onSave, onClose }) {
+function CriarTermoModal({ contratos, projectCodes, config, onSave, onClose }) {
+  const mesesOffset = config?.mesesPrevisaoFaturamento ?? 2;
   const [contratoId, setContratoId] = useState("");
   const [contratoNome, setContratoNome] = useState("");
+  const [nomeTermo, setNomeTermo] = useState("");
   const [mesReferencia, setMesReferencia] = useState(todayYM());
+  const [mesFaturamento, setMesFaturamento] = useState(() => addMonthsToYM(todayYM(), mesesOffset));
   const [codigoProjeto, setCodigoProjeto] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  // Keep mesFaturamento in sync when mesReferencia changes
+  const prevMesRef = useRef(mesReferencia);
+  const handleMesRefChange = (val) => {
+    // If mesFaturamento was auto-derived (equals old ref + offset), update it too
+    const expected = addMonthsToYM(prevMesRef.current, mesesOffset);
+    if (mesFaturamento === expected) setMesFaturamento(addMonthsToYM(val, mesesOffset));
+    prevMesRef.current = val;
+    setMesReferencia(val);
+  };
 
   const handleSave = async () => {
     if (!contratoId) { setError("Selecione um contrato."); return; }
     setSaving(true);
     try {
-      await onSave({ contratoId, contratoNome, mesReferencia, codigoProjeto, status: "Criado" });
+      await onSave({ contratoId, contratoNome, nomeTermo, mesReferencia, mesFaturamento, codigoProjeto, status: "Criado" });
       onClose();
     } catch { setError("Erro ao salvar."); } finally { setSaving(false); }
   };
@@ -207,18 +228,30 @@ function CriarTermoModal({ contratos, projectCodes, onSave, onClose }) {
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ background: "var(--color-panel-solid)", border: "1px solid var(--gray-6)", borderRadius: 14, padding: "28px 32px", width: "min(96vw, 520px)", display: "flex", flexDirection: "column", gap: 18 }}>
+      <div style={{ background: "var(--color-panel-solid)", border: "1px solid var(--gray-6)", borderRadius: 14, padding: "28px 32px", width: "min(96vw, 560px)", display: "flex", flexDirection: "column", gap: 18 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: "var(--gray-12)", display: "flex", alignItems: "center", gap: 8 }}>
             <FileText size={16} style={{ color: "var(--indigo-10)" }} /> Criar Termo
           </div>
           <button type="button" onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--gray-10)" }}><X size={18} /></button>
         </div>
+        <div><label style={lbl}>Nome do Termo</label>
+          <input value={nomeTermo} onChange={e => setNomeTermo(e.target.value)} placeholder="Ex: Termo 001/2026 — CPFL" style={inp} />
+        </div>
         <div><label style={lbl}>Contrato *</label>
           <ContratoPicker value={contratoId} contratos={contratos} onChange={(id, nome) => { setContratoId(id); setContratoNome(nome); }} />
         </div>
-        <div><label style={lbl}>Mês Referência *</label>
-          <input type="month" value={mesReferencia} onChange={e => setMesReferencia(e.target.value)} style={{ ...inp, cursor: "pointer" }} />
+        <div style={{ display: "flex", gap: 12 }}>
+          <div style={{ flex: 1 }}><label style={lbl}>Mês Referência *</label>
+            <input type="month" value={mesReferencia} onChange={e => handleMesRefChange(e.target.value)} style={{ ...inp, cursor: "pointer" }} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <label style={lbl}>
+              Mês Faturamento (prev.)
+              <span style={{ marginLeft: 4, fontSize: 9, fontWeight: 700, color: "var(--gray-8)", textTransform: "none" }}>Ref. +{mesesOffset}m</span>
+            </label>
+            <input type="month" value={mesFaturamento} onChange={e => setMesFaturamento(e.target.value)} style={{ ...inp, cursor: "pointer" }} />
+          </div>
         </div>
         <div><label style={lbl}>Código Projeto</label>
           {projectCodes.length > 0 ? (
@@ -245,14 +278,47 @@ function CriarTermoModal({ contratos, projectCodes, onSave, onClose }) {
 
 /* ── View/Edit Termo Modal ─────────────────────────────────────── */
 function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClose }) {
+  const mesesOffset = config?.mesesPrevisaoFaturamento ?? 2;
   const [editing, setEditing] = useState(false);
   const [contratoId, setContratoId] = useState(termo.contratoId || "");
   const [contratoNome, setContratoNome] = useState(termo.contratoNome || "");
+  const [nomeTermo, setNomeTermo] = useState(termo.nomeTermo || "");
   const [mesReferencia, setMesReferencia] = useState(termo.mesReferencia || todayYM());
+  const [mesFaturamento, setMesFaturamento] = useState(termo.mesFaturamento || addMonthsToYM(termo.mesReferencia || todayYM(), mesesOffset));
   const [codigoProjeto, setCodigoProjeto] = useState(termo.codigoProjeto || "");
   const [status, setStatus] = useState(termo.status || "Criado");
   const [valorHoraOverride, setValorHoraOverride] = useState(termo.valorHoraBase ?? null);
   const [saving, setSaving] = useState(false);
+
+  // ── Quick-edit (password-gated, any status) ──
+  const [showQuickAuth, setShowQuickAuth] = useState(false);
+  const [quickAuthPwd, setQuickAuthPwd] = useState("");
+  const [quickAuthErr, setQuickAuthErr] = useState("");
+  const [quickEdit, setQuickEdit] = useState(false);
+  const [quickNome, setQuickNome] = useState(termo.nomeTermo || "");
+  const [quickMesFat, setQuickMesFat] = useState(termo.mesFaturamento || addMonthsToYM(termo.mesReferencia || todayYM(), mesesOffset));
+  const [quickSaving, setQuickSaving] = useState(false);
+
+  const handleQuickAuthSubmit = () => {
+    if (quickAuthPwd === "Fin@SGT2026") {
+      setQuickEdit(true);
+      setShowQuickAuth(false);
+      setQuickAuthPwd("");
+      setQuickAuthErr("");
+    } else {
+      setQuickAuthErr("Senha incorreta.");
+    }
+  };
+
+  const handleQuickSave = async () => {
+    setQuickSaving(true);
+    try {
+      await onSave(termo.id, { nomeTermo: quickNome, mesFaturamento: quickMesFat });
+      setNomeTermo(quickNome);
+      setMesFaturamento(quickMesFat);
+      setQuickEdit(false);
+    } catch { } finally { setQuickSaving(false); }
+  };
 
   // ── Composição do Termo ──
   const [alocacoes, setAlocacoes] = useState([]);
@@ -445,7 +511,7 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
     setSaving(true);
     try {
       await onSave(termo.id, {
-        contratoId, contratoNome, mesReferencia, codigoProjeto, status,
+        contratoId, contratoNome, nomeTermo, mesReferencia, mesFaturamento, codigoProjeto, status,
         valorHoraBase: valorHoraOverride != null ? Number(valorHoraOverride) : null,
         horasOverrides: Object.keys(horasOverrides).length > 0 ? horasOverrides : null,
         rcOverrides: Object.keys(rcOverrides).length > 0 ? rcOverrides : null,
@@ -524,6 +590,19 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
             )}
           </div>
           <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+            {/* Quick-edit button — always visible */}
+            {!quickEdit
+              ? <button type="button" title="Editar Nome / Mês Faturamento (requer senha)" onClick={() => { setShowQuickAuth(true); setQuickAuthPwd(""); setQuickAuthErr(""); }}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 6, border: "1px solid rgba(245,158,11,0.5)", background: "rgba(245,158,11,0.1)", color: "#f59e0b", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
+                  <Pencil size={12} /> Nome / Mês Fat.
+                </button>
+              : <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 8px", borderRadius: 7, border: "1px solid rgba(245,158,11,0.4)", background: "rgba(245,158,11,0.07)" }}>
+                  <input value={quickNome} onChange={e => setQuickNome(e.target.value)} placeholder="Nome do Termo" style={{ padding: "3px 7px", borderRadius: 5, border: "1px solid rgba(245,158,11,0.4)", background: "rgba(245,158,11,0.05)", color: "#f59e0b", fontSize: 12, fontWeight: 700, outline: "none", width: 160 }} />
+                  <input type="month" value={quickMesFat} onChange={e => setQuickMesFat(e.target.value)} style={{ padding: "3px 7px", borderRadius: 5, border: "1px solid rgba(245,158,11,0.4)", background: "rgba(245,158,11,0.05)", color: "#f59e0b", fontSize: 12, fontWeight: 700, outline: "none", cursor: "pointer" }} />
+                  <button type="button" onClick={handleQuickSave} disabled={quickSaving} style={{ padding: "3px 10px", borderRadius: 5, border: "none", background: "#f59e0b", color: "#000", fontSize: 11, fontWeight: 800, cursor: "pointer", opacity: quickSaving ? 0.6 : 1 }}>{quickSaving ? "…" : "✓"}</button>
+                  <button type="button" onClick={() => setQuickEdit(false)} style={{ padding: "3px 7px", borderRadius: 5, border: "1px solid rgba(245,158,11,0.4)", background: "none", color: "#f59e0b", fontSize: 11, cursor: "pointer" }}>✕</button>
+                </div>
+            }
             {!editing
               ? status === "Criado" && (
                   <button type="button" onClick={() => setEditing(true)}
@@ -542,10 +621,38 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
           </div>
         </div>
 
+        {/* ── Quick-auth password modal ── */}
+        {showQuickAuth && (
+          <div style={{ position: "fixed", inset: 0, zIndex: 10100, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center" }}
+            onClick={() => setShowQuickAuth(false)}>
+            <div style={{ background: "var(--color-panel-solid)", border: "1px solid rgba(245,158,11,0.5)", borderRadius: 12, padding: "24px 28px", width: "min(96vw, 360px)", display: "flex", flexDirection: "column", gap: 14 }}
+              onClick={e => e.stopPropagation()}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: "#f59e0b", display: "flex", alignItems: "center", gap: 8 }}>🔒 Autorização necessária</div>
+              <div style={{ fontSize: 12, color: "var(--gray-10)" }}>Digite a senha para editar <strong>Nome</strong> e <strong>Mês Faturamento</strong> deste termo.</div>
+              <input type="password" value={quickAuthPwd} onChange={e => setQuickAuthPwd(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && handleQuickAuthSubmit()}
+                placeholder="Senha de autorização"
+                autoFocus
+                style={{ padding: "8px 12px", borderRadius: 7, border: `1px solid ${quickAuthErr ? "rgba(248,113,113,0.6)" : "rgba(245,158,11,0.4)"}`, background: "rgba(245,158,11,0.05)", color: "#f59e0b", fontSize: 13, outline: "none", fontWeight: 700 }} />
+              {quickAuthErr && <div style={{ fontSize: 12, color: "#f87171", fontWeight: 600 }}>{quickAuthErr}</div>}
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <button type="button" onClick={() => setShowQuickAuth(false)} style={{ padding: "6px 16px", borderRadius: 6, border: "1px solid var(--gray-6)", background: "var(--gray-3)", color: "var(--gray-11)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Cancelar</button>
+                <button type="button" onClick={handleQuickAuthSubmit} style={{ padding: "6px 20px", borderRadius: 6, border: "none", background: "#f59e0b", color: "#000", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>Confirmar</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div style={{ padding: "10px 20px", display: "flex", flexDirection: "column", gap: 10 }}>
 
           {/* Fields — compact inline row */}
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-end", background: "var(--gray-2)", borderRadius: 8, padding: "10px 12px", border: "1px solid var(--gray-4)" }}>
+            <div style={{ flex: "1 1 180px" }}>
+              <label style={{ fontSize: 10, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Nome do Termo</label>
+              {editing
+                ? <input value={nomeTermo} onChange={e => setNomeTermo(e.target.value)} placeholder="Ex: Termo 001/2026" style={{ padding: "5px 8px", borderRadius: 6, border: "1px solid var(--gray-6)", background: "var(--gray-1)", color: "var(--gray-12)", fontSize: 12, outline: "none", width: "100%" }} />
+                : <span style={{ fontSize: 13, fontWeight: 700, color: "var(--gray-12)" }}>{termo.nomeTermo || "—"}</span>}
+            </div>
             <div style={{ flex: 3, minWidth: 200 }}>
               <label style={{ fontSize: 10, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Contrato</label>
               {editing
@@ -557,6 +664,15 @@ function ViewTermoModal({ termo, contratos, projectCodes, config, onSave, onClos
               {editing
                 ? <input type="month" value={mesReferencia} onChange={e => setMesReferencia(e.target.value)} style={{ padding: "5px 8px", borderRadius: 6, border: "1px solid var(--gray-6)", background: "var(--gray-1)", color: "var(--gray-12)", fontSize: 12, outline: "none", cursor: "pointer" }} />
                 : <span style={{ fontSize: 13, fontWeight: 700, color: "var(--gray-12)" }}>{fmtMes(termo.mesReferencia)}</span>}
+            </div>
+            <div style={{ minWidth: 150 }}>
+              <label style={{ fontSize: 10, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>
+                Mês Faturamento (prev.)
+                <span style={{ marginLeft: 4, fontSize: 9, color: "var(--gray-7)", textTransform: "none" }}>Ref. +{mesesOffset}m</span>
+              </label>
+              {editing
+                ? <input type="month" value={mesFaturamento} onChange={e => setMesFaturamento(e.target.value)} style={{ padding: "5px 8px", borderRadius: 6, border: "1px solid var(--gray-6)", background: "var(--gray-1)", color: "var(--gray-12)", fontSize: 12, outline: "none", cursor: "pointer" }} />
+                : <span style={{ fontSize: 13, fontWeight: 700, color: "var(--indigo-11)" }}>{fmtMes(termo.mesFaturamento || addMonthsToYM(termo.mesReferencia, mesesOffset))}</span>}
             </div>
             <div style={{ minWidth: 160 }}>
               <label style={{ fontSize: 10, fontWeight: 700, color: "var(--gray-9)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Código Projeto</label>
@@ -952,6 +1068,10 @@ function ConfigModal({ config, contratos, onSave, onClose }) {
   const lbl = { fontSize: 10, fontWeight: 700, color: "var(--gray-10)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 4 };
   const inp = { padding: "6px 9px", borderRadius: 6, border: "1px solid var(--gray-6)", background: "var(--gray-2)", color: "var(--gray-12)", fontSize: 12, outline: "none", width: "100%" };
 
+  const [mesesPrevisaoFaturamento, setMesesPrevisaoFaturamento] = useState(
+    config?.mesesPrevisaoFaturamento != null ? String(config.mesesPrevisaoFaturamento) : "2"
+  );
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -959,6 +1079,7 @@ function ConfigModal({ config, contratos, onSave, onClose }) {
       statusPct.forEach(s => { spMap[s.key] = s.pct !== "" ? numVal(s.pct) : null; });
       await onSave({
         valorHoraBase: valorHoraBase !== "" ? numVal(valorHoraBase) : null,
+        mesesPrevisaoFaturamento: mesesPrevisaoFaturamento !== "" ? parseInt(mesesPrevisaoFaturamento, 10) : 2,
         empresas: empresas.filter(e => e.nome.trim()).map(e => ({ id: e.id, nome: e.nome.trim(), contratoId: e.contratoId || "", contratoNome: e.contratoNome || "", percentual: e.percentual !== "" ? numVal(e.percentual) : null })),
         statusPct: spMap,
         tabelaArc: tabelaArc.filter(s => s.nome.trim()).map(s => ({ id: s.id, nome: s.nome.trim(), valorBase: s.valorBase !== "" ? numVal(s.valorBase) : null })),
@@ -976,12 +1097,31 @@ function ConfigModal({ config, contratos, onSave, onClose }) {
         </div>
 
         <div style={{ background: "rgba(99,102,241,0.07)", border: "1px solid rgba(99,102,241,0.3)", borderRadius: 10, padding: "14px 16px" }}>
-          <label style={{ ...lbl, color: "#a5b4fc", marginBottom: 8 }}>Valor Hora Base (Baseline) *</label>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 13, color: "var(--gray-10)", fontWeight: 700 }}>R$</span>
-            <input type="number" min={0} step={0.01} value={valorHoraBase} onChange={e => setValorHoraBase(e.target.value)} placeholder="0,00"
-              style={{ width: 180, padding: "6px 10px", borderRadius: 6, border: "1px solid rgba(99,102,241,0.4)", background: "rgba(99,102,241,0.05)", color: "#a5b4fc", fontSize: 20, fontWeight: 800, outline: "none" }} />
-            {valorHoraBase && <span style={{ fontSize: 14, color: "#a5b4fc", opacity: 0.6 }}>{fmtCurrency(numVal(valorHoraBase))}</span>}
+          <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <label style={{ ...lbl, color: "#a5b4fc", marginBottom: 8 }}>Valor Hora Base (Baseline) *</label>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ fontSize: 13, color: "var(--gray-10)", fontWeight: 700 }}>R$</span>
+                <input type="number" min={0} step={0.01} value={valorHoraBase} onChange={e => setValorHoraBase(e.target.value)} placeholder="0,00"
+                  style={{ width: 180, padding: "6px 10px", borderRadius: 6, border: "1px solid rgba(99,102,241,0.4)", background: "rgba(99,102,241,0.05)", color: "#a5b4fc", fontSize: 20, fontWeight: 800, outline: "none" }} />
+                {valorHoraBase && <span style={{ fontSize: 14, color: "#a5b4fc", opacity: 0.6 }}>{fmtCurrency(numVal(valorHoraBase))}</span>}
+              </div>
+            </div>
+            <div style={{ minWidth: 200 }}>
+              <label style={{ ...lbl, color: "#c084fc", marginBottom: 8 }}>
+                Previsão Faturamento (meses após Ref.)
+                <span style={{ marginLeft: 4, fontSize: 9, color: "var(--gray-8)", textTransform: "none" }}>Padrão: 2</span>
+              </label>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input type="number" min={0} max={12} step={1} value={mesesPrevisaoFaturamento}
+                  onChange={e => setMesesPrevisaoFaturamento(e.target.value)}
+                  style={{ width: 80, padding: "6px 10px", borderRadius: 6, border: "1px solid rgba(192,132,252,0.4)", background: "rgba(192,132,252,0.05)", color: "#c084fc", fontSize: 18, fontWeight: 800, outline: "none", textAlign: "center" }} />
+                <span style={{ fontSize: 13, fontWeight: 700, color: "var(--gray-9)" }}>mes{Number(mesesPrevisaoFaturamento) !== 1 ? "es" : ""}</span>
+                <span style={{ fontSize: 11, color: "var(--gray-8)", fontStyle: "italic" }}>
+                  → Ref. {todayYM()} ⇒ Fat. {addMonthsToYM(todayYM(), Number(mesesPrevisaoFaturamento) || 2)}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1180,10 +1320,34 @@ export default function FinanceiroTermos() {
     try { await deleteDoc(doc(db, EMISSAO_COL, id)); } finally { setDeletingId(null); }
   };
 
+  const mesesOffset = config?.mesesPrevisaoFaturamento ?? 2;
+
+  const handleExportExcel = useCallback(() => {
+    const rows = filteredTermos.map(t => ({
+      "Status": t.status || "Criado",
+      "Nome do Termo": t.nomeTermo || "",
+      "Contrato": t.contratoNome || "",
+      "Cód. Projeto": t.codigoProjeto || "",
+      "Mês Referência": t.mesReferencia || "",
+      "Mês Faturamento": t.mesFaturamento || addMonthsToYM(t.mesReferencia, mesesOffset),
+      "Tabela ARC (R$)": t.valorArc ?? "",
+      "Alocações (R$)": t.valorAlocacoes ?? "",
+      "Demandas (R$)": t.valorDemandas ?? "",
+      "Dem. Fast (R$)": t.valorDemandaFast ?? "",
+      "Catálogo (R$)": t.valorCatalogo ?? "",
+      "Itens Adicionais (R$)": t.itensAdicionais?.reduce((s, x) => s + (parseFloat(String(x.valor || 0).replace(",", ".")) || 0), 0) || "",
+      "Valor Total (R$)": t.valorTotal ?? "",
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Termos");
+    XLSX.writeFile(wb, `termos_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }, [filteredTermos, mesesOffset]);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {showConfig && <ConfigModal config={config} contratos={contratos} onSave={handleSaveConfig} onClose={() => setShowConfig(false)} />}
-      {showCriar && <CriarTermoModal contratos={contratos} projectCodes={projectCodes} onSave={handleCriarTermo} onClose={() => setShowCriar(false)} />}
+      {showCriar && <CriarTermoModal contratos={contratos} projectCodes={projectCodes} config={config} onSave={handleCriarTermo} onClose={() => setShowCriar(false)} />}
       {viewTermo && <ViewTermoModal termo={viewTermo} contratos={contratos} projectCodes={projectCodes} config={config} onSave={handleUpdateTermo} onClose={() => setViewTermo(null)} />}
       {showFlow && <StatusFlowModal onClose={() => setShowFlow(false)} />}
 
@@ -1201,6 +1365,12 @@ export default function FinanceiroTermos() {
             style={{ padding: "7px 10px", borderRadius: 7, border: "1px solid var(--gray-6)", background: "var(--gray-2)", color: "var(--gray-10)", cursor: "pointer", display: "flex", alignItems: "center" }}>
             <Settings size={15} />
           </button>
+          {filteredTermos.length > 0 && (
+            <button type="button" onClick={handleExportExcel} title="Exportar para Excel"
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 7, border: "1px solid rgba(74,222,128,0.5)", background: "rgba(74,222,128,0.1)", color: "#4ade80", cursor: "pointer", fontSize: 12, fontWeight: 700 }}>
+              <Download size={14} /> Excel
+            </button>
+          )}
           <button type="button" onClick={() => setShowCriar(true)}
             style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 18px", borderRadius: 8, border: "none", background: "var(--indigo-9)", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
             <Plus size={15} /> Criar Termo
@@ -1278,37 +1448,44 @@ export default function FinanceiroTermos() {
         </div>
       ) : (
         <div style={{ borderRadius: 10, border: "1px solid var(--gray-5)", overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1200 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1700 }}>
             <colgroup>
-              <col style={{ minWidth: 130 }} />
-              <col style={{ minWidth: 110 }} />
+              <col style={{ width: 130 }} />
+              <col style={{ width: 150 }} />
               <col style={{ width: 110 }} />
               <col style={{ width: 110 }} />
               <col style={{ width: 110 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 100 }} />
               <col style={{ width: 110 }} />
-              <col style={{ width: 110 }} />
-              <col style={{ width: 120 }} />
-              <col style={{ width: 130, maxWidth: 150 }} />
+              <col style={{ width: 150 }} />
+              <col style={{ width: 140 }} />
               <col style={{ width: 100 }} />
               <col style={{ width: 80 }} />
             </colgroup>
             <thead>
               <tr style={{ background: "var(--gray-3)" }}>
                 {[
-                  { label: "STATUS",        color: "var(--gray-9)", align: "left",   key: "status" },
-                  { label: "MÊS REF.",      color: "var(--gray-9)", align: "left",   key: "mesReferencia" },
-                  { label: "TABELA ARC",    color: "#38bdf8",       align: "right",  key: "valorArc" },
-                  { label: "ALOCAÇÕES",     color: "#a78bfa",       align: "right",  key: "valorAlocacoes" },
-                  { label: "DEMANDAS",      color: "#3b82f6",       align: "right",  key: "valorDemandas" },
-                  { label: "DEM. FAST",     color: "#f59e0b",       align: "right",  key: "valorDemandaFast" },
-                  { label: "CATÁLOGO",      color: "#a855f7",       align: "right",  key: "valorCatalogo" },
-                  { label: "VALOR TOTAL",   color: "var(--indigo-11)", align: "right", key: "valorTotal" },
-                  { label: "CONTRATO",      color: "var(--gray-9)", align: "left",   key: "contratoNome" },
-                  { label: "COD. PROJETO",  color: "var(--gray-9)", align: "left",   key: "codigoProjeto" },
-                  { label: "AÇÕES",         color: "var(--gray-9)", align: "center", key: null },
+                  { label: "STATUS",          color: "var(--gray-9)",    align: "left",   key: "status" },
+                  { label: "NOME TERMO",       color: "var(--gray-9)",    align: "left",   key: "nomeTermo" },
+                  { label: "MÊS REF.",         color: "var(--gray-9)",    align: "left",   key: "mesReferencia" },
+                  { label: "MÊS FAT.",         color: "#22d3ee",          align: "left",   key: "mesFaturamento" },
+                  { label: "TABELA ARC",       color: "#38bdf8",          align: "right",  key: "valorArc" },
+                  { label: "ALOCAÇÕES",        color: "#a78bfa",          align: "right",  key: "valorAlocacoes" },
+                  { label: "DEMANDAS",         color: "#3b82f6",          align: "right",  key: "valorDemandas" },
+                  { label: "DEM. FAST",        color: "#f59e0b",          align: "right",  key: "valorDemandaFast" },
+                  { label: "CATÁLOGO",         color: "#a855f7",          align: "right",  key: "valorCatalogo" },
+                  { label: "ITENS ADIC.",      color: "#e879f9",          align: "right",  key: null },
+                  { label: "💰 VALOR TOTAL",   color: "var(--indigo-11)", align: "right",  key: "valorTotal" },
+                  { label: "CONTRATO",         color: "var(--gray-9)",    align: "left",   key: "contratoNome" },
+                  { label: "COD. PROJETO",     color: "var(--gray-9)",    align: "left",   key: "codigoProjeto" },
+                  { label: "AÇÕES",            color: "var(--gray-9)",    align: "center", key: null },
                 ].map((h, i) => (
                   <th key={i} onClick={h.key ? () => handleSort(h.key) : undefined}
-                    style={{ padding: "9px 10px", fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: h.key && sortKey === h.key ? (h.color === "var(--gray-9)" ? "var(--gray-12)" : h.color) : h.color, textAlign: h.align, borderBottom: "1px solid var(--gray-5)", whiteSpace: "nowrap", cursor: h.key ? "pointer" : "default", userSelect: "none" }}>
+                    style={{ padding: "9px 10px", fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: h.key && sortKey === h.key ? (h.color === "var(--gray-9)" ? "var(--gray-12)" : h.color) : h.color, textAlign: h.align, borderBottom: "1px solid var(--gray-5)", whiteSpace: "nowrap", cursor: h.key ? "pointer" : "default", userSelect: "none",
+                      ...(h.label === "💰 VALOR TOTAL" ? { background: "rgba(99,102,241,0.08)", borderLeft: "2px solid rgba(99,102,241,0.25)", borderRight: "2px solid rgba(99,102,241,0.25)" } : {}) }}>
                     {h.label}
                     {h.key && <span style={{ marginLeft: 4, opacity: sortKey === h.key ? 1 : 0.3, fontSize: 9 }}>{sortKey === h.key ? (sortDir === "asc" ? "↑" : "↓") : "↕"}</span>}
                   </th>
@@ -1317,43 +1494,60 @@ export default function FinanceiroTermos() {
             </thead>
             <tbody>
               {filteredTermos.map((t, idx) => {
-                const cv = (v, color, size = 12) => v == null ? <span style={{ fontSize: 11, color: "var(--gray-7)" }}>—</span>
+                const cv = (v, color, size = 12) => v == null
+                  ? <span style={{ fontSize: 11, color: "var(--gray-7)" }}>—</span>
                   : <span title={fmtCurrency(v)} style={{ fontSize: size, fontWeight: size > 12 ? 900 : 700, color, opacity: v === 0 ? 0.5 : 1, fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(v)}</span>;
+                const itensTotal = (t.itensAdicionais || []).reduce((s, x) => s + (parseFloat(String(x.valor || 0).replace(",", ".")) || 0), 0);
+                const mesFat = t.mesFaturamento || addMonthsToYM(t.mesReferencia, mesesOffset);
                 return (
-                <tr key={t.id} style={{ borderBottom: "1px solid var(--gray-4)", background: idx % 2 === 0 ? undefined : "var(--gray-1)" }}>
-                  <td style={{ padding: "10px 10px" }}><StatusBadge status={t.status} /></td>
-                  <td style={{ padding: "10px 10px", fontSize: 12, color: "var(--gray-12)", whiteSpace: "nowrap" }}>{fmtMes(t.mesReferencia)}</td>
-                  <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorArc, "#38bdf8")}</td>
-                  <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorAlocacoes, "#a78bfa")}</td>
-                  <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorDemandas, "#3b82f6")}</td>
-                  <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorDemandaFast, "#f59e0b")}</td>
-                  <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorCatalogo, "#a855f7")}</td>
-                  <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorTotal, "var(--indigo-11)", 13)}</td>
-                  <td style={{ padding: "10px 10px", maxWidth: 150, overflow: "hidden" }}>
-                    {t.contratoNome ? (() => {
-                      const c = hashColor(t.contratoNome);
-                      return <span title={t.contratoNome} style={{ fontSize: 12, fontWeight: 700, color: c, background: c + "18", border: `1px solid ${c}44`, borderRadius: 6, padding: "2px 8px", display: "inline-block", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.contratoNome}</span>;
-                    })() : <span style={{ fontSize: 11, color: "var(--gray-7)" }}>—</span>}
-                  </td>
-                  <td style={{ padding: "10px 10px" }}>
-                    {t.codigoProjeto ? (() => {
-                      const c = hashColor(t.codigoProjeto);
-                      return <span style={{ fontSize: 11, fontWeight: 700, color: c, background: c + "18", border: `1px solid ${c}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>{t.codigoProjeto}</span>;
-                    })() : <span style={{ fontSize: 11, color: "var(--gray-7)" }}>—</span>}
-                  </td>
-                  <td style={{ padding: "10px 10px" }}>
-                    <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>
-                      <button type="button" title="Visualizar / Editar" onClick={() => setViewTermo(t)}
-                        style={{ padding: "4px 7px", borderRadius: 6, border: "1px solid var(--indigo-6)", background: "var(--indigo-3)", color: "var(--indigo-11)", cursor: "pointer", display: "flex", alignItems: "center" }}>
-                        <Eye size={13} />
-                      </button>
-                      <button type="button" title="Excluir" disabled={deletingId === t.id} onClick={() => handleDelete(t.id)}
-                        style={{ padding: "4px 7px", borderRadius: 6, border: "1px solid var(--red-6)", background: "var(--red-3)", color: "var(--red-10)", cursor: "pointer", display: "flex", alignItems: "center", opacity: deletingId === t.id ? 0.5 : 1 }}>
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                  <tr key={t.id} style={{ borderBottom: "1px solid var(--gray-4)", background: idx % 2 === 0 ? undefined : "var(--gray-1)" }}>
+                    <td style={{ padding: "10px 10px" }}><StatusBadge status={t.status} /></td>
+                    <td style={{ padding: "10px 10px", fontSize: 12, fontWeight: 600, color: "var(--gray-12)", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={t.nomeTermo}>
+                      {t.nomeTermo || <span style={{ color: "var(--gray-7)", fontSize: 11 }}>—</span>}
+                    </td>
+                    <td style={{ padding: "10px 10px", fontSize: 12, color: "var(--gray-12)", whiteSpace: "nowrap" }}>{t.mesReferencia ? (() => { const [y, m] = t.mesReferencia.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleString("pt-BR", { month: "short", year: "2-digit" }).replace(".", ""); })() : "—"}</td>
+                    <td style={{ padding: "10px 10px", fontSize: 12, color: "#22d3ee", fontWeight: 700, whiteSpace: "nowrap" }}>{mesFat ? (() => { const [y, m] = mesFat.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleString("pt-BR", { month: "short", year: "2-digit" }).replace(".", ""); })() : "—"}</td>
+                    <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorArc, "#38bdf8")}</td>
+                    <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorAlocacoes, "#a78bfa")}</td>
+                    <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorDemandas, "#3b82f6")}</td>
+                    <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorDemandaFast, "#f59e0b")}</td>
+                    <td style={{ padding: "10px 10px", textAlign: "right" }}>{cv(t.valorCatalogo, "#a855f7")}</td>
+                    <td style={{ padding: "10px 10px", textAlign: "right" }}>
+                      {itensTotal !== 0
+                        ? <span style={{ fontSize: 12, fontWeight: 700, color: itensTotal < 0 ? "#f87171" : "#e879f9", fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(itensTotal)}</span>
+                        : <span style={{ fontSize: 11, color: "var(--gray-7)" }}>—</span>}
+                    </td>
+                    {/* Highlighted VALOR TOTAL cell */}
+                    <td style={{ padding: "10px 12px", textAlign: "right", background: "rgba(99,102,241,0.07)", borderLeft: "2px solid rgba(99,102,241,0.2)", borderRight: "2px solid rgba(99,102,241,0.2)" }}>
+                      {t.valorTotal != null
+                        ? <span style={{ fontSize: 14, fontWeight: 900, color: "var(--indigo-11)", fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(t.valorTotal)}</span>
+                        : <span style={{ fontSize: 11, color: "var(--gray-7)" }}>—</span>}
+                    </td>
+                    <td style={{ padding: "10px 10px", maxWidth: 140, overflow: "hidden" }}>
+                      {t.contratoNome ? (() => {
+                        const c = hashColor(t.contratoNome);
+                        return <span title={t.contratoNome} style={{ fontSize: 12, fontWeight: 700, color: c, background: c + "18", border: `1px solid ${c}44`, borderRadius: 6, padding: "2px 8px", display: "inline-block", maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.contratoNome}</span>;
+                      })() : <span style={{ fontSize: 11, color: "var(--gray-7)" }}>—</span>}
+                    </td>
+                    <td style={{ padding: "10px 10px" }}>
+                      {t.codigoProjeto ? (() => {
+                        const c = hashColor(t.codigoProjeto);
+                        return <span style={{ fontSize: 11, fontWeight: 700, color: c, background: c + "18", border: `1px solid ${c}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>{t.codigoProjeto}</span>;
+                      })() : <span style={{ fontSize: 11, color: "var(--gray-7)" }}>—</span>}
+                    </td>
+                    <td style={{ padding: "10px 10px" }}>
+                      <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>
+                        <button type="button" title="Visualizar / Editar" onClick={() => setViewTermo(t)}
+                          style={{ padding: "4px 7px", borderRadius: 6, border: "1px solid var(--indigo-6)", background: "var(--indigo-3)", color: "var(--indigo-11)", cursor: "pointer", display: "flex", alignItems: "center" }}>
+                          <Eye size={13} />
+                        </button>
+                        <button type="button" title="Excluir" disabled={deletingId === t.id} onClick={() => handleDelete(t.id)}
+                          style={{ padding: "4px 7px", borderRadius: 6, border: "1px solid var(--red-6)", background: "var(--red-3)", color: "var(--red-10)", cursor: "pointer", display: "flex", alignItems: "center", opacity: deletingId === t.id ? 0.5 : 1 }}>
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>

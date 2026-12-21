@@ -1,0 +1,17 @@
+{
+  "collection": "settings",
+  "count": 1,
+  "documents": [
+    {
+      "_id": "financeiro_control",
+      "openedAt": "2026-12-18T12:14:56.531Z",
+      "createdAt": "2026-11-10T12:04:21.407Z",
+      "password": "Fin@SGT2026",
+      "closedAt": "2026-12-16T14:04:37.582Z",
+      "closedBy": "rhonorin@emeal.nttdata.com",
+      "openedBy": "rhonorin@emeal.nttdata.com",
+      "isClosed": false,
+      "snapshotPeriod": "2026-12"
+    }
+  ]
+}
