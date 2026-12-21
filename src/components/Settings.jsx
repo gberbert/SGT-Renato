@@ -2418,98 +2418,69 @@ const Settings = ({ userRole = 'admin' }) => {
 
       {/* Edit/New System Modal */}
       <Dialog.Root open={isSystemModalOpen} onOpenChange={setIsSystemModalOpen}>
-        <Dialog.Content maxWidth="400px" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
+        <Dialog.Content maxWidth="760px" style={{ width: '90vw' }} onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
           <Dialog.Title>{systemData.id ? 'Editar Sistema' : 'Criar Novo Sistema'}</Dialog.Title>
           <form onSubmit={handleSaveSystem}>
-            <Flex direction="column" gap="3">
+            {/* ── 2-column grid ── */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 20px' }}>
+
+              {/* Projeto — col 1 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Projeto <span style={{ color: 'red' }}>*</span></Text>
-                <Select.Root 
-                  value={systemData.projectId || ''} 
-                  onValueChange={(val) => setSystemData({...systemData, projectId: val})}
-                >
-                  <Select.Trigger placeholder="Selecione um projeto" />
+                <Select.Root value={systemData.projectId || ''} onValueChange={(val) => setSystemData({...systemData, projectId: val})}>
+                  <Select.Trigger placeholder="Selecione um projeto" style={{ width: '100%' }} />
                   <Select.Content>
-                    {projects.map(p => (
-                      <Select.Item key={p.id} value={p.id}>{p.name}</Select.Item>
-                    ))}
+                    {projects.map(p => <Select.Item key={p.id} value={p.id}>{p.name}</Select.Item>)}
                   </Select.Content>
                 </Select.Root>
               </label>
+
+              {/* Nome — col 2 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Nome <span style={{ color: 'red' }}>*</span></Text>
                 {systemData.id ? (
-                  <TextField.Root 
-                    value={systemData.name} 
-                    onChange={(e) => setSystemData({...systemData, name: e.target.value})} 
-                    placeholder="Ex: Totem"
-                    required 
-                  />
+                  <TextField.Root value={systemData.name} onChange={(e) => setSystemData({...systemData, name: e.target.value})} placeholder="Ex: Totem" required />
                 ) : (
-                  <TextArea 
-                    value={systemData.name} 
-                    onChange={(e) => setSystemData({...systemData, name: e.target.value})} 
-                    placeholder="Cole a lista de sistemas, um por linha..."
-                    rows={6}
-                    required 
-                  />
+                  <TextArea value={systemData.name} onChange={(e) => setSystemData({...systemData, name: e.target.value})} placeholder="Cole a lista de sistemas, um por linha..." rows={3} required />
                 )}
               </label>
+
+              {/* Grupo de Suporte — col 1 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Grupo de Suporte</Text>
-                <TextField.Root 
-                  value={systemData.grupoSuporte || ''} 
-                  onChange={(e) => setSystemData({...systemData, grupoSuporte: e.target.value})} 
-                  placeholder="Ex: TI Corporativo, AMS Web"
-                />
+                <TextField.Root value={systemData.grupoSuporte || ''} onChange={(e) => setSystemData({...systemData, grupoSuporte: e.target.value})} placeholder="Ex: TI Corporativo, AMS Web" />
               </label>
+
+              {/* Squad — col 2 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Squad</Text>
-                <Select.Root 
-                  value={systemData.squadId || ''} 
-                  onValueChange={(val) => setSystemData({...systemData, squadId: val})}
-                >
+                <Select.Root value={systemData.squadId || ''} onValueChange={(val) => setSystemData({...systemData, squadId: val})}>
                   <Select.Trigger placeholder="Selecione um squad" style={{ width: '100%' }} />
                   <Select.Content>
                     <Select.Item value="">Nenhum</Select.Item>
-                    {(systemData.projectId
-                      ? squads.filter(s => !s.projectId || s.projectId === systemData.projectId)
-                      : squads
-                    ).map(s => (
+                    {(systemData.projectId ? squads.filter(s => !s.projectId || s.projectId === systemData.projectId) : squads).map(s => (
                       <Select.Item key={s.id} value={s.id}>{s.name}</Select.Item>
                     ))}
                   </Select.Content>
                 </Select.Root>
               </label>
+
+              {/* Contrato — col 1 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Contrato</Text>
-                <Select.Root
-                  value={systemData.contratoId || ''}
-                  onValueChange={(val) => {
-                    const c = projectContratos.find(x => x.id === val);
-                    setSystemData({...systemData, contratoId: val, contratoNome: c ? (c.nome || c.name || c.numero || val) : ''});
-                  }}
-                >
+                <Select.Root value={systemData.contratoId || ''} onValueChange={(val) => { const c = projectContratos.find(x => x.id === val); setSystemData({...systemData, contratoId: val, contratoNome: c ? (c.nome || c.name || c.numero || val) : ''}); }}>
                   <Select.Trigger placeholder={systemData.projectId ? (projectContratos.length ? "Selecione um contrato" : "Nenhum contrato no projeto") : "Selecione um projeto primeiro"} style={{ width: '100%' }} />
                   <Select.Content>
                     <Select.Item value="">Nenhum</Select.Item>
-                    {projectContratos.map(c => (
-                      <Select.Item key={c.id} value={c.id}>{c.nome || c.name || c.numero || c.id}</Select.Item>
-                    ))}
+                    {projectContratos.map(c => <Select.Item key={c.id} value={c.id}>{c.nome || c.name || c.numero || c.id}</Select.Item>)}
                   </Select.Content>
                 </Select.Root>
               </label>
 
-              {/* ── Parâmetros vinculados ── */}
+              {/* Equipe — col 2 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Equipe</Text>
-                <Select.Root
-                  value={systemData.equipeId || ''}
-                  onValueChange={(val) => {
-                    const eq = equipes.find(e => e.id === val);
-                    setSystemData({ ...systemData, equipeId: val, equipeNome: eq?.nome || '' });
-                  }}
-                >
+                <Select.Root value={systemData.equipeId || ''} onValueChange={(val) => { const eq = equipes.find(e => e.id === val); setSystemData({ ...systemData, equipeId: val, equipeNome: eq?.nome || '' }); }}>
                   <Select.Trigger placeholder="Selecione a equipe..." style={{ width: '100%' }} />
                   <Select.Content>
                     <Select.Item value="">Nenhuma</Select.Item>
@@ -2518,15 +2489,10 @@ const Settings = ({ userRole = 'admin' }) => {
                 </Select.Root>
               </label>
 
+              {/* Classificação Sistemas — col 1 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Classificação Sistemas</Text>
-                <Select.Root
-                  value={systemData.classificacaoId || ''}
-                  onValueChange={(val) => {
-                    const cl = classificacaoSistemas.find(c => c.id === val);
-                    setSystemData({ ...systemData, classificacaoId: val, classificacaoNome: cl?.nome || '' });
-                  }}
-                >
+                <Select.Root value={systemData.classificacaoId || ''} onValueChange={(val) => { const cl = classificacaoSistemas.find(c => c.id === val); setSystemData({ ...systemData, classificacaoId: val, classificacaoNome: cl?.nome || '' }); }}>
                   <Select.Trigger placeholder="Selecione a classificação..." style={{ width: '100%' }} />
                   <Select.Content>
                     <Select.Item value="">Nenhuma</Select.Item>
@@ -2535,15 +2501,10 @@ const Settings = ({ userRole = 'admin' }) => {
                 </Select.Root>
               </label>
 
+              {/* Tipo Atendimento — col 2 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Tipo Atendimento</Text>
-                <Select.Root
-                  value={systemData.tipoAtendimentoId || ''}
-                  onValueChange={(val) => {
-                    const ta = tiposAtendimento.find(t => t.id === val);
-                    setSystemData({ ...systemData, tipoAtendimentoId: val, tipoAtendimentoNome: ta?.nome || '' });
-                  }}
-                >
+                <Select.Root value={systemData.tipoAtendimentoId || ''} onValueChange={(val) => { const ta = tiposAtendimento.find(t => t.id === val); setSystemData({ ...systemData, tipoAtendimentoId: val, tipoAtendimentoNome: ta?.nome || '' }); }}>
                   <Select.Trigger placeholder="Selecione o tipo de atendimento..." style={{ width: '100%' }} />
                   <Select.Content>
                     <Select.Item value="">Nenhum</Select.Item>
@@ -2552,15 +2513,10 @@ const Settings = ({ userRole = 'admin' }) => {
                 </Select.Root>
               </label>
 
+              {/* ARC/RRC — col 1 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">ARC/RRC</Text>
-                <Select.Root
-                  value={systemData.arcRrcId || ''}
-                  onValueChange={(val) => {
-                    const ar = arcRrcList.find(a => a.id === val);
-                    setSystemData({ ...systemData, arcRrcId: val, arcRrcNome: ar?.nome || '' });
-                  }}
-                >
+                <Select.Root value={systemData.arcRrcId || ''} onValueChange={(val) => { const ar = arcRrcList.find(a => a.id === val); setSystemData({ ...systemData, arcRrcId: val, arcRrcNome: ar?.nome || '' }); }}>
                   <Select.Trigger placeholder="Selecione o ARC/RRC..." style={{ width: '100%' }} />
                   <Select.Content>
                     <Select.Item value="">Nenhum</Select.Item>
@@ -2569,88 +2525,49 @@ const Settings = ({ userRole = 'admin' }) => {
                 </Select.Root>
               </label>
 
+              {/* Status — col 2 */}
               <label>
                 <Text as="div" size="2" mb="1" weight="bold">Status</Text>
-                <Select.Root
-                  value={systemData.status || 'Ativo'}
-                  onValueChange={(val) => setSystemData({ ...systemData, status: val })}
-                >
+                <Select.Root value={systemData.status || 'Ativo'} onValueChange={(val) => setSystemData({ ...systemData, status: val })}>
                   <Select.Trigger style={{ width: '100%' }} />
                   <Select.Content>
                     <Select.Item value="Ativo">
-                      <Flex align="center" gap="1">
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
-                        Ativo
-                      </Flex>
+                      <Flex align="center" gap="1"><span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />Ativo</Flex>
                     </Select.Item>
                     <Select.Item value="Inativo">
-                      <Flex align="center" gap="1">
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />
-                        Inativo
-                      </Flex>
+                      <Flex align="center" gap="1"><span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />Inativo</Flex>
                     </Select.Item>
                   </Select.Content>
                 </Select.Root>
               </label>
 
-              <Box>
+              {/* Tecnologias — full width */}
+              <Box style={{ gridColumn: '1 / -1' }}>
                 <Text as="div" size="2" mb="2" weight="bold">Tecnologias</Text>
                 <Flex gap="1" wrap="wrap">
                   {['.NET', 'Visual Basic 6', 'Visual Basic .NET', 'Java', 'Python', 'Mobile', 'Acquia', 'SharePoint'].map(opt => {
                     const selected = (systemData.tecnologias || []).includes(opt);
                     return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          const current = systemData.tecnologias || [];
-                          setSystemData({ ...systemData, tecnologias: selected ? current.filter(x => x !== opt) : [...current, opt] });
-                        }}
-                        style={{
-                          padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                          cursor: 'pointer',
-                          border: selected ? '1.5px solid var(--accent-9)' : '1.5px solid var(--gray-6)',
-                          background: selected ? 'var(--accent-3)' : 'var(--gray-2)',
-                          color: selected ? 'var(--accent-11)' : 'var(--gray-11)',
-                          transition: 'all 0.15s',
-                        }}
-                      >
-                        {opt}
-                      </button>
+                      <button key={opt} type="button" onClick={() => { const current = systemData.tecnologias || []; setSystemData({ ...systemData, tecnologias: selected ? current.filter(x => x !== opt) : [...current, opt] }); }} style={{ padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: selected ? '1.5px solid var(--accent-9)' : '1.5px solid var(--gray-6)', background: selected ? 'var(--accent-3)' : 'var(--gray-2)', color: selected ? 'var(--accent-11)' : 'var(--gray-11)', transition: 'all 0.15s' }}>{opt}</button>
                     );
                   })}
                 </Flex>
               </Box>
 
-              <Box>
+              {/* Banco de Dados — full width */}
+              <Box style={{ gridColumn: '1 / -1' }}>
                 <Text as="div" size="2" mb="2" weight="bold">Banco de Dados</Text>
                 <Flex gap="1" wrap="wrap">
                   {['Oracle', 'Postgresql', 'SQL Server'].map(opt => {
                     const selected = (systemData.bancoDados || []).includes(opt);
                     return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          const current = systemData.bancoDados || [];
-                          setSystemData({ ...systemData, bancoDados: selected ? current.filter(x => x !== opt) : [...current, opt] });
-                        }}
-                        style={{
-                          padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                          cursor: 'pointer',
-                          border: selected ? '1.5px solid var(--accent-9)' : '1.5px solid var(--gray-6)',
-                          background: selected ? 'var(--accent-3)' : 'var(--gray-2)',
-                          color: selected ? 'var(--accent-11)' : 'var(--gray-11)',
-                          transition: 'all 0.15s',
-                        }}
-                      >
-                        {opt}
-                      </button>
+                      <button key={opt} type="button" onClick={() => { const current = systemData.bancoDados || []; setSystemData({ ...systemData, bancoDados: selected ? current.filter(x => x !== opt) : [...current, opt] }); }} style={{ padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: selected ? '1.5px solid var(--accent-9)' : '1.5px solid var(--gray-6)', background: selected ? 'var(--accent-3)' : 'var(--gray-2)', color: selected ? 'var(--accent-11)' : 'var(--gray-11)', transition: 'all 0.15s' }}>{opt}</button>
                     );
                   })}
                 </Flex>
               </Box>
-            </Flex>
+
+            </div>
             <Flex gap="3" mt="4" justify="end">
               <Dialog.Close>
                 <Button variant="soft" color="gray" type="button">Cancelar</Button>
