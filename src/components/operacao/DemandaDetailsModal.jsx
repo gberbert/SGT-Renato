@@ -1159,6 +1159,24 @@ export default function DemandaDetailsModal({ ticket, mode, onClose, onSave, tic
   const ticketClassificacoes = useTicketClassificacoes();
   const [sistemasAfetados, setSistemasAfetados] = useState(ticket?.sistemasAfetados || []);
   const hasPending = Object.keys(pendingChanges).length > 0;
+  // Linked tickets status lookup (for TICKETS VINCULADOS field in GERAL tab)
+  const [linkedTicketDetails, setLinkedTicketDetails] = useState(new Map());
+  useEffect(() => {
+    const rawKeys = ticket?.ticketsVinculados;
+    if (!rawKeys) { setLinkedTicketDetails(new Map()); return; }
+    const keys = String(rawKeys).split(',').map(k => k.trim()).filter(Boolean);
+    if (!keys.length) { setLinkedTicketDetails(new Map()); return; }
+    let cancelled = false;
+    Promise.all(
+      keys.map(k =>
+        import('firebase/firestore')
+          .then(({ getDoc: gd, doc: fd }) => gd(fd(db, 'tickets_global', k)))
+          .then(snap => [k, snap.exists() ? { status: snap.data().status, impedimento: snap.data().impedimento, issueUrl: snap.data().issueUrl } : null])
+          .catch(() => [k, null])
+      )
+    ).then(entries => { if (!cancelled) setLinkedTicketDetails(new Map(entries)); });
+    return () => { cancelled = true; };
+  }, [ticket?.ticketsVinculados]);
 
   // Subscribe to live Firestore data so fields saved externally (e.g. dataEntregaRca) are always visible
   useEffect(() => {
@@ -1684,32 +1702,55 @@ const handleSave = useCallback(async () => {
                   <div className="dmd-field dmd-field--wide">
                     <FieldLabel>TICKETS VINCULADOS</FieldLabel>
                     {ticket.ticketsVinculados && String(ticket.ticketsVinculados).trim() !== '' ? (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: 4 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: 6 }}>
                         {String(ticket.ticketsVinculados)
                           .split(',')
                           .map((k) => k.trim())
                           .filter(Boolean)
-                          .map((key, idx) => (
-                            <span
-                              key={idx}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                background: 'rgba(6,182,212,0.12)',
-                                border: '1px solid rgba(6,182,212,0.35)',
-                                borderRadius: 6,
-                                padding: '4px 10px',
-                                fontSize: 12,
-                                fontWeight: 700,
-                                color: '#22d3ee',
-                                letterSpacing: '0.03em',
-                                fontFamily: 'monospace',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {key}
-                            </span>
-                          ))}
+                          .map((key, idx) => {
+                            const details = linkedTicketDetails.get(key);
+                            const statusC = details?.status ? getStatusColor(details.status) : '#6b7280';
+                            return (
+                              <div
+                                key={idx}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                  background: 'rgba(6,182,212,0.08)',
+                                  border: '1px solid rgba(6,182,212,0.3)',
+                                  borderRadius: 8,
+                                  padding: '5px 10px',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {details?.issueUrl ? (
+                                  <a href={details.issueUrl} target="_blank" rel="noopener noreferrer"
+                                    style={{ fontSize: 12, fontWeight: 700, color: '#22d3ee', fontFamily: 'monospace', textDecoration: 'none' }}>
+                                    {key}
+                                  </a>
+                                ) : (
+                                  <span style={{ fontSize: 12, fontWeight: 700, color: '#22d3ee', fontFamily: 'monospace' }}>{key}</span>
+                                )}
+                                {details?.impedimento && (
+                                  <span title="Impedido" style={{ fontSize: 13 }}>🚧</span>
+                                )}
+                                {details?.status ? (
+                                  <span style={{
+                                    fontSize: 11, fontWeight: 700,
+                                    padding: '2px 8px', borderRadius: 5,
+                                    background: statusC + '22',
+                                    color: statusC,
+                                    border: `1px solid ${statusC}55`,
+                                  }}>
+                                    {details.status}
+                                  </span>
+                                ) : linkedTicketDetails.size > 0 && (
+                                  <span style={{ fontSize: 10, color: '#6b7280', fontStyle: 'italic' }}>não encontrado</span>
+                                )}
+                              </div>
+                            );
+                          })}
                       </div>
                     ) : (
                       <div className="dmd-field-value">—</div>
