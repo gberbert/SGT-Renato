@@ -1692,22 +1692,22 @@ const handleSave = useCallback(async () => {
               <div className="dmd-row">
                 {isEdit ? (
                   <div className="dmd-field dmd-field--wide">
-                    <EditText
-                      label="TICKETS VINCULADOS"
-                      fieldKey="ticketsVinculados"
-                      value={ticket.ticketsVinculados}
-                      onSave={save}
-                      wide
+                    <FieldLabel>TICKETS VINCULADOS</FieldLabel>
+                    <input
+                      className="dmd-input"
+                      defaultValue={ticket.ticketsVinculados ?? ''}
+                      onBlur={(e) => save('ticketsVinculados', e.target.value)}
+                      placeholder="ex: DEMANDA-123, PROB-456"
                     />
-                    {/* Status preview of linked tickets (edit mode) */}
+                    {/* Status preview immediately below input */}
                     {linkedTicketDetails.size > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: 6 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: 5 }}>
                         {[...(ticket.ticketsVinculados || '').split(',').map(k => k.trim()).filter(Boolean)].map((key, idx) => {
                           const details = linkedTicketDetails.get(key);
                           if (!details) return null;
                           const statusC = details.status ? getStatusColor(details.status) : '#6b7280';
                           return (
-                            <span key={idx} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, padding: '2px 8px', borderRadius: 6, background: statusC + '15', border: `1px solid ${statusC}44`, color: statusC, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                            <span key={idx} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, padding: '2px 8px', borderRadius: 5, background: statusC + '15', border: `1px solid ${statusC}44`, color: statusC, fontWeight: 600, whiteSpace: 'nowrap' }}>
                               <span style={{ fontFamily: 'monospace', color: '#22d3ee' }}>{key}</span>
                               {details.impedimento && <span>🚧</span>}
                               <span>{details.status}</span>
