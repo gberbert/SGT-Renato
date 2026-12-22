@@ -2743,7 +2743,10 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                           .trim()
                           .replace(/\s+/g, '-')
                           .toLowerCase();
-                        exportRowsToExcel(drillRows, `${safeName}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+                        // Export ALL tickets (expand full hierarchy) — not just the visible drillRows
+                        const allParentKeys = new Set(drillHierarchy.childrenByParent.keys());
+                        const allExportRows = flattenDrillHierarchy(drillHierarchy, allParentKeys, Infinity);
+                        exportRowsToExcel(allExportRows, `${safeName}-${new Date().toISOString().slice(0, 10)}.xlsx`);
                       }}
                       style={{ whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}
                     >
