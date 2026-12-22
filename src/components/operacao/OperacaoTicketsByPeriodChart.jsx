@@ -237,7 +237,7 @@ export default function OperacaoTicketsByPeriodChart({
         )}
       </Text>
 
-      <Flex gap="3" wrap="wrap" mb="4">
+      <Flex gap="3" wrap="wrap" mb={filteredTickets.length > 0 ? '2' : '4'}>
         {totals.map(e => {
           const sel = selectedEscopos.includes(e.key);
           const isActive = activeEscopoKeys instanceof Set ? activeEscopoKeys.has(e.key) : false;
@@ -261,49 +261,59 @@ export default function OperacaoTicketsByPeriodChart({
                 <Text size="1" style={{ color: e.color, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{e.label}</Text>
               </Flex>
               <Text size="6" weight="bold" style={{ color: isActive ? e.color : 'var(--gray-12)', lineHeight: 1 }}>{fN(e.count)}</Text>
-              {filteredTickets.length > 0 && (() => {
-                const typeCounts = {};
-                for (const t of filteredTickets) {
-                  if (String(t.escopo || '').toUpperCase() !== e.key) continue;
-                  const type = t.issueType ? String(t.issueType).trim() : 'Sem tipo';
-                  typeCounts[type] = (typeCounts[type] || 0) + 1;
-                }
-                const sorted = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
-                if (sorted.length <= 1) return null;
-                return (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 5 }} onClick={ev => ev.stopPropagation()}>
-                    {sorted.map(([type, count]) => (
-                      <button
-                        key={type}
-                        type="button"
-                        onClick={(ev) => {
-                          ev.stopPropagation();
-                          if (onDrillDirect) {
-                            const hits = filteredTickets.filter(t => String(t.escopo || '').toUpperCase() === e.key && (t.issueType ? String(t.issueType).trim() : 'Sem tipo') === type);
-                            onDrillDirect(hits, `${e.label} · ${type}`);
-                          }
-                        }}
-                        style={{
-                          display: 'flex', alignItems: 'center', gap: 3,
-                          background: 'rgba(255,255,255,0.05)', borderRadius: 5,
-                          padding: '2px 6px', border: '1px solid rgba(255,255,255,0.1)',
-                          cursor: 'pointer', fontSize: 11, fontWeight: 600,
-                          whiteSpace: 'nowrap',
-                        }}
-                        title={`Ver ${type} (${count} tickets)`}
-                      >
-                        <span style={{ color: e.color }}>{count}</span>
-                        <span style={{ color: 'rgba(255,255,255,0.5)', fontWeight: 400 }}>{type}</span>
-                      </button>
-                    ))}
-                  </div>
-                );
-              })()}
               {isActive && <Text size="1" color="gray" style={{ marginTop: 2 }}>selecionado</Text>}
             </button>
           );
         })}
       </Flex>
+
+      {/* Issue type subtotals row — shown below cards when tickets are loaded */}
+      {filteredTickets.length > 0 && (() => {
+        const rows = totals.map(e => {
+          const typeCounts = {};
+          for (const t of filteredTickets) {
+            if (String(t.escopo || '').toUpperCase() !== e.key) continue;
+            const type = t.issueType ? String(t.issueType).trim() : 'Sem tipo';
+            typeCounts[type] = (typeCounts[type] || 0) + 1;
+          }
+          const sorted = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
+          if (sorted.length <= 1) return null;
+          return { e, sorted };
+        }).filter(Boolean);
+        if (rows.length === 0) return null;
+        return (
+          <Flex gap="4" wrap="wrap" mb="4" style={{ paddingLeft: 2 }}>
+            {rows.map(({ e, sorted }) => (
+              <Flex key={e.key} align="center" gap="2" wrap="wrap" style={{ minWidth: 0 }}>
+                <Text size="1" style={{ color: e.color, fontWeight: 700, letterSpacing: '0.04em', flexShrink: 0, opacity: 0.7 }}>{e.label}</Text>
+                {sorted.map(([type, count]) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => {
+                      if (onDrillDirect) {
+                        const hits = filteredTickets.filter(t => String(t.escopo || '').toUpperCase() === e.key && (t.issueType ? String(t.issueType).trim() : 'Sem tipo') === type);
+                        onDrillDirect(hits, `${e.label} · ${type}`);
+                      }
+                    }}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 4,
+                      background: 'rgba(255,255,255,0.04)', borderRadius: 6,
+                      padding: '2px 8px', border: '1px solid rgba(255,255,255,0.08)',
+                      cursor: 'pointer', fontSize: 11, fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={`Ver ${type} (${count} tickets)`}
+                  >
+                    <span style={{ color: e.color }}>{count}</span>
+                    <span style={{ color: 'rgba(255,255,255,0.45)', fontWeight: 400 }}>{type}</span>
+                  </button>
+                ))}
+              </Flex>
+            ))}
+          </Flex>
+        );
+      })()}
 
       {/* Chart panel — toggle header always visible when any escopo is selected */}
       {selectedEscopos.length > 0 && (
