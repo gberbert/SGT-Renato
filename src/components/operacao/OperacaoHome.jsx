@@ -65,7 +65,7 @@ function exportRowsToExcel(rows, filename = 'radar-operacao.xlsx') {
   const HEADERS = [
     'ESCOPO',
     'ISSUE_KEY', 'STATUS', 'ISSUETYPE', 'SUMMARY', 'SQUAD', 'GRUPO_SOLUCIONADOR', 'PRIORIDADE',
-    'IMPEDIMENTO', 'MOTIVO_IMPEDIMENTO', 'CLASSIFICACAO',
+    'IMPEDIMENTO', 'MOTIVO_IMPEDIMENTO', 'CLASSIFICACAO', 'CICLO',
     'ESTIMATIVA MACRO', 'ESTIMATIVA TOTAL',
     'DESENVOLVIMENTO', 'TESTE INTERNO', 'TESTE (QA)', 'HOMOLOGAÇÃO', 'PRODUÇÃO',
     'DATA_CRIACAO',
@@ -91,7 +91,8 @@ function exportRowsToExcel(rows, filename = 'radar-operacao.xlsx') {
       fmtPrio(t),
       t.impedimento ? 'Sim' : 'Não',
       t.motivoImpedimento || t.impedimentoMotivo || '',
-      t.classificacao || '',
+      (() => { const c = t.classificacao || t.classificacaoNome || ''; return typeof c === 'object' ? (c.classificacao || c.nome || JSON.stringify(c)) : String(c); })(),
+      t.cicloId || t.ciclo || '',
       t.estimativaMacroJira != null ? String(t.estimativaMacroJira) : '',
       t.estimativaTotal != null ? Number(t.estimativaTotal) : '',
       t.dataFimDesenvolvimento ? String(t.dataFimDesenvolvimento).slice(0, 10) : '',
