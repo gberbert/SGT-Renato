@@ -739,6 +739,7 @@ const data = d.data();
     squadPrincipal: data.squadPrincipal || null,
     estimativaInterna: data.estimativaInterna ?? null,
     ciclo: data.ciclo || null,
+    cicloId: data.cicloId || null,
     ciclos: Array.isArray(data.ciclos) ? data.ciclos : [],
     responsavelDesenvolvimento: data.responsavelDesenvolvimento || null,
     responsavelTesteInterno: data.responsavelTesteInterno || null,

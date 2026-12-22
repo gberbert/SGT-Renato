@@ -836,7 +836,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
     const restoredEscopos = new Set();
     for (const esc of escoposToTry) {
       try {
-        const raw = sessionStorage.getItem(`operacao_radar_tickets_v2_${statsFingerprint}_${esc}`);
+        const raw = sessionStorage.getItem(`operacao_radar_tickets_v3_${statsFingerprint}_${esc}`);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -961,7 +961,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
         try {
           if (escopoKey) {
             sessionStorage.setItem(
-              `operacao_radar_tickets_v2_${statsFingerprint}_${escopoKey}`,
+              `operacao_radar_tickets_v3_${statsFingerprint}_${escopoKey}`,
               JSON.stringify(loaded)
             );
           }
