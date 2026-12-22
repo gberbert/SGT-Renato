@@ -90,7 +90,7 @@ function exportRowsToExcel(rows, filename = 'radar-operacao.xlsx') {
       t.grupoSolucionador || t.grupoSuporte || '',
       fmtPrio(t),
       t.impedimento ? 'Sim' : 'Não',
-      t.motivoImpedimento || t.impedimentoMotivo || '',
+      t.motivoImpedimento || t.observacaoAdicional || t.impedimentoMotivo || '',
       (() => { const c = t.classificacao || t.classificacaoNome || ''; return typeof c === 'object' ? (c.classificacao || c.nome || JSON.stringify(c)) : String(c); })(),
       t.cicloId || t.ciclo || '',
       t.estimativaMacroJira != null ? String(t.estimativaMacroJira) : '',
