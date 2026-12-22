@@ -569,6 +569,7 @@ export function mapDrillTicket(t) {
     classificacao: t.classificacao || null,
     ciclo: t.ciclo || null,
     cicloId: t.cicloId || null,
+    ciclos: Array.isArray(t.ciclos) ? t.ciclos : [],
     statusHistory: Array.isArray(t.statusHistory) ? t.statusHistory : [],
     squadPrincipal: t.squadPrincipal || null,
     dataFimDesenvolvimento: t.dataFimDesenvolvimento || null,

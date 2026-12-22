@@ -92,7 +92,7 @@ function exportRowsToExcel(rows, filename = 'radar-operacao.xlsx') {
       t.impedimento ? 'Sim' : 'Não',
       t.motivoImpedimento || t.observacaoAdicional || t.impedimentoMotivo || '',
       (() => { const c = t.classificacao || t.classificacaoNome || ''; return typeof c === 'object' ? (c.classificacao || c.nome || JSON.stringify(c)) : String(c); })(),
-      t.cicloId || t.ciclo || '',
+      (Array.isArray(t.ciclos) && t.ciclos.length > 0 ? t.ciclos.map(c => typeof c === 'object' ? (c.nome || c.name || '') : String(c)).filter(Boolean).join(', ') : '') || t.cicloId || t.ciclo || '',
       t.estimativaMacroJira != null ? String(t.estimativaMacroJira) : '',
       t.estimativaTotal != null ? Number(t.estimativaTotal) : '',
       t.dataFimDesenvolvimento ? String(t.dataFimDesenvolvimento).slice(0, 10) : '',
@@ -834,7 +834,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
     const restoredEscopos = new Set();
     for (const esc of escoposToTry) {
       try {
-        const raw = sessionStorage.getItem(`operacao_radar_tickets_v3_${statsFingerprint}_${esc}`);
+        const raw = sessionStorage.getItem(`operacao_radar_tickets_v4_${statsFingerprint}_${esc}`);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -959,7 +959,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
         try {
           if (escopoKey) {
             sessionStorage.setItem(
-              `operacao_radar_tickets_v3_${statsFingerprint}_${escopoKey}`,
+              `operacao_radar_tickets_v4_${statsFingerprint}_${escopoKey}`,
               JSON.stringify(loaded)
             );
           }
