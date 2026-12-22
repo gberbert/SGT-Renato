@@ -774,11 +774,9 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
       // Open drill table only when exactly one escopo is selected
       if (next.size === 1) {
         const selectedKey = [...next][0];
-        const PROBLEMAS_ISSUE_TYPES = new Set(['Problema', 'Problem']);
         const tickets = (Array.isArray(ticketsCache) ? ticketsCache : []).filter(t => {
           const esc = String(t.escopo || '').toUpperCase();
           if (esc !== selectedKey) return false;
-          if (selectedKey === 'PROBLEMAS' && !PROBLEMAS_ISSUE_TYPES.has(t.issueType || '')) return false;
           const sRaw = t.status ? String(t.status).trim() : '';
           if (geralStatusFilter.size === 0 && GERAL_STATUS_EXCLUIDOS.has(sRaw)) return false;
           if (geralStatusFilter.size > 0 && !geralStatusFilter.has(sRaw)) return false;
