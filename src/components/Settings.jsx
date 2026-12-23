@@ -65,7 +65,7 @@ import AuditDashboard from './AuditDashboard';
 import FinanceiroSettings from './FinanceiroSettings';
 import { db, auth, createAuthUser } from '../firebase';
 import { sendPasswordResetEmail } from 'firebase/auth';
-import { writeBatch, doc, collection, getDocs, query, orderBy, updateDoc } from 'firebase/firestore';
+import { writeBatch, doc, collection, getDocs, query, orderBy, updateDoc, getCountFromServer, where } from 'firebase/firestore';
 import { subscribeToProjects, updateProjectMembers } from '../services/projectService';
 import { subscribeToProjectSquads } from '../services/squadService';
 
@@ -1520,82 +1520,159 @@ const Settings = ({ userRole = 'admin' }) => {
 
               {/* ── Grupos & Tickets ── */}
               {systemsSubTab === 'grupos' && (() => {
-                // Build grupos from systems grupoSuporte
+                const ESCOPOS_COLS = ['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO', 'CATALOGO'];
+                const ESCOPO_COLORS_MAP = { 'PROBLEMAS': '#f87171', 'DEMANDA FAST': '#fb923c', 'DEMANDA': '#60a5fa', 'INCIDENTE': '#4ade80', 'SOLICITACAO': '#22d3ee', 'CATALOGO': '#a78bfa' };
+
+                // Build grupos from systems grupoSuporte + squads per grupo
                 const grupoMap = {};
                 systems.forEach(sys => {
                   const g = sys.grupoSuporte || '';
-                  if (!grupoMap[g]) grupoMap[g] = { nome: g, totalSistemas: 0 };
+                  if (!g) return;
+                  if (!grupoMap[g]) grupoMap[g] = { nome: g, totalSistemas: 0, squadIds: new Set() };
                   grupoMap[g].totalSistemas += 1;
+                  if (sys.squadId) grupoMap[g].squadIds.add(sys.squadId);
                 });
-                const grupoRows = Object.values(grupoMap)
-                  .filter(g => g.nome)
-                  .sort((a, b) => b.totalSistemas - a.totalSistemas);
+                const grupoRows = Object.values(grupoMap).sort((a, b) => b.totalSistemas - a.totalSistemas);
+
+                // Map<grupoNome, {total, escopos: {[key]: count}}>
+                const loaded = grupoTicketCounts instanceof Map && grupoTicketCounts.size > 0;
 
                 const handleLoadTickets = async () => {
                   setLoadingGrupoTickets(true);
                   try {
-                    const snap = await getDocs(collection(db, 'tickets_global'));
-                    const counts = new Map();
-                    snap.docs.forEach(d => {
-                      const g = d.data().grupoSolucionador || d.data().grupoSuporte || '';
-                      if (g) counts.set(g, (counts.get(g) || 0) + 1);
-                    });
-                    setGrupoTicketCounts(counts);
+                    const result = new Map();
+                    // For each grupo, run getCountFromServer (server-side aggregation, no large reads)
+                    await Promise.all(grupoRows.map(async (row) => {
+                      const g = row.nome;
+                      // Total by grupoSolucionador
+                      const totalSnap = await getCountFromServer(
+                        query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g))
+                      );
+                      const total = totalSnap.data().count;
+                      // Per escopo
+                      const escopoCounts = {};
+                      await Promise.all(ESCOPOS_COLS.map(async (esc) => {
+                        try {
+                          const snap = await getCountFromServer(
+                            query(collection(db, 'tickets_global'),
+                              where('grupoSolucionador', '==', g),
+                              where('escopo', '==', esc)
+                            )
+                          );
+                          escopoCounts[esc] = snap.data().count;
+                        } catch { escopoCounts[esc] = 0; }
+                      }));
+                      result.set(g, { total, escopos: escopoCounts });
+                    }));
+                    setGrupoTicketCounts(result);
                   } catch (e) {
                     console.error('Erro ao carregar tickets:', e);
-                    alert('Erro ao carregar tickets_global.');
+                    alert('Erro ao carregar contagens de tickets. Verifique o console.');
                   } finally {
                     setLoadingGrupoTickets(false);
                   }
                 };
+
+                // Totals
+                const totalSistemas = grupoRows.reduce((s, r) => s + r.totalSistemas, 0);
+                const totalTickets = loaded ? [...grupoTicketCounts.values()].reduce((s, v) => s + (v.total || 0), 0) : 0;
+                const totalEscopos = {};
+                if (loaded) {
+                  ESCOPOS_COLS.forEach(esc => {
+                    totalEscopos[esc] = [...grupoTicketCounts.values()].reduce((s, v) => s + (v.escopos?.[esc] || 0), 0);
+                  });
+                }
 
                 return (
                   <>
                     <Flex justify="between" align="center" mb="4">
                       <Box>
                         <Text as="h2" size="4" weight="bold">📊 Grupos & Tickets</Text>
-                        <Text color="gray" as="p" size="2">Grupos de suporte cadastrados nos sistemas, com total de sistemas e tickets vinculados.</Text>
+                        <Text color="gray" as="p" size="2">Grupos de suporte nos sistemas — total de sistemas, squads e contagem de tickets por escopo (via aggregation queries).</Text>
                       </Box>
                       <Button size="2" variant="soft" color="indigo" onClick={handleLoadTickets} disabled={loadingGrupoTickets}>
-                        {loadingGrupoTickets ? <Loader2 size={14} className="spinner-icon" /> : '🔄'} Carregar Tickets
+                        {loadingGrupoTickets ? <Loader2 size={14} className="spinner-icon" /> : '🔄'} {loaded ? 'Recarregar Tickets' : 'Carregar Tickets'}
                       </Button>
                     </Flex>
                     <Text size="1" color="gray" mb="3" style={{ display: 'block' }}>
-                      {grupoRows.length} grupo(s) distintos encontrados nos sistemas
-                      {grupoTicketCounts.size > 0 && ` · ${[...grupoTicketCounts.values()].reduce((a, b) => a + b, 0)} tickets carregados`}
+                      {grupoRows.length} grupo(s) · {totalSistemas} sistemas
+                      {loaded && ` · ${totalTickets} tickets carregados`}
                     </Text>
+                    <div style={{ overflowX: 'auto' }}>
                     <Table.Root variant="surface">
                       <Table.Header>
                         <Table.Row>
-                          <Table.ColumnHeaderCell>GRUPO DE SUPORTE</Table.ColumnHeaderCell>
-                          <Table.ColumnHeaderCell style={{ width: 160 }}>TOTAL SISTEMAS</Table.ColumnHeaderCell>
-                          <Table.ColumnHeaderCell style={{ width: 160 }}>TOTAL TICKETS</Table.ColumnHeaderCell>
+                          <Table.ColumnHeaderCell style={{ minWidth: 180 }}>GRUPO DE SUPORTE</Table.ColumnHeaderCell>
+                          <Table.ColumnHeaderCell style={{ width: 130 }}>SQUAD(S)</Table.ColumnHeaderCell>
+                          <Table.ColumnHeaderCell style={{ width: 110 }}>SISTEMAS</Table.ColumnHeaderCell>
+                          <Table.ColumnHeaderCell style={{ width: 110 }}>TOTAL TICKETS</Table.ColumnHeaderCell>
+                          {ESCOPOS_COLS.map(esc => (
+                            <Table.ColumnHeaderCell key={esc} style={{ width: 110 }}>
+                              <span style={{ fontSize: 10, fontWeight: 700, color: ESCOPO_COLORS_MAP[esc] }}>{esc}</span>
+                            </Table.ColumnHeaderCell>
+                          ))}
                         </Table.Row>
                       </Table.Header>
                       <Table.Body>
                         {grupoRows.map(row => {
-                          const tickets = grupoTicketCounts.get(row.nome) || 0;
+                          const data = loaded ? grupoTicketCounts.get(row.nome) : null;
+                          const rowSquads = [...(row.squadIds || [])].map(sid => squads.find(s => s.id === sid)?.name).filter(Boolean);
                           return (
                             <Table.Row key={row.nome} align="center">
                               <Table.Cell><Text weight="bold" size="2">{row.nome}</Text></Table.Cell>
-                              <Table.Cell><Badge color="indigo" variant="soft">{row.totalSistemas}</Badge></Table.Cell>
                               <Table.Cell>
-                                {grupoTicketCounts.size > 0
-                                  ? <Badge color={tickets > 0 ? 'green' : 'gray'} variant="soft">{tickets}</Badge>
-                                  : <Text size="1" color="gray">— clique em Carregar</Text>}
+                                <Flex gap="1" wrap="wrap">
+                                  {rowSquads.length > 0
+                                    ? rowSquads.map(sn => <Badge key={sn} color="indigo" variant="soft" style={{ fontSize: 10 }}>{sn}</Badge>)
+                                    : <Text size="1" color="gray">—</Text>}
+                                </Flex>
                               </Table.Cell>
+                              <Table.Cell><Badge color="gray" variant="soft">{row.totalSistemas}</Badge></Table.Cell>
+                              <Table.Cell>
+                                {data != null
+                                  ? <Badge color={data.total > 0 ? 'green' : 'gray'} variant="soft">{data.total}</Badge>
+                                  : <Text size="1" color="gray">—</Text>}
+                              </Table.Cell>
+                              {ESCOPOS_COLS.map(esc => {
+                                const c = data?.escopos?.[esc] || 0;
+                                return (
+                                  <Table.Cell key={esc}>
+                                    {data != null
+                                      ? c > 0 ? <span style={{ fontSize: 11, fontWeight: 700, padding: '1px 7px', borderRadius: 10, background: ESCOPO_COLORS_MAP[esc] + '22', color: ESCOPO_COLORS_MAP[esc], border: `1px solid ${ESCOPO_COLORS_MAP[esc]}55` }}>{c}</span>
+                                              : <Text size="1" color="gray">—</Text>
+                                      : <Text size="1" color="gray">—</Text>}
+                                  </Table.Cell>
+                                );
+                              })}
                             </Table.Row>
                           );
                         })}
+                        {/* Totals row */}
+                        {loaded && grupoRows.length > 0 && (
+                          <Table.Row style={{ background: 'var(--gray-2)', fontWeight: 700 }}>
+                            <Table.Cell><Text weight="bold" size="2">TOTAL</Text></Table.Cell>
+                            <Table.Cell />
+                            <Table.Cell><Badge color="indigo" variant="solid">{totalSistemas}</Badge></Table.Cell>
+                            <Table.Cell><Badge color="green" variant="solid">{totalTickets}</Badge></Table.Cell>
+                            {ESCOPOS_COLS.map(esc => (
+                              <Table.Cell key={esc}>
+                                {totalEscopos[esc] > 0
+                                  ? <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 10, background: ESCOPO_COLORS_MAP[esc], color: '#fff' }}>{totalEscopos[esc]}</span>
+                                  : <Text size="1" color="gray">—</Text>}
+                              </Table.Cell>
+                            ))}
+                          </Table.Row>
+                        )}
                         {grupoRows.length === 0 && (
                           <Table.Row>
-                            <Table.Cell colSpan={3}>
+                            <Table.Cell colSpan={4 + ESCOPOS_COLS.length}>
                               <Text color="gray" size="2">Nenhum grupo de suporte encontrado nos sistemas cadastrados.</Text>
                             </Table.Cell>
                           </Table.Row>
                         )}
                       </Table.Body>
                     </Table.Root>
+                    </div>
                   </>
                 );
               })()}

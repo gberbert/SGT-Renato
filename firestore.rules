@@ -368,6 +368,12 @@ service cloud.firestore {
       allow write: if isAuthenticated();
     }
 
+    // Workflow Statuses — cadastro de status para workflows
+    match /workflow_statuses/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
     // Catch-all: deny by default
     match /{document=**} {
       allow read, write: if false;
