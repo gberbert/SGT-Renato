@@ -548,6 +548,8 @@ export const saveTicketClassificacao = async (data) => {
       escopoRelacionado: data.escopoRelacionado || '',
       tipo: data.tipo || '',
       classificacao: data.classificacao || '',
+      responsavel: data.responsavel || '',
+      nivel: data.nivel || '',
       updatedAt: serverTimestamp(),
     };
     if (data.id) {
@@ -577,6 +579,7 @@ export const saveWorkflowStatus = async (data) => {
       nome: data.nome || '',
       responsavel: data.responsavel || '',
       escopos: Array.isArray(data.escopos) ? data.escopos : [],
+      nivel: data.nivel || '',
       updatedAt: serverTimestamp(),
     };
     if (data.id) {
