@@ -1293,6 +1293,78 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
             </RadixTabs.List>
           </RadixTabs.Root>
 
+          {/* ── GERAL Filter bar: rendered ABOVE tab content, only when GERAL is active ── */}
+          {activeEscopoTab === 'GERAL' && (() => {
+            const hasTickets2 = Array.isArray(ticketsCache) && ticketsCache.length > 0;
+            const geralKeys2 = new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']);
+            const sCounts2 = new Map(); const itCounts2 = new Map();
+            if (hasTickets2) {
+              for (const t of ticketsCache) {
+                if (!geralKeys2.has((t.escopo || '').toUpperCase())) continue;
+                const s = t.status ? String(t.status).trim() : '';
+                if (s) sCounts2.set(s, (sCounts2.get(s) || 0) + 1);
+                const it = t.issueType ? String(t.issueType).trim() : '';
+                if (it) itCounts2.set(it, (itCounts2.get(it) || 0) + 1);
+              }
+            }
+            const gsc2 = new Map();
+            if (hasTickets2) {
+              for (const t of ticketsCache) {
+                const escUp = (t.escopo || '').toUpperCase();
+                if (!geralKeys2.has(escUp)) continue;
+                const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+                if (gs) gsc2.set(gs, (gsc2.get(gs) || 0) + 1);
+                if (['PROBLEMAS','DEMANDA FAST','INCIDENTE','SOLICITACAO'].includes(escUp)) {
+                  const gs2 = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
+                  if (gs2 && gs2 !== gs) gsc2.set(gs2, (gsc2.get(gs2) || 0) + 1);
+                }
+              }
+            }
+            const grupoToContratoMap2 = {};
+            for (const sys of systems) { if (sys.grupoSuporte && sys.contratoNome) grupoToContratoMap2[sys.grupoSuporte.trim()] = sys.contratoNome.trim(); }
+            const allGS2 = [...gsc2.entries()].sort((a,b)=>b[1]-a[1]).map(([s])=>({ id: s, nome: s, contratoNome: grupoToContratoMap2[s]||'' })).sort((a,b)=>{ const ca=a.contratoNome||'\uFFFF',cb=b.contratoNome||'\uFFFF'; return ca!==cb?ca.localeCompare(cb,'pt-BR'):a.nome.localeCompare(b.nome,'pt-BR'); });
+            const allSt2 = [...sCounts2.entries()].sort((a,b)=>b[1]-a[1]).map(([s])=>({ id: s, nome: s }));
+            const allIt2 = [...itCounts2.entries()].sort((a,b)=>b[1]-a[1]).map(([s])=>({ id: s, nome: s }));
+            const sqOpts2 = squads.map(s=>({ id: s.id, nome: s.name||s.nome||s.id }));
+            const GERAL_ESCOPOS2 = [{ id:'PROBLEMAS',nome:'PROBLEMAS'},{ id:'DEMANDA FAST',nome:'DEMANDA FAST'},{ id:'DEMANDA',nome:'DEMANDA'},{ id:'INCIDENTE',nome:'INCIDENTE'},{ id:'SOLICITACAO',nome:'SOLICITACAO'}];
+            const FILAS2 = filaOptionsFromWorkflow.length>0 ? filaOptionsFromWorkflow.map(f=>({ id: f, nome: f })) : [{ id:'NTT Data',nome:'NTT Data'},{ id:'CPFL',nome:'CPFL'},{ id:'CPFL Prevista',nome:'CPFL Prevista'}];
+            const statusExcluded2 = geralStatusFilter.size===0;
+            const DEFAULT_DATE_FROM2='2024-01-01'; const DEFAULT_DATE_TO2=new Date().toISOString().slice(0,10);
+            const isDefault3 = geralDateFrom===DEFAULT_DATE_FROM2 && geralDateTo===DEFAULT_DATE_TO2;
+            const filaIsDefault2 = geralFilaFilter.size===2&&geralFilaFilter.has('NTT Data')&&geralFilaFilter.has('CPFL');
+            const hasAny2 = geralStatusFilter.size>0||geralIssueTypeFilter.size>0||geralEscopoFilter.size<5||!filaIsDefault2||geralGrupoSolucionadorFilter.size>0||geralSquadFilter.size>0||!isDefault3;
+            return (
+              <Flex align="center" gap="8px" mb="3" style={{ flexWrap: 'wrap' }}>
+                <Flex align="center" gap="6px" style={{ padding:'9px 16px',borderRadius:10,border:'1px solid rgba(255,255,255,0.15)',background:'rgba(255,255,255,0.07)',minHeight:38,flexShrink:0 }}>
+                  <span style={{ fontSize:13,flexShrink:0 }}>📅</span>
+                  <label style={{ fontSize:12,color:'rgba(255,255,255,0.5)',flexShrink:0 }}>De</label>
+                  <input type="date" value={geralDateFrom} onChange={e=>setGeralDateFrom(e.target.value)} style={{ fontSize:12,border:'none',background:'transparent',color:'var(--gray-12)',outline:'none',cursor:'pointer',colorScheme:'dark',minWidth:0 }}/>
+                  <label style={{ fontSize:12,color:'rgba(255,255,255,0.5)',flexShrink:0 }}>Até</label>
+                  <input type="date" value={geralDateTo} onChange={e=>setGeralDateTo(e.target.value)} style={{ fontSize:12,border:'none',background:'transparent',color:'var(--gray-12)',outline:'none',cursor:'pointer',colorScheme:'dark',minWidth:0 }}/>
+                </Flex>
+                <Box style={{ position:'relative',flexShrink:0 }}>
+                  <OperacaoMultiCombobox label="Escopo" placeholder={geralEscopoFilter.size===5?'Todos':`${geralEscopoFilter.size} sel.`} options={GERAL_ESCOPOS2} selected={geralEscopoFilter} onChange={setGeralEscopoFilter} formatOption={item=>item.nome}/>
+                </Box>
+                <Box style={{ position:'relative',flexShrink:0 }}>
+                  {statusGroupsForFilter.length>0?(
+                    <GroupedMultiSelectFilter groups={statusGroupsForFilter} selected={geralStatusFilter} onChange={setGeralStatusFilter} placeholder={statusExcluded2?`Status (excl. ${GERAL_STATUS_EXCLUIDOS.size})`:`${geralStatusFilter.size} status sel.`} maxWidth={220}/>
+                  ):(
+                    <OperacaoMultiCombobox label="Status" placeholder={statusExcluded2?`Excl. ${GERAL_STATUS_EXCLUIDOS.size}`:`${geralStatusFilter.size} sel.`} options={allSt2} selected={geralStatusFilter} onChange={setGeralStatusFilter} formatOption={item=>item.nome}/>
+                  )}
+                  {statusExcluded2&&<span style={{ position:'absolute',top:-5,right:-5,fontSize:9,fontWeight:800,background:'#f59e0b',color:'#000',borderRadius:99,padding:'1px 4px',pointerEvents:'none',lineHeight:1.3,zIndex:1 }}>{GERAL_STATUS_EXCLUIDOS.size}</span>}
+                </Box>
+                {allIt2.length>0&&<Box style={{ position:'relative',flexShrink:0 }}><OperacaoMultiCombobox label="Tipo" placeholder={geralIssueTypeFilter.size===0?'Todos':`${geralIssueTypeFilter.size} sel.`} options={allIt2} selected={geralIssueTypeFilter} onChange={setGeralIssueTypeFilter} formatOption={item=>item.nome}/></Box>}
+                <Box style={{ position:'relative',flexShrink:0 }}><OperacaoMultiCombobox label="Fila" placeholder={geralFilaFilter.size===0?'Todas':`${geralFilaFilter.size} sel.`} options={FILAS2} selected={geralFilaFilter} onChange={setGeralFilaFilter} formatOption={item=>item.nome}/></Box>
+                {allGS2.length>0&&<GrupoSolucionadorPicker label="Grupo Solucionador" options={allGS2} selected={geralGrupoSolucionadorFilter} onChange={setGeralGrupoSolucionadorFilter}/>}
+                {sqOpts2.length>0&&<Box style={{ position:'relative',flexShrink:0 }}><OperacaoMultiCombobox label="Squad" placeholder={geralSquadFilter.size===0?'Todas':`${geralSquadFilter.size} sel.`} options={sqOpts2} selected={geralSquadFilter} onChange={setGeralSquadFilter} formatOption={item=>item.nome}/></Box>}
+                {hasAny2&&<button type="button" onClick={()=>{ setGeralStatusFilter(new Set()); setGeralIssueTypeFilter(new Set()); setGeralEscopoFilter(new Set(['PROBLEMAS','DEMANDA FAST','DEMANDA','INCIDENTE','SOLICITACAO'])); setGeralFilaFilter(new Set(['NTT Data','CPFL'])); setGeralGrupoSolucionadorFilter(new Set()); setGeralSquadFilter(new Set()); setGeralDateFrom('2024-01-01'); setGeralDateTo(new Date().toISOString().slice(0,10)); setGeralActiveEscopo(new Set()); }} style={{ fontSize:13,fontWeight:500,padding:'9px 16px',borderRadius:10,border:'1px solid rgba(255,255,255,0.15)',background:'rgba(255,255,255,0.07)',color:'rgba(255,255,255,0.7)',cursor:'pointer',flexShrink:0,minHeight:38 }}>✕ Limpar</button>}
+                <Flex align="center" gap="6px" style={{ flexShrink:0,padding:'4px 10px',borderRadius:8,background:ticketsCacheLoading?'rgba(99,102,241,0.08)':'rgba(74,222,128,0.07)',border:`1px solid ${ticketsCacheLoading?'rgba(99,102,241,0.2)':'rgba(74,222,128,0.2)'}`}}>
+                  {ticketsCacheLoading?(<><Loader2 size={12} color="#818cf8" className="spin"/><span style={{ fontSize:11,color:'#a5b4fc',fontWeight:600 }}>{['PROBLEMAS','DEMANDA','DEMANDA FAST','INCIDENTE','SOLICITACAO'].filter(e=>loadedEscopos.has(e)).length}/5 escopos carregando…</span></>):(<span style={{ fontSize:11,color:'#4ade80',fontWeight:600 }}>✓ {(Array.isArray(ticketsCache)?ticketsCache.filter(t=>['PROBLEMAS','DEMANDA','DEMANDA FAST','INCIDENTE','SOLICITACAO'].includes((t.escopo||'').toUpperCase())).length:0).toLocaleString('pt-BR')} tickets prontos</span>)}
+                </Flex>
+              </Flex>
+            );
+          })()}
+
           <Flex gap="4" align="start">
             <Box style={{ flex: 1, minWidth: 320 }}>
               {activeEscopoTab === 'GERAL' ? (
@@ -2093,6 +2165,8 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                     <OperacaoObservabilidade
                       tickets={filteredTicketsAll}
                       onDrillTickets={openDrillDirect}
+                      systems={systems}
+                      squads={squads}
                     />
                   );
                 })()
