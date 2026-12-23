@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Box, Flex, Text } from '@radix-ui/themes';
 import { Activity, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { computeObservabilidadeIndicators } from '../../utils/observabilidadeRules';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip, ResponsiveContainer, ReferenceLine, LabelList } from 'recharts';
+import { ComposedChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip, ResponsiveContainer, ReferenceLine, LabelList, Area } from 'recharts';
 
 function pd(v) {
   if (!v) return null;
@@ -65,7 +65,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
   const [squadExpanded, setSquadExpanded] = useState(true);
   const [groupBy, setGroupBy] = useState('month');
   const [histMonths, setHistMonths] = useState(3);
-  const [projMonths, setProjMonths] = useState(1);
+  const [projMonths, setProjMonths] = useState(3);
 
   const today = useMemo(() => new Date(), []);
   const todayStr = useMemo(() => isoStr(today), [today]);
@@ -159,7 +159,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
           key: k,
           label: labelBucket(k, groupBy),
           criados: Math.round(globalProj.avgIn * daysPerBucket),
-          concluidos: 0,
+          concluidos: Math.round(globalProj.avgOut * daysPerBucket),
           cancelados: 0,
           projected: true,
         });
@@ -174,7 +174,15 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
     // De-duplicate: remove future buckets that already exist in realSorted
     const realKeys = new Set(realSorted.map(r => r.key));
     const uniqueFutureData = futureData.filter(f => !realKeys.has(f.key));
-    return [...realSorted, ...uniqueFutureData];
+    const combined = [...realSorted, ...uniqueFutureData];
+    // Compute 3-period moving average for trend lines
+    const W = 3;
+    return combined.map((d, i) => {
+      const slice = combined.slice(Math.max(0, i - W + 1), i + 1);
+      const avgC = slice.reduce((s, x) => s + x.criados, 0) / slice.length;
+      const avgR = slice.reduce((s, x) => s + x.concluidos, 0) / slice.length;
+      return { ...d, trendCriados: Math.round(avgC), trendConcluidos: Math.round(avgR) };
+    });
   }, [tickets, allTickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);
@@ -304,8 +312,18 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                   <Text size="2" color="gray">Sem dados no período</Text>
                 </Flex>
               ) : (
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={chartData} margin={{ top: 20, right: 12, left: 0, bottom: totalBuckets > 10 ? 36 : 20 }} barCategoryGap="18%">
+                <ResponsiveContainer width="100%" height={280}>
+                  <ComposedChart data={chartData} margin={{ top: 20, right: 12, left: 0, bottom: totalBuckets > 10 ? 36 : 20 }} barCategoryGap="20%">
+                    <defs>
+                      <linearGradient id="gradTrendC" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#22d3ee" stopOpacity={0.03} />
+                      </linearGradient>
+                      <linearGradient id="gradTrendR" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#4ade80" stopOpacity={0.25} />
+                        <stop offset="95%" stopColor="#4ade80" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                     <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }}
                       angle={totalBuckets > 8 ? -35 : 0} textAnchor={totalBuckets > 8 ? 'end' : 'middle'} interval={0} />
@@ -315,41 +333,54 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                       x={labelBucket(todayBucketKey, groupBy)}
                       stroke="#00f7ff" strokeWidth={2}
                       label={{ value: 'HOJE', position: 'insideTopRight', fontSize: 10, fill: '#00f7ff', fontWeight: 700 }}
-                      style={{ filter: 'drop-shadow(0 0 6px #00f7ff)' }}
                     />
-                    <Bar dataKey="criados" name="Criados" radius={[3,3,0,0]} maxBarSize={30}
+                    {/* Area trend lines (moving average) */}
+                    <Area type="monotone" dataKey="trendCriados" name="Tendência Criados"
+                      stroke="#22d3ee" strokeWidth={1.5} strokeDasharray="4 2" fill="url(#gradTrendC)"
+                      dot={false} activeDot={false} legendType="none" />
+                    <Area type="monotone" dataKey="trendConcluidos" name="Tendência Concluídos"
+                      stroke="#4ade80" strokeWidth={1.5} strokeDasharray="4 2" fill="url(#gradTrendR)"
+                      dot={false} activeDot={false} legendType="none" />
+                    <Bar dataKey="criados" name="Criados" radius={[3,3,0,0]} maxBarSize={28}
                       shape={(props) => {
                         const { x, y, width, height } = props;
                         const isProj = props.projected;
-                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill={isProj ? '#a855f7' : '#22d3ee'} opacity={isProj ? 0.6 : 0.9} />;
+                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill={isProj ? '#a855f7' : '#22d3ee'} opacity={isProj ? 0.5 : 0.85} />;
                       }}>
-                      <LabelList dataKey="criados" position="top" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''}
-                        content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#22d3ee'}>{fN(value)}</text>; }} />
+                      <LabelList dataKey="criados"
+                        content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 3} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#22d3ee'}>{fN(value)}</text>; }} />
                     </Bar>
-                    <Bar dataKey="concluidos" name="Concluídos" radius={[3,3,0,0]} maxBarSize={30}
+                    <Bar dataKey="concluidos" name="Concluídos" radius={[3,3,0,0]} maxBarSize={28}
                       shape={(props) => {
                         const { x, y, width, height } = props;
                         const isProj = props.projected;
-                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill={isProj ? '#a855f7' : '#4ade80'} opacity={isProj ? 0.4 : 0.9} />;
+                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill={isProj ? '#a855f7' : '#4ade80'} opacity={isProj ? 0.35 : 0.85} />;
                       }}>
-                      <LabelList dataKey="concluidos" position="top" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''}
-                        content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#4ade80'}>{fN(value)}</text>; }} />
+                      <LabelList dataKey="concluidos"
+                        content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 3} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#4ade80'}>{fN(value)}</text>; }} />
                     </Bar>
-                    <Bar dataKey="cancelados" name="Cancelados" radius={[3,3,0,0]} maxBarSize={30}
+                    <Bar dataKey="cancelados" name="Cancelados" radius={[3,3,0,0]} maxBarSize={28}
                       shape={(props) => {
                         const { x, y, width, height } = props;
-                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill="#f97316" opacity={0.85} />;
+                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill="#f97316" opacity={0.8} />;
                       }}>
-                      <LabelList dataKey="cancelados" position="top" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''}
-                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill="#f97316">{fN(value)}</text>; }} />
+                      <LabelList dataKey="cancelados"
+                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 3} textAnchor="middle" fontSize={8} fontWeight={600} fill="#f97316">{fN(value)}</text>; }} />
                     </Bar>
-                  </BarChart>
+                  </ComposedChart>
                 </ResponsiveContainer>
               )}
             </Box>
           </Flex>
         </Box>
       </Box>
+
+      {/* ── Legenda extra: tendências ── */}
+      <Flex gap="3" mb="4" style={{ flexWrap: 'wrap', paddingLeft: 4 }}>
+        <Flex align="center" gap="1"><div style={{ width: 20, height: 2, background: '#22d3ee', borderTop: '1.5px dashed #22d3ee' }} /><Text size="1" color="gray">Tendência criados</Text></Flex>
+        <Flex align="center" gap="1"><div style={{ width: 20, height: 2, background: '#4ade80', borderTop: '1.5px dashed #4ade80' }} /><Text size="1" color="gray">Tendência resolvidos</Text></Flex>
+        <Text size="1" color="gray" style={{ opacity: 0.5 }}>Média móvel 3 períodos</Text>
+      </Flex>
 
       {/* ── Cadência por Escopo ── */}
       <Box mb="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 16 }}>
