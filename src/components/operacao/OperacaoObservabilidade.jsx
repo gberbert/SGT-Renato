@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Box, Flex, Text } from '@radix-ui/themes';
 import { Activity, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { computeObservabilidadeIndicators } from '../../utils/observabilidadeRules';
@@ -60,7 +60,7 @@ function SButton({ label, active, color, onClick }) {
   );
 }
 
-export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, systems = [], squads = [] }) {
+export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, systems = [], squads = [], workflowStatuses = [] }) {
   const [healthExpanded, setHealthExpanded] = useState(true);
   const [squadExpanded, setSquadExpanded] = useState(true);
   const [groupBy, setGroupBy] = useState('month');
@@ -73,15 +73,25 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
   // window for rates (always 30d)
   const WINDOW = 30;
 
+  // ── Concluded status names from workflowStatuses (nivel CONCLUIDO) ────────
+  const concluidoNomes = useMemo(() => {
+    if (!workflowStatuses.length) return null; // null = use isConcluido fallback
+    return new Set(workflowStatuses.filter(ws => (ws.nivel || '').toUpperCase() === 'CONCLUIDO').map(ws => ws.nome));
+  }, [workflowStatuses]);
+
+  const isConcluidoTicket = useCallback((t) => {
+    if (concluidoNomes) return concluidoNomes.has(t.status || '');
+    return isConcluido(t);
+  }, [concluidoNomes]);
+
   // ── Global rates from last 30d ─────────────────────────────────────────
   const globalProj = useMemo(() => {
-    const totalOpen = tickets.filter(t => !isConcluido(t)).length;
+    const totalOpen = tickets.filter(t => !isConcluidoTicket(t)).length;
     const c30 = tickets.filter(t => { const d = pd(t.createdAt); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr; }).length;
-    const co30 = tickets.filter(t => { const d = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].map(pd).find(x => x); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr && isConcluido(t); }).length;
+    const co30 = tickets.filter(t => { const d = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt, t.updatedAt].map(pd).find(x => x); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr && isConcluidoTicket(t); }).length;
     const avgIn = c30 / WINDOW; const avgOut = co30 / WINDOW;
     return { totalOpen, c30, co30, avgIn, avgOut, net: avgIn - avgOut };
-  }, [tickets, w30, todayStr]);
-
+  }, [tickets, w30, todayStr, isConcluidoTicket]);
   // ── Build chart data: past real + future projected ──────────────────────
   const chartData = useMemo(() => {
     // Past buckets from histMonths ago to today
@@ -100,8 +110,8 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
         buckets.get(k).criados++;
       }
       // Concluded
-      const dco = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].map(pd).find(x => x);
-      if (dco && isoStr(dco) >= pastStartStr && isoStr(dco) <= todayStr && isConcluido(t)) {
+      const dco = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt, t.updatedAt].map(pd).find(x => x);
+      if (dco && isoStr(dco) >= pastStartStr && isoStr(dco) <= todayStr && isConcluidoTicket(t)) {
         const k = mkBucketKey(dco, groupBy);
         if (!buckets.has(k)) buckets.set(k, { criados: 0, concluidos: 0, projected: false });
         buckets.get(k).concluidos++;
@@ -148,9 +158,9 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
   const escopoStats = useMemo(() => ['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'].map(esc => {
     const all = tickets.filter(t => (t.escopo || '').toUpperCase() === esc);
     const c30 = all.filter(t => { const d = pd(t.createdAt); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr; });
-    const co30 = all.filter(t => { const d = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].map(pd).find(x => x); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr && isConcluido(t); });
+    const co30 = all.filter(t => { const d = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt, t.updatedAt].map(pd).find(x => x); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr && isConcluidoTicket(t); });
     const avgIn = c30.length / WINDOW; const avgOut = co30.length / WINDOW; const net = avgIn - avgOut;
-    const open = all.filter(t => !isConcluido(t)).length;
+    const open = all.filter(t => !isConcluidoTicket(t)).length;
     return { esc, color: EC[esc] || '#888', total: all.length, open, c30: c30.length, co30: co30.length, avgIn, avgOut, net, daysToBalance: net < 0 && open > 0 ? Math.round(open / Math.abs(net)) : null };
   }).filter(e => e.total > 0), [tickets, w30, todayStr]);
 
@@ -172,9 +182,9 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
       if (!map[sq]) map[sq] = { c30: 0, co30: 0, open: 0 };
       const d = pd(t.createdAt);
       if (d && isoStr(d) >= w30 && isoStr(d) <= todayStr) map[sq].c30++;
-      const dC = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].map(pd).find(x => x);
-      if (dC && isoStr(dC) >= w30 && isoStr(dC) <= todayStr && isConcluido(t)) map[sq].co30++;
-      if (!isConcluido(t)) map[sq].open++;
+      const dC = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt, t.updatedAt].map(pd).find(x => x);
+      if (dC && isoStr(dC) >= w30 && isoStr(dC) <= todayStr && isConcluidoTicket(t)) map[sq].co30++;
+      if (!isConcluidoTicket(t)) map[sq].open++;
     }
     return Object.entries(map).filter(([sq]) => sq !== '(sem squad)').map(([sq, v]) => ({
       sq, avgIn: v.c30 / WINDOW, avgOut: v.co30 / WINDOW, net: (v.c30 - v.co30) / WINDOW, open: v.open, c30: v.c30, co30: v.co30,
@@ -222,7 +232,7 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
         </Flex>
 
         {/* Chart with sidebar - same layout as reference */}
-        <Box style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, background: 'rgba(0,0,0,0.15)', overflow: 'hidden' }}>
+        <Box style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, background: 'rgba(8,8,14,0.95)', overflow: 'hidden' }}>
           <Flex>
             {/* Left sidebar */}
             <Box style={{ width: 160, flexShrink: 0, padding: '12px 10px', borderRight: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -268,32 +278,36 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
                   <Text size="2" color="gray">Sem dados no período</Text>
                 </Flex>
               ) : (
-                <ResponsiveContainer width="100%" height={220}>
-                  <BarChart data={chartData} margin={{ top: 16, right: 8, left: 0, bottom: totalBuckets > 10 ? 32 : 16 }} barCategoryGap="20%">
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 10 }}
+                <ResponsiveContainer width="100%" height={260}>
+                  <BarChart data={chartData} margin={{ top: 20, right: 12, left: 0, bottom: totalBuckets > 10 ? 36 : 20 }} barCategoryGap="18%">
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+                    <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }}
                       angle={totalBuckets > 8 ? -35 : 0} textAnchor={totalBuckets > 8 ? 'end' : 'middle'} interval={0} />
-                    <YAxis tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 10 }} allowDecimals={false} />
+                    <YAxis tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }} allowDecimals={false} />
                     <RTooltip content={<ChartTip />} />
                     <ReferenceLine
                       x={labelBucket(todayBucketKey, groupBy)}
-                      stroke="rgba(255,255,255,0.4)" strokeDasharray="4 2" strokeWidth={1.5}
-                      label={{ value: 'Hoje', position: 'top', fontSize: 9, fill: 'rgba(255,255,255,0.5)' }}
+                      stroke="#00f7ff" strokeWidth={2}
+                      label={{ value: 'HOJE', position: 'insideTopRight', fontSize: 10, fill: '#00f7ff', fontWeight: 700 }}
+                      style={{ filter: 'drop-shadow(0 0 6px #00f7ff)' }}
                     />
-                    <Bar dataKey="criados" name="Criados" fill="#22d3ee" radius={[3,3,0,0]} maxBarSize={28}
-                      fillOpacity={1}
-                      shape={(props) => {
-                        const { x, y, width, height, projected } = props;
-                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill="#22d3ee" opacity={props.projected ? 0.4 : 0.9} />;
-                      }}>
-                      <LabelList dataKey="criados" position="top" fill="#22d3ee" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''} />
-                    </Bar>
-                    <Bar dataKey="concluidos" name="Concluídos" fill="#4ade80" radius={[3,3,0,0]} maxBarSize={28}
+                    <Bar dataKey="criados" name="Criados" radius={[3,3,0,0]} maxBarSize={30}
                       shape={(props) => {
                         const { x, y, width, height } = props;
-                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill="#4ade80" opacity={props.projected ? 0.4 : 0.9} />;
+                        const isProj = props.projected;
+                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill={isProj ? '#a855f7' : '#22d3ee'} opacity={isProj ? 0.6 : 0.9} />;
                       }}>
-                      <LabelList dataKey="concluidos" position="top" fill="#4ade80" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''} />
+                      <LabelList dataKey="criados" position="top" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''}
+                        content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#22d3ee'}>{fN(value)}</text>; }} />
+                    </Bar>
+                    <Bar dataKey="concluidos" name="Concluídos" radius={[3,3,0,0]} maxBarSize={30}
+                      shape={(props) => {
+                        const { x, y, width, height } = props;
+                        const isProj = props.projected;
+                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill={isProj ? '#a855f7' : '#4ade80'} opacity={isProj ? 0.4 : 0.9} />;
+                      }}>
+                      <LabelList dataKey="concluidos" position="top" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''}
+                        content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#4ade80'}>{fN(value)}</text>; }} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>

@@ -2091,13 +2091,30 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                       />
                     );
                   }
-                  const filteredTicketsAll = filterTickets(ticketsCache, filters, squadGrupoMap || new Map());
+                  // For Observabilidade: apply escopo/fila/squad filters but NOT status filter
+                  // so concluded tickets are visible for the timeline chart
+                  const obsTickets = Array.isArray(ticketsCache) ? ticketsCache.filter(t => {
+                    const esc = String(t.escopo || '').toUpperCase();
+                    if (!geralEscopoFilter.has(esc)) return false;
+                    if (geralGrupoSolucionadorFilter.size > 0 && esc !== 'DEMANDA') {
+                      const gs1 = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+                      const gs2 = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
+                      if (!geralGrupoSolucionadorFilter.has(gs1) && !geralGrupoSolucionadorFilter.has(gs2)) return false;
+                    }
+                    if (geralSquadFilter.size > 0) {
+                      const sqNames = resolveTicketSquadNames(t, systems, squads);
+                      const matchSq = sqNames.some(name => { const sq = squads.find(s => (s.name||s.nome||'')===name); return sq && geralSquadFilter.has(sq.id); });
+                      if (!matchSq) return false;
+                    }
+                    return true;
+                  }) : [];
                   return (
                     <OperacaoObservabilidade
-                      tickets={filteredTicketsAll}
+                      tickets={obsTickets}
                       onDrillTickets={openDrillDirect}
                       systems={systems}
                       squads={squads}
+                      workflowStatuses={workflowStatuses}
                     />
                   );
                 })()
