@@ -1212,6 +1212,7 @@ const Settings = ({ userRole = 'admin' }) => {
               <Flex gap="2" wrap="wrap" mb="5" style={{ borderBottom: '1px solid var(--gray-4)', paddingBottom: '12px' }}>
                 {[
                   { key: 'sistemas', label: '🖥️ Gerenciar Sistemas' },
+                  { key: 'grupos', label: '📊 Grupos & Tickets' },
                   { key: 'equipes', label: '👥 Equipe' },
                   { key: 'classificacao', label: '🏷️ Classificação Sistemas' },
                   { key: 'tipoAtendimento', label: '📋 Tipo Atendimento' },
@@ -1273,7 +1274,7 @@ const Settings = ({ userRole = 'admin' }) => {
                 const classifOptions = classificacaoSistemas.map(c => ({ id: c.id, nome: c.nome }));
                 const tipoAtendOptions = tiposAtendimento.map(t => ({ id: t.id, nome: t.nome }));
                 const arcRrcOptions = arcRrcList.map(a => ({ id: a.id, nome: a.nome }));
-                const anyActive = systemNameFilter || systemSquadFilter.size > 0 || systemContratoFilter.size > 0 || systemEquipeFilter.size > 0 || systemClassifFilter.size > 0 || systemTipoAtendFilter.size > 0 || systemArcRrcFilter.size > 0;
+                const anyActive = systemNameFilter || systemGrupoSuporteFilter || systemSquadFilter.size > 0 || systemContratoFilter.size > 0 || systemEquipeFilter.size > 0 || systemClassifFilter.size > 0 || systemTipoAtendFilter.size > 0 || systemArcRrcFilter.size > 0;
                 return (
                   <Flex gap="2" wrap="wrap" mb="4" align="center">
                     {/* Nome */}
@@ -1282,6 +1283,16 @@ const Settings = ({ userRole = 'admin' }) => {
                       value={systemNameFilter}
                       onChange={(e) => setSystemNameFilter(e.target.value)}
                       style={{ width: 190 }}
+                    >
+                      <TextField.Slot><Search size={13} /></TextField.Slot>
+                    </TextField.Root>
+
+                    {/* Grupo Suporte */}
+                    <TextField.Root
+                      placeholder="Grupo suporte..."
+                      value={systemGrupoSuporteFilter}
+                      onChange={(e) => setSystemGrupoSuporteFilter(e.target.value)}
+                      style={{ width: 170 }}
                     >
                       <TextField.Slot><Search size={13} /></TextField.Slot>
                     </TextField.Root>
@@ -1354,6 +1365,7 @@ const Settings = ({ userRole = 'admin' }) => {
                     {anyActive && (
                       <Button size="1" variant="ghost" color="gray" onClick={() => {
                         setSystemNameFilter('');
+                        setSystemGrupoSuporteFilter('');
                         setSystemSquadFilter(new Set());
                         setSystemContratoFilter(new Set());
                         setSystemEquipeFilter(new Set());
@@ -1368,9 +1380,16 @@ const Settings = ({ userRole = 'admin' }) => {
 
               {loadingSystems ? <Loader2 className="spinner-icon" /> : (<>
                     {(() => {
+                      // grupoSuporte duplicate detection
+                      const grupoCount = {};
+                      systems.forEach(s => { if (s.grupoSuporte) grupoCount[s.grupoSuporte] = (grupoCount[s.grupoSuporte] || 0) + 1; });
+
                       const filtered = systems.filter(sys => {
                         const matchName = systemNameFilter
                           ? (sys.name || '').toLowerCase().includes(systemNameFilter.toLowerCase())
+                          : true;
+                        const matchGrupo = systemGrupoSuporteFilter
+                          ? (sys.grupoSuporte || '').toLowerCase().includes(systemGrupoSuporteFilter.toLowerCase())
                           : true;
                         const matchSquad = systemSquadFilter.size === 0 ? true :
                           (systemSquadFilter.has('__none__') && !sys.squadId) ||
@@ -1389,7 +1408,7 @@ const Settings = ({ userRole = 'admin' }) => {
                           (sys.tipoAtendimentoId && systemTipoAtendFilter.has(sys.tipoAtendimentoId));
                         const matchArcRrc = systemArcRrcFilter.size === 0 ? true :
                           (sys.arcRrcId && systemArcRrcFilter.has(sys.arcRrcId));
-                        return matchName && matchSquad && matchNatureza && matchContrato && matchEquipe && matchClassif && matchTipoAtend && matchArcRrc;
+                        return matchName && matchGrupo && matchSquad && matchNatureza && matchContrato && matchEquipe && matchClassif && matchTipoAtend && matchArcRrc;
                       });
                     return (
                       <>
@@ -1438,7 +1457,7 @@ const Settings = ({ userRole = 'admin' }) => {
                                   </Table.Cell>
                                   <Table.Cell>
                                     {sys.grupoSuporte
-                                      ? <Text size="1" color="gray">{sys.grupoSuporte}</Text>
+                                      ? <Text size="1" style={{ color: grupoCount[sys.grupoSuporte] > 1 ? 'var(--amber-11)' : 'var(--gray-11)' }} title={grupoCount[sys.grupoSuporte] > 1 ? `Duplicado: ${grupoCount[sys.grupoSuporte]} sistemas` : undefined}>{sys.grupoSuporte}{grupoCount[sys.grupoSuporte] > 1 ? ' ✦' : ''}</Text>
                                       : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
                                   <Table.Cell>
@@ -1498,6 +1517,88 @@ const Settings = ({ userRole = 'admin' }) => {
                   })()}
               </>)}
               </>)}
+
+              {/* ── Grupos & Tickets ── */}
+              {systemsSubTab === 'grupos' && (() => {
+                // Build grupos from systems grupoSuporte
+                const grupoMap = {};
+                systems.forEach(sys => {
+                  const g = sys.grupoSuporte || '';
+                  if (!grupoMap[g]) grupoMap[g] = { nome: g, totalSistemas: 0 };
+                  grupoMap[g].totalSistemas += 1;
+                });
+                const grupoRows = Object.values(grupoMap)
+                  .filter(g => g.nome)
+                  .sort((a, b) => b.totalSistemas - a.totalSistemas);
+
+                const handleLoadTickets = async () => {
+                  setLoadingGrupoTickets(true);
+                  try {
+                    const snap = await getDocs(collection(db, 'tickets_global'));
+                    const counts = new Map();
+                    snap.docs.forEach(d => {
+                      const g = d.data().grupoSolucionador || d.data().grupoSuporte || '';
+                      if (g) counts.set(g, (counts.get(g) || 0) + 1);
+                    });
+                    setGrupoTicketCounts(counts);
+                  } catch (e) {
+                    console.error('Erro ao carregar tickets:', e);
+                    alert('Erro ao carregar tickets_global.');
+                  } finally {
+                    setLoadingGrupoTickets(false);
+                  }
+                };
+
+                return (
+                  <>
+                    <Flex justify="between" align="center" mb="4">
+                      <Box>
+                        <Text as="h2" size="4" weight="bold">📊 Grupos & Tickets</Text>
+                        <Text color="gray" as="p" size="2">Grupos de suporte cadastrados nos sistemas, com total de sistemas e tickets vinculados.</Text>
+                      </Box>
+                      <Button size="2" variant="soft" color="indigo" onClick={handleLoadTickets} disabled={loadingGrupoTickets}>
+                        {loadingGrupoTickets ? <Loader2 size={14} className="spinner-icon" /> : '🔄'} Carregar Tickets
+                      </Button>
+                    </Flex>
+                    <Text size="1" color="gray" mb="3" style={{ display: 'block' }}>
+                      {grupoRows.length} grupo(s) distintos encontrados nos sistemas
+                      {grupoTicketCounts.size > 0 && ` · ${[...grupoTicketCounts.values()].reduce((a, b) => a + b, 0)} tickets carregados`}
+                    </Text>
+                    <Table.Root variant="surface">
+                      <Table.Header>
+                        <Table.Row>
+                          <Table.ColumnHeaderCell>GRUPO DE SUPORTE</Table.ColumnHeaderCell>
+                          <Table.ColumnHeaderCell style={{ width: 160 }}>TOTAL SISTEMAS</Table.ColumnHeaderCell>
+                          <Table.ColumnHeaderCell style={{ width: 160 }}>TOTAL TICKETS</Table.ColumnHeaderCell>
+                        </Table.Row>
+                      </Table.Header>
+                      <Table.Body>
+                        {grupoRows.map(row => {
+                          const tickets = grupoTicketCounts.get(row.nome) || 0;
+                          return (
+                            <Table.Row key={row.nome} align="center">
+                              <Table.Cell><Text weight="bold" size="2">{row.nome}</Text></Table.Cell>
+                              <Table.Cell><Badge color="indigo" variant="soft">{row.totalSistemas}</Badge></Table.Cell>
+                              <Table.Cell>
+                                {grupoTicketCounts.size > 0
+                                  ? <Badge color={tickets > 0 ? 'green' : 'gray'} variant="soft">{tickets}</Badge>
+                                  : <Text size="1" color="gray">— clique em Carregar</Text>}
+                              </Table.Cell>
+                            </Table.Row>
+                          );
+                        })}
+                        {grupoRows.length === 0 && (
+                          <Table.Row>
+                            <Table.Cell colSpan={3}>
+                              <Text color="gray" size="2">Nenhum grupo de suporte encontrado nos sistemas cadastrados.</Text>
+                            </Table.Cell>
+                          </Table.Row>
+                        )}
+                      </Table.Body>
+                    </Table.Root>
+                  </>
+                );
+              })()}
 
               {/* ── Parâmetros: helper component ── */}
               {(['equipes', 'classificacao', 'tipoAtendimento', 'arcRrc'].includes(systemsSubTab)) && (() => {
