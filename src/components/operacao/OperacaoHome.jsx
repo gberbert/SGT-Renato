@@ -523,6 +523,8 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   const toggleGeralChart = (key) => setGeralChartCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
   // GERAL tab: active escopo card selection (filters all charts below)
   const [geralActiveEscopo, setGeralActiveEscopo] = useState(new Set());
+  // GERAL tab: show/hide issuetype subtotals
+  const [geralShowIssueTypes, setGeralShowIssueTypes] = useState(false);
 
   // Pre-compute squad per issueKey as soon as drillTickets + systems + squads are available
   const squadByIssueKey = useMemo(() => {
@@ -1700,6 +1702,47 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                           );
                                         })}
                                       </Flex>
+                                    </Box>
+                                  );
+                                })()}
+                                {/* Aging distribution chart */}
+                                {(() => {
+                                  const AGE_BUCKETS = [
+                                    { label: '≤7d', max: 7, color: '#4ade80' },
+                                    { label: '8-30d', max: 30, color: '#a3e635' },
+                                    { label: '31-90d', max: 90, color: '#facc15' },
+                                    { label: '91-180d', max: 180, color: '#f97316' },
+                                    { label: '181-365d', max: 365, color: '#ef4444' },
+                                    { label: '>1 ano', max: Infinity, color: '#a855f7' },
+                                  ];
+                                  const now = Date.now();
+                                  const ageCounts = AGE_BUCKETS.map(() => 0);
+                                  for (const t of filteredTickets) {
+                                    const c = t.createdAt ? new Date(t.createdAt).getTime() : null;
+                                    if (!c || isNaN(c)) continue;
+                                    const ageDays = Math.floor((now - c) / 86400000);
+                                    for (let i = 0; i < AGE_BUCKETS.length; i++) {
+                                      const prevMax = i === 0 ? 0 : AGE_BUCKETS[i-1].max;
+                                      if (ageDays <= AGE_BUCKETS[i].max && ageDays > prevMax) {
+                                        ageCounts[i]++; break;
+                                      }
+                                    }
+                                  }
+                                  const maxAge = Math.max(...ageCounts, 1);
+                                  return (
+                                    <Box style={{ flex: '0 0 160px', minWidth: 140 }}>
+                                      <Text size="1" color="gray" style={{ display: 'block', marginBottom: 8, fontWeight: 600, letterSpacing: '0.06em' }}>AGING</Text>
+                                      <Box style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                        {AGE_BUCKETS.map(({ label, color }, i) => (
+                                          <Flex key={label} align="center" gap="2">
+                                            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', minWidth: 48, flexShrink: 0 }}>{label}</span>
+                                            <Box style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
+                                              <Box style={{ height: '100%', width: `${(ageCounts[i] / maxAge) * 100}%`, background: color, borderRadius: 99 }} />
+                                            </Box>
+                                            <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.65)', minWidth: 28, textAlign: 'right', flexShrink: 0 }}>{ageCounts[i]}</span>
+                                          </Flex>
+                                        ))}
+                                      </Box>
                                     </Box>
                                   );
                                 })()}

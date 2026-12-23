@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Box, Flex, Text } from '@radix-ui/themes';
 import { Activity, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { computeObservabilidadeIndicators } from '../../utils/observabilidadeRules';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip, ResponsiveContainer, ReferenceLine, LabelList } from 'recharts';
 
 function pd(v) {
   if (!v) return null;
@@ -17,120 +18,133 @@ function isConcluido(t) {
 }
 const fN = v => Number(v || 0).toLocaleString('pt-BR');
 const fD = v => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const WINDOW = 30;
-const PROJ = 30;
 const EC = { 'PROBLEMAS': '#ff4d4f', 'DEMANDA FAST': '#ff9f43', 'DEMANDA': '#3b82f6', 'INCIDENTE': '#2ecc71', 'SOLICITACAO': '#00c2ff' };
+const MN = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
-// Split timeline chart: left=past 30d (actual), right=future 30d (projected)
-// Grouped bars per week: cyan=criados, green=concluídos; future is lighter
-function SplitTimelineChart({ tickets, avgIn, avgOut }) {
-  const today = new Date();
-  const W = 700; const H = 220; const PL = 44; const PR = 20; const PT = 24; const PB = 40;
-  const cW = W - PL - PR; const cH = H - PT - PB;
-  const fmtMonth = (d) => { const mn = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez']; return mn[d.getMonth()]+'/'+String(d.getFullYear()).slice(2); };
-
-  // Build weekly buckets for past 30 days (actual data)
-  const pastWeeks = [];
-  for (let w = 3; w >= 0; w--) {
-    const end = new Date(today); end.setDate(today.getDate() - w * 7);
-    const start = new Date(end); start.setDate(end.getDate() - 7);
-    const startStr = start.toISOString().slice(0, 10);
-    const endStr = end.toISOString().slice(0, 10);
-    let criados = 0; let concluidos = 0;
-    for (const t of tickets) {
-      const d = t.createdAt ? t.createdAt.slice(0, 10) : null;
-      if (d && d >= startStr && d < endStr) criados++;
-      const dc = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].find(x => x);
-      const ds = dc ? String(dc).slice(0, 10) : null;
-      if (ds && ds >= startStr && ds < endStr) {
-        const s = (t.status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        if (s.includes('concluido') || s.includes('fechad') || s.includes('resolvid')) concluidos++;
-      }
-    }
-    pastWeeks.push({ label: fmtMonth(end), criados, concluidos, projected: false });
+function mkBucketKey(date, groupBy) {
+  const y = date.getFullYear(); const m = date.getMonth();
+  if (groupBy === 'week') {
+    // ISO week approximation
+    const d7 = new Date(date); d7.setDate(date.getDate() - date.getDay() + 1);
+    return `${d7.getFullYear()}-${String(d7.getMonth()+1).padStart(2,'0')}-${String(d7.getDate()).padStart(2,'0')}`;
   }
+  if (groupBy === 'month') return `${y}-${String(m+1).padStart(2,'0')}`;
+  if (groupBy === 'quarter') return `${y}-Q${Math.floor(m/3)+1}`;
+  return `${y}-${String(m+1).padStart(2,'0')}`; // default month
+}
+function labelBucket(key, groupBy) {
+  if (groupBy === 'week') { const p=key.split('-'); return p[2]+'/'+p[1]; }
+  if (groupBy === 'quarter') { const p=key.split('-'); return p[1]+' '+p[0].slice(2); }
+  const p = key.split('-');
+  if (p.length >= 2) return MN[+p[1]-1]+'/'+p[0].slice(2);
+  return key;
+}
 
-  // Build weekly buckets for future 30 days (projected)
-  const futureWeeks = [];
-  for (let w = 1; w <= 4; w++) {
-    const criados = Math.round(avgIn * 7);
-    const concluidos = Math.round(avgOut * 7);
-    const d = new Date(today); d.setDate(today.getDate() + w * 7);
-    futureWeeks.push({ label: fmtMonth(d), criados, concluidos, projected: true });
-  }
-
-  const allWeeks = [...pastWeeks, ...futureWeeks];
-  const maxV = Math.max(...allWeeks.flatMap(w => [w.criados, w.concluidos]), 1);
-  const nBuckets = allWeeks.length; // 8 weeks
-  const bucketW = cW / nBuckets;
-  const barW = Math.min(18, (bucketW - 8) / 2);
-  const xBucket = (i) => PL + i * bucketW;
-  const yS = (v) => PT + cH - (v / maxV) * cH;
-
+function ChartTip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
   return (
-    <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible' }}>
-      {/* Grid lines */}
-      {[0.25, 0.5, 0.75, 1].map(r => (
-        <line key={r} x1={PL} y1={yS(maxV * r)} x2={W - PR} y2={yS(maxV * r)} stroke="rgba(255,255,255,0.05)" strokeWidth="1" strokeDasharray="4 2" />
+    <div style={{ background:'rgba(10,10,15,.95)',border:'1px solid rgba(255,255,255,.12)',borderRadius:8,padding:'8px 12px',fontSize:12 }}>
+      <div style={{ color:'var(--gray-10)',marginBottom:4,fontWeight:600 }}>{label}</div>
+      {payload.map(p => (
+        <div key={p.dataKey} style={{ color:p.fill,fontWeight:700,display:'flex',justifyContent:'space-between',gap:14,marginBottom:1 }}>
+          <span>{p.name}</span><span>{fN(p.value)}</span>
+        </div>
       ))}
-      {/* Y labels */}
-      {[0, 0.5, 1].map(r => (
-        <text key={r} x={PL - 5} y={yS(maxV * r) + 4} textAnchor="end" fontSize="10" fill="rgba(255,255,255,0.4)">{fN(Math.round(maxV * r))}</text>
-      ))}
-      {/* TODAY vertical line (between bucket 3 and 4) */}
-      <line x1={PL + 4 * bucketW} y1={PT - 6} x2={PL + 4 * bucketW} y2={PT + cH}
-        stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" strokeDasharray="4 2" />
-      <text x={PL + 4 * bucketW} y={PT - 10} textAnchor="middle" fontSize="10" fill="rgba(255,255,255,0.5)" fontWeight="700">HOJE</text>
-      {/* Past label */}
-      <text x={PL + 2 * bucketW} y={PT - 10} textAnchor="middle" fontSize="9" fill="rgba(255,255,255,0.3)">◀ últimos 30 dias (real)</text>
-      {/* Future label */}
-      <text x={PL + 6 * bucketW} y={PT - 10} textAnchor="middle" fontSize="9" fill="rgba(255,255,255,0.3)">próximos 30 dias (projeção) ▶</text>
-      {/* Bars */}
-      {allWeeks.map(({ label, criados, concluidos, projected }, i) => {
-        const x = xBucket(i) + (bucketW - barW * 2 - 2) / 2;
-        const opacity = projected ? 0.45 : 0.85;
-        const hC = (criados / maxV) * cH;
-        const hCo = (concluidos / maxV) * cH;
-        return (
-          <g key={i}>
-            {/* Criados bar (cyan) */}
-            {criados > 0 && (
-              <>
-                <rect x={x} y={yS(criados)} width={barW} height={hC} fill="#22d3ee" opacity={opacity} rx="2" />
-                {criados >= 2 && <text x={x + barW / 2} y={yS(criados) - 3} textAnchor="middle" fontSize="9" fill={projected ? 'rgba(34,211,238,0.5)' : '#22d3ee'} fontWeight="600">{criados}</text>}
-              </>
-            )}
-            {/* Concluídos bar (green) */}
-            {concluidos > 0 && (
-              <>
-                <rect x={x + barW + 2} y={yS(concluidos)} width={barW} height={hCo} fill="#4ade80" opacity={opacity} rx="2" />
-                {concluidos >= 2 && <text x={x + barW + 2 + barW / 2} y={yS(concluidos) - 3} textAnchor="middle" fontSize="9" fill={projected ? 'rgba(74,222,128,0.5)' : '#4ade80'} fontWeight="600">{concluidos}</text>}
-              </>
-            )}
-          </g>
-        );
-      })}
-      {/* X axis */}
-      <line x1={PL} y1={PT + cH} x2={W - PR} y2={PT + cH} stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
-      {/* X labels (every 2 weeks) */}
-      {allWeeks.map(({ label, projected }, i) => (
-        <text key={i} x={xBucket(i) + bucketW / 2} y={PT + cH + 14} textAnchor="middle" fontSize="9"
-          fill={projected ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.5)'}>
-          {i % 2 === 0 ? label : ''}
-        </text>
-      ))}
-    </svg>
+    </div>
+  );
+}
+
+function SButton({ label, active, color, onClick }) {
+  return (
+    <button type="button" onClick={onClick} style={{ textAlign:'left',padding:'5px 10px',borderRadius:7,cursor:'pointer',fontSize:12,border:active?'1px solid '+color:'1px solid transparent',background:active?color+'22':'transparent',color:active?color:'rgba(255,255,255,0.55)',fontWeight:active?700:400,transition:'all .12s',width:'100%' }}>{label}</button>
   );
 }
 
 export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, systems = [], squads = [] }) {
   const [healthExpanded, setHealthExpanded] = useState(true);
   const [squadExpanded, setSquadExpanded] = useState(true);
+  const [groupBy, setGroupBy] = useState('month');
+  const [histMonths, setHistMonths] = useState(3);
+  const [projMonths, setProjMonths] = useState(1);
 
   const today = useMemo(() => new Date(), []);
   const todayStr = useMemo(() => isoStr(today), [today]);
-  const w30 = useMemo(() => { const d = new Date(today); d.setDate(d.getDate() - WINDOW); return isoStr(d); }, [today]);
+  const w30 = useMemo(() => { const d = new Date(today); d.setDate(d.getDate() - 30); return isoStr(d); }, [today]);
+  // window for rates (always 30d)
+  const WINDOW = 30;
 
+  // ── Global rates from last 30d ─────────────────────────────────────────
+  const globalProj = useMemo(() => {
+    const totalOpen = tickets.filter(t => !isConcluido(t)).length;
+    const c30 = tickets.filter(t => { const d = pd(t.createdAt); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr; }).length;
+    const co30 = tickets.filter(t => { const d = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].map(pd).find(x => x); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr && isConcluido(t); }).length;
+    const avgIn = c30 / WINDOW; const avgOut = co30 / WINDOW;
+    return { totalOpen, c30, co30, avgIn, avgOut, net: avgIn - avgOut };
+  }, [tickets, w30, todayStr]);
+
+  // ── Build chart data: past real + future projected ──────────────────────
+  const chartData = useMemo(() => {
+    // Past buckets from histMonths ago to today
+    const pastStart = new Date(today);
+    pastStart.setMonth(pastStart.getMonth() - histMonths);
+    const pastStartStr = isoStr(pastStart);
+
+    // Build real buckets
+    const buckets = new Map();
+    for (const t of tickets) {
+      // Created
+      const dc = pd(t.createdAt);
+      if (dc && isoStr(dc) >= pastStartStr && isoStr(dc) <= todayStr) {
+        const k = mkBucketKey(dc, groupBy);
+        if (!buckets.has(k)) buckets.set(k, { criados: 0, concluidos: 0, projected: false });
+        buckets.get(k).criados++;
+      }
+      // Concluded
+      const dco = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].map(pd).find(x => x);
+      if (dco && isoStr(dco) >= pastStartStr && isoStr(dco) <= todayStr && isConcluido(t)) {
+        const k = mkBucketKey(dco, groupBy);
+        if (!buckets.has(k)) buckets.set(k, { criados: 0, concluidos: 0, projected: false });
+        buckets.get(k).concluidos++;
+      }
+    }
+
+    // Days per bucket for projections
+    const daysPerBucket = groupBy === 'week' ? 7 : groupBy === 'quarter' ? 90 : 30;
+
+    // Future projected buckets
+    const futureData = [];
+    const projEnd = new Date(today);
+    projEnd.setMonth(projEnd.getMonth() + projMonths);
+    let cursor = new Date(today);
+    cursor.setDate(cursor.getDate() + 1);
+    const addedKeys = new Set();
+    while (cursor <= projEnd) {
+      const k = mkBucketKey(cursor, groupBy);
+      if (!addedKeys.has(k)) {
+        addedKeys.add(k);
+        futureData.push({
+          key: k,
+          label: labelBucket(k, groupBy),
+          criados: Math.round(globalProj.avgIn * daysPerBucket),
+          concluidos: Math.round(globalProj.avgOut * daysPerBucket),
+          projected: true,
+        });
+      }
+      cursor.setDate(cursor.getDate() + (groupBy === 'week' ? 7 : groupBy === 'quarter' ? 90 : 30));
+    }
+
+    // Combine: sort real data, append today separator key, then future
+    const todayKey = mkBucketKey(today, groupBy);
+    const realSorted = [...buckets.entries()]
+      .sort(([a],[b]) => a.localeCompare(b))
+      .map(([k, v]) => ({ key: k, label: labelBucket(k, groupBy), ...v }));
+
+    return [...realSorted, ...futureData];
+  }, [tickets, today, todayStr, histMonths, projMonths, groupBy, globalProj]);
+
+  const todayBucketKey = mkBucketKey(today, groupBy);
+
+  // ── Per-escopo stats ──────────────────────────────────────────────────────
   const escopoStats = useMemo(() => ['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'].map(esc => {
     const all = tickets.filter(t => (t.escopo || '').toUpperCase() === esc);
     const c30 = all.filter(t => { const d = pd(t.createdAt); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr; });
@@ -140,6 +154,7 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
     return { esc, color: EC[esc] || '#888', total: all.length, open, c30: c30.length, co30: co30.length, avgIn, avgOut, net, daysToBalance: net < 0 && open > 0 ? Math.round(open / Math.abs(net)) : null };
   }).filter(e => e.total > 0), [tickets, w30, todayStr]);
 
+  // ── Per-squad stats ───────────────────────────────────────────────────────
   const squadStats = useMemo(() => {
     const getSquad = t => {
       if (t.squadPrincipal) return t.squadPrincipal;
@@ -166,17 +181,9 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
     })).sort((a, b) => b.open - a.open).slice(0, 12);
   }, [tickets, systems, squads, w30, todayStr]);
 
-  const globalProj = useMemo(() => {
-    const totalOpen = tickets.filter(t => !isConcluido(t)).length;
-    const c30 = tickets.filter(t => { const d = pd(t.createdAt); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr; }).length;
-    const co30 = tickets.filter(t => { const d = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].map(pd).find(x => x); return d && isoStr(d) >= w30 && isoStr(d) <= todayStr && isConcluido(t); }).length;
-    const avgIn = c30 / WINDOW; const avgOut = co30 / WINDOW;
-    return { totalOpen, c30, co30, avgIn, avgOut, net: avgIn - avgOut };
-  }, [tickets, w30, todayStr]);
-
   const indicators = useMemo(() => computeObservabilidadeIndicators(tickets), [tickets]);
 
-  if (!tickets.length) return <Box p="4"><Text size="2" color="gray">Nenhum ticket carregado.</Text></Box>;
+  if (!tickets.length) return <Box p="4"><Text size="2" color="gray">Nenhum ticket carregado. Aguardando dados…</Text></Box>;
 
   const { totalOpen, c30: gC30, co30: gCo30, avgIn: gIn, avgOut: gOut, net: gNet } = globalProj;
   const isImproving = gNet < 0;
@@ -185,104 +192,147 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
   const tbd = isImproving ? 'rgba(74,222,128,0.25)' : 'rgba(248,113,113,0.25)';
   const maxBar = Math.max(...escopoStats.map(e => Math.max(e.avgIn, e.avgOut)), 0.01);
   const maxSqBar = Math.max(...squadStats.map(s => Math.max(s.avgIn, s.avgOut)), 0.01);
+  const totalBuckets = chartData.length;
 
   return (
     <Box>
-      <Flex align="center" gap="2" mb="4">
-        <Activity size={18} color="#22d3ee" />
+      <Flex align="center" gap="2" mb="3">
+        <Activity size={16} color="#22d3ee" />
         <Box>
-          <Text size="4" weight="bold" style={{ display: 'block' }}>Observabilidade Operacional</Text>
-          <Text size="1" color="gray">Cadência dos últimos {WINDOW} dias · Pipeline atual · Projeção dos próximos {PROJ} dias</Text>
+          <Text size="3" weight="bold" style={{ display: 'block' }}>Observabilidade Operacional</Text>
+          <Text size="1" color="gray">Pipeline filtrado · Cadência 30d · Linha do tempo configurável</Text>
         </Box>
       </Flex>
 
-      {/* ── Resumo Global ── */}
-      <Box mb="4" style={{ background: tbg, border: `1px solid ${tbd}`, borderRadius: 12, padding: 20 }}>
-        <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 14 }}>
-          Visão Geral — Pipeline Atual × Cadência (últimos {WINDOW} dias)
-        </Text>
-        <Flex gap="4" wrap="wrap" mb="4">
+      {/* ── KPI Cards ── */}
+      <Box mb="4" style={{ background: tbg, border: `1px solid ${tbd}`, borderRadius: 12, padding: '14px 16px' }}>
+        <Flex gap="3" wrap="wrap" mb="3">
           {[
-            { label: 'Pipeline Aberto', value: fN(totalOpen), sub: 'tickets em aberto hoje', color: tc },
-            { label: 'Criados / dia', value: fD(gIn), sub: `${fN(gC30)} no período`, color: '#f97316' },
-            { label: 'Concluídos / dia', value: fD(gOut), sub: `${fN(gCo30)} no período`, color: '#22c55e' },
-            { label: 'Fluxo Líquido / dia', value: (gNet >= 0 ? '+' : '') + fD(gNet), sub: isImproving ? '📉 Backlog reduzindo' : '📈 Backlog crescendo', color: tc },
+            { label: 'Abertos Hoje', value: fN(totalOpen), sub: 'tickets em aberto (filtrados)', color: tc },
+            { label: 'Criados/dia', value: fD(gIn), sub: `${fN(gC30)} em 30d`, color: '#f97316' },
+            { label: 'Concluídos/dia', value: fD(gOut), sub: `${fN(gCo30)} em 30d`, color: '#22c55e' },
+            { label: 'Fluxo Líquido', value: (gNet >= 0 ? '+' : '') + fD(gNet) + '/dia', sub: isImproving ? '📉 reduzindo' : '📈 crescendo', color: tc },
           ].map(({ label, value, sub, color }) => (
-            <Box key={label} style={{ flex: '1 1 140px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '12px 16px' }}>
-              <Text size="1" color="gray" style={{ display: 'block', marginBottom: 4 }}>{label}</Text>
-              <Text size="6" weight="bold" style={{ color, lineHeight: 1, display: 'block' }}>{value}</Text>
-              <Text size="1" color="gray" style={{ marginTop: 4 }}>{sub}</Text>
+            <Box key={label} style={{ flex: '1 1 110px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '10px 12px' }}>
+              <Text size="1" color="gray" style={{ display: 'block', marginBottom: 2 }}>{label}</Text>
+              <Text size="5" weight="bold" style={{ color, lineHeight: 1, display: 'block' }}>{value}</Text>
+              <Text size="1" color="gray" style={{ marginTop: 2, fontSize: 10 }}>{sub}</Text>
             </Box>
           ))}
         </Flex>
 
-        {/* Split Timeline Chart */}
-        <Box style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: '16px 12px 8px' }}>
-          <Flex align="center" justify="between" mb="2">
-            <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-              Linha do Tempo — real (últimos {WINDOW}d) × projeção (próximos {PROJ}d)
-            </Text>
-          </Flex>
-          <SplitTimelineChart tickets={tickets} avgIn={gIn} avgOut={gOut} />
-          <Flex gap="4" mt="1" justify="center">
-            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', display: 'inline-block' }} /><Text size="1" color="gray">Criados (real)</Text></Flex>
-            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', display: 'inline-block' }} /><Text size="1" color="gray">Concluídos (real)</Text></Flex>
-            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', opacity: 0.45, display: 'inline-block' }} /><Text size="1" color="gray">Criados (proj.)</Text></Flex>
-            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', opacity: 0.45, display: 'inline-block' }} /><Text size="1" color="gray">Concluídos (proj.)</Text></Flex>
-            <Flex align="center" gap="1"><span style={{ width: 20, height: 2, background: 'rgba(255,255,255,0.3)', display: 'inline-block', borderTop: '2px dashed rgba(255,255,255,0.3)' }} /><Text size="1" color="gray">Hoje</Text></Flex>
+        {/* Chart with sidebar - same layout as reference */}
+        <Box style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, background: 'rgba(0,0,0,0.15)', overflow: 'hidden' }}>
+          <Flex>
+            {/* Left sidebar */}
+            <Box style={{ width: 160, flexShrink: 0, padding: '12px 10px', borderRight: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div>
+                <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 6 }}>Agrupamento</Text>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {[{ v:'week',l:'Semana'},{v:'month',l:'Mês'},{v:'quarter',l:'Trimestre'}].map(g => (
+                    <SButton key={g.v} label={g.l} active={groupBy===g.v} color="#22d3ee" onClick={() => setGroupBy(g.v)} />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 6 }}>Histórico</Text>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {[{v:1,l:'1 mês'},{v:3,l:'3 meses'},{v:6,l:'6 meses'},{v:12,l:'12 meses'}].map(h => (
+                    <SButton key={h.v} label={h.l} active={histMonths===h.v} color="#22d3ee" onClick={() => setHistMonths(h.v)} />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 6 }}>Projeção</Text>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {[{v:1,l:'1 mês'},{v:3,l:'3 meses'},{v:6,l:'6 meses'}].map(p => (
+                    <SButton key={p.v} label={p.l} active={projMonths===p.v} color="#818cf8" onClick={() => setProjMonths(p.v)} />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 6 }}>Legenda</Text>
+                <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', flexShrink: 0 }} /><Text size="1" color="gray">Criados</Text></Flex>
+                <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', flexShrink: 0 }} /><Text size="1" color="gray">Concluídos</Text></Flex>
+                <Flex align="center" gap="2"><div style={{ width: 20, height: 2, background: 'rgba(255,255,255,0.4)', flexShrink: 0, borderTop: '1.5px dashed rgba(255,255,255,0.4)' }} /><Text size="1" color="gray">Hoje</Text></Flex>
+              </div>
+            </Box>
+
+            {/* Chart area */}
+            <Box style={{ flex: 1, padding: '12px 8px', minWidth: 0 }}>
+              <Text size="1" color="gray" style={{ display: 'block', marginBottom: 6 }}>
+                {totalBuckets} período(s) · {fN(tickets.length)} tickets filtrados
+              </Text>
+              {chartData.length === 0 ? (
+                <Flex align="center" justify="center" style={{ height: 200 }}>
+                  <Text size="2" color="gray">Sem dados no período</Text>
+                </Flex>
+              ) : (
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart data={chartData} margin={{ top: 16, right: 8, left: 0, bottom: totalBuckets > 10 ? 32 : 16 }} barCategoryGap="20%">
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                    <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 10 }}
+                      angle={totalBuckets > 8 ? -35 : 0} textAnchor={totalBuckets > 8 ? 'end' : 'middle'} interval={0} />
+                    <YAxis tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 10 }} allowDecimals={false} />
+                    <RTooltip content={<ChartTip />} />
+                    <ReferenceLine
+                      x={labelBucket(todayBucketKey, groupBy)}
+                      stroke="rgba(255,255,255,0.4)" strokeDasharray="4 2" strokeWidth={1.5}
+                      label={{ value: 'Hoje', position: 'top', fontSize: 9, fill: 'rgba(255,255,255,0.5)' }}
+                    />
+                    <Bar dataKey="criados" name="Criados" fill="#22d3ee" radius={[3,3,0,0]} maxBarSize={28}
+                      fillOpacity={1}
+                      shape={(props) => {
+                        const { x, y, width, height, projected } = props;
+                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill="#22d3ee" opacity={props.projected ? 0.4 : 0.9} />;
+                      }}>
+                      <LabelList dataKey="criados" position="top" fill="#22d3ee" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''} />
+                    </Bar>
+                    <Bar dataKey="concluidos" name="Concluídos" fill="#4ade80" radius={[3,3,0,0]} maxBarSize={28}
+                      shape={(props) => {
+                        const { x, y, width, height } = props;
+                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill="#4ade80" opacity={props.projected ? 0.4 : 0.9} />;
+                      }}>
+                      <LabelList dataKey="concluidos" position="top" fill="#4ade80" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </Box>
           </Flex>
         </Box>
       </Box>
 
       {/* ── Cadência por Escopo ── */}
-      <Box mb="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 20 }}>
-        <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 14 }}>
-          Cadência por Escopo — últimos {WINDOW} dias
+      <Box mb="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 16 }}>
+        <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 12 }}>
+          Cadência por Escopo — últimos 30 dias
         </Text>
-        <Box style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <Box style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {escopoStats.map(e => (
-            <Box key={e.esc} style={{ background: 'rgba(255,255,255,0.02)', border: `1px solid ${e.color}22`, borderRadius: 10, padding: '12px 16px' }}>
-              <Flex align="center" justify="between" wrap="wrap" gap="3">
+            <Box key={e.esc} style={{ background: 'rgba(255,255,255,0.02)', border: `1px solid ${e.color}22`, borderRadius: 8, padding: '10px 14px' }}>
+              <Flex align="center" justify="between" wrap="wrap" gap="2">
                 <Flex align="center" gap="2">
-                  <span style={{ width: 10, height: 10, borderRadius: 2, background: e.color, display: 'inline-block', flexShrink: 0 }} />
+                  <span style={{ width: 8, height: 8, borderRadius: 2, background: e.color, display: 'inline-block', flexShrink: 0 }} />
                   <Text size="2" weight="bold" style={{ color: e.color }}>{e.esc}</Text>
                   <Text size="1" color="gray">· {fN(e.open)} abertos</Text>
                 </Flex>
-                <Flex gap="4" wrap="wrap">
-                  <Box style={{ textAlign: 'center' }}>
-                    <Text size="1" color="gray" style={{ display: 'block' }}>Criados/dia</Text>
-                    <Text size="3" weight="bold" style={{ color: '#f97316' }}>{fD(e.avgIn)}</Text>
-                  </Box>
-                  <Box style={{ textAlign: 'center' }}>
-                    <Text size="1" color="gray" style={{ display: 'block' }}>Concluídos/dia</Text>
-                    <Text size="3" weight="bold" style={{ color: '#22c55e' }}>{fD(e.avgOut)}</Text>
-                  </Box>
-                  <Box style={{ textAlign: 'center' }}>
-                    <Text size="1" color="gray" style={{ display: 'block' }}>Fluxo líquido</Text>
-                    <Text size="3" weight="bold" style={{ color: e.net < 0 ? '#4ade80' : '#f87171' }}>{e.net >= 0 ? '+' : ''}{fD(e.net)}/dia</Text>
-                  </Box>
-                  {e.daysToBalance && (
-                    <Box style={{ textAlign: 'center' }}>
-                      <Text size="1" color="gray" style={{ display: 'block' }}>Zera em</Text>
-                      <Text size="3" weight="bold" style={{ color: '#4ade80' }}>~{fN(e.daysToBalance)}d</Text>
-                    </Box>
-                  )}
+                <Flex gap="3" wrap="wrap">
+                  <Text size="1" color="gray">🟠 {fD(e.avgIn)}/dia criados</Text>
+                  <Text size="1" color="gray">🟢 {fD(e.avgOut)}/dia concluídos</Text>
+                  <Text size="1" style={{ color: e.net < 0 ? '#4ade80' : '#f87171', fontWeight: 700 }}>
+                    {e.net >= 0 ? '📈 +' : '📉 '}{fD(e.net)}/dia
+                  </Text>
+                  {e.daysToBalance && <Text size="1" style={{ color: '#4ade80' }}>· zera em ~{fN(e.daysToBalance)}d</Text>}
                 </Flex>
               </Flex>
-              {/* Mini bars */}
               <Flex gap="2" mt="2" align="center">
-                <Text size="1" color="gray" style={{ minWidth: 60 }}>Criados</Text>
-                <Box style={{ flex: 1, height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
+                <Box style={{ flex: 1, height: 5, borderRadius: 99, background: 'rgba(249,115,22,0.15)', overflow: 'hidden' }}>
                   <Box style={{ height: '100%', width: `${(e.avgIn / maxBar) * 100}%`, background: '#f97316', borderRadius: 99 }} />
                 </Box>
-                <Text size="1" color="gray" style={{ minWidth: 36, textAlign: 'right' }}>{fD(e.avgIn)}</Text>
-              </Flex>
-              <Flex gap="2" mt="1" align="center">
-                <Text size="1" color="gray" style={{ minWidth: 60 }}>Concluídos</Text>
-                <Box style={{ flex: 1, height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
-                  <Box style={{ height: '100%', width: `${(e.avgOut / maxBar) * 100}%`, background: '#22c55e', borderRadius: 99 }} />
+                <Box style={{ flex: 1, height: 5, borderRadius: 99, background: 'rgba(74,222,128,0.15)', overflow: 'hidden' }}>
+                  <Box style={{ height: '100%', width: `${(e.avgOut / maxBar) * 100}%`, background: '#4ade80', borderRadius: 99 }} />
                 </Box>
-                <Text size="1" color="gray" style={{ minWidth: 36, textAlign: 'right' }}>{fD(e.avgOut)}</Text>
               </Flex>
             </Box>
           ))}
@@ -292,37 +342,27 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
       {/* ── Cadência por Squad ── */}
       {squadStats.length > 0 && (
         <Box mb="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, overflow: 'hidden' }}>
-          <Flex align="center" justify="between" style={{ padding: '14px 20px', cursor: 'pointer', borderBottom: squadExpanded ? '1px solid rgba(255,255,255,0.06)' : 'none' }} onClick={() => setSquadExpanded(!squadExpanded)}>
-            <Text size="2" weight="bold">Cadência por Squad — últimos {WINDOW} dias</Text>
+          <Flex align="center" justify="between" style={{ padding: '12px 16px', cursor: 'pointer', borderBottom: squadExpanded ? '1px solid rgba(255,255,255,0.06)' : 'none' }} onClick={() => setSquadExpanded(!squadExpanded)}>
+            <Text size="2" weight="bold">Cadência por Squad — últimos 30 dias</Text>
             {squadExpanded ? <ChevronUp size={16} color="var(--gray-9)" /> : <ChevronDown size={16} color="var(--gray-9)" />}
           </Flex>
           {squadExpanded && (
-            <Box style={{ padding: 20 }}>
-              <Box style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {squadStats.map(s => (
-                  <Box key={s.sq}>
-                    <Flex align="center" gap="2" mb="1">
-                      <Text size="1" weight="bold" style={{ minWidth: 90, color: 'rgba(255,255,255,0.75)' }}>{s.sq.length > 12 ? s.sq.slice(0, 11) + '…' : s.sq}</Text>
-                      <Text size="1" color="gray" style={{ minWidth: 60 }}>{fN(s.open)} abertos</Text>
-                      <Flex gap="2" align="center" style={{ flex: 1 }}>
-                        <Box style={{ flex: 1, height: 6, borderRadius: 99, background: 'rgba(249,115,22,0.15)', overflow: 'hidden' }}>
-                          <Box style={{ height: '100%', width: `${(s.avgIn / maxSqBar) * 100}%`, background: '#f97316', borderRadius: 99 }} />
-                        </Box>
-                        <Box style={{ flex: 1, height: 6, borderRadius: 99, background: 'rgba(34,197,94,0.15)', overflow: 'hidden' }}>
-                          <Box style={{ height: '100%', width: `${(s.avgOut / maxSqBar) * 100}%`, background: '#22c55e', borderRadius: 99 }} />
-                        </Box>
-                      </Flex>
-                      <Text size="1" style={{ minWidth: 70, textAlign: 'right', color: s.net < 0 ? '#4ade80' : '#f87171', fontWeight: 700 }}>
-                        {s.net >= 0 ? '+' : ''}{fD(s.net)}/dia
-                      </Text>
-                    </Flex>
+            <Box style={{ padding: 16 }}>
+              {squadStats.map(s => (
+                <Flex key={s.sq} align="center" gap="2" style={{ marginBottom: 6 }}>
+                  <Text size="1" weight="bold" style={{ minWidth: 90, color: 'rgba(255,255,255,0.75)', fontSize: 11 }}>{s.sq.length > 12 ? s.sq.slice(0,11)+'…' : s.sq}</Text>
+                  <Text size="1" color="gray" style={{ minWidth: 55, fontSize: 11 }}>{fN(s.open)} ab.</Text>
+                  <Box style={{ flex: 1, height: 5, borderRadius: 99, background: 'rgba(249,115,22,0.15)', overflow: 'hidden' }}>
+                    <Box style={{ height: '100%', width: `${(s.avgIn / maxSqBar) * 100}%`, background: '#f97316', borderRadius: 99 }} />
                   </Box>
-                ))}
-              </Box>
-              <Flex gap="4" mt="3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 10 }}>
-                <Flex align="center" gap="1"><span style={{ width: 10, height: 6, borderRadius: 2, background: '#f97316', display: 'inline-block' }} /><Text size="1" color="gray">Criados/dia</Text></Flex>
-                <Flex align="center" gap="1"><span style={{ width: 10, height: 6, borderRadius: 2, background: '#22c55e', display: 'inline-block' }} /><Text size="1" color="gray">Concluídos/dia</Text></Flex>
-              </Flex>
+                  <Box style={{ flex: 1, height: 5, borderRadius: 99, background: 'rgba(34,197,94,0.15)', overflow: 'hidden' }}>
+                    <Box style={{ height: '100%', width: `${(s.avgOut / maxSqBar) * 100}%`, background: '#22c55e', borderRadius: 99 }} />
+                  </Box>
+                  <Text size="1" style={{ minWidth: 65, textAlign: 'right', color: s.net < 0 ? '#4ade80' : '#f87171', fontWeight: 700, fontSize: 11 }}>
+                    {s.net >= 0 ? '+' : ''}{fD(s.net)}/dia
+                  </Text>
+                </Flex>
+              ))}
             </Box>
           )}
         </Box>
@@ -330,31 +370,31 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
 
       {/* ── Indicadores de Saúde ── */}
       <Box style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, overflow: 'hidden' }}>
-        <Flex align="center" justify="between" style={{ padding: '14px 20px', cursor: 'pointer', borderBottom: healthExpanded ? '1px solid rgba(255,255,255,0.06)' : 'none' }} onClick={() => setHealthExpanded(!healthExpanded)}>
+        <Flex align="center" justify="between" style={{ padding: '12px 16px', cursor: 'pointer', borderBottom: healthExpanded ? '1px solid rgba(255,255,255,0.06)' : 'none' }} onClick={() => setHealthExpanded(!healthExpanded)}>
           <Text size="2" weight="bold">Indicadores de Saúde Operacional</Text>
           {healthExpanded ? <ChevronUp size={16} color="var(--gray-9)" /> : <ChevronDown size={16} color="var(--gray-9)" />}
         </Flex>
         {healthExpanded && (
-          <Box style={{ padding: 20 }}>
-            <Box style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+          <Box style={{ padding: 16 }}>
+            <Box style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
               {indicators.map(ind => (
-                <Box key={ind.key} style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, background: 'rgba(255,255,255,0.02)', padding: 14 }}>
-                  <Flex align="center" justify="between" style={{ marginBottom: 8 }}>
-                    <Text size="1" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>{ind.label}</Text>
-                    <span title={ind.rule} style={{ cursor: 'help', color: 'var(--gray-8)', display: 'flex' }}><Info size={14} /></span>
+                <Box key={ind.key} style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, background: 'rgba(255,255,255,0.02)', padding: 12 }}>
+                  <Flex align="center" justify="between" style={{ marginBottom: 6 }}>
+                    <Text size="1" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.04em', fontSize: 10 }}>{ind.label}</Text>
+                    <span title={ind.rule} style={{ cursor: 'help', color: 'var(--gray-8)', display: 'flex' }}><Info size={12} /></span>
                   </Flex>
                   {onDrillTickets && ind.total > 0 ? (
                     <button type="button" onClick={() => onDrillTickets(ind.tickets, 'Observabilidade · ' + ind.label)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
-                      <Text size="8" weight="bold" style={{ color: '#f87171', textDecoration: 'underline dotted' }}>{fN(ind.total)}</Text>
+                      <Text size="7" weight="bold" style={{ color: '#f87171', textDecoration: 'underline dotted' }}>{fN(ind.total)}</Text>
                     </button>
                   ) : (
-                    <Text size="8" weight="bold" style={{ color: ind.total > 0 ? '#f87171' : '#4ade80' }}>{fN(ind.total)}</Text>
+                    <Text size="7" weight="bold" style={{ color: ind.total > 0 ? '#f87171' : '#4ade80' }}>{fN(ind.total)}</Text>
                   )}
                 </Box>
               ))}
             </Box>
             {indicators.every(i => i.total === 0) && (
-              <Text size="2" color="gray" style={{ marginTop: 8, display: 'block' }}>Nenhum indicador acusou pendências. Operação saudável. ✓</Text>
+              <Text size="2" color="gray" style={{ marginTop: 8, display: 'block' }}>Nenhum indicador acusou pendências. ✓</Text>
             )}
           </Box>
         )}
