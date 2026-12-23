@@ -1737,7 +1737,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                   }
                                   const maxAge = Math.max(...ageCounts, 1);
                                   return (
-                                    <Box style={{ flex: '0 0 220px', minWidth: 190 }}>
+                                    <Box style={{ flex: '1 1 280px', minWidth: 240 }}>
                                       <Text size="1" color="gray" style={{ display: 'block', marginBottom: 8, fontWeight: 600, letterSpacing: '0.06em' }}>AGING · RESPONSÁVEL</Text>
                                       <Box style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                                         {AGE_BUCKETS.map(({ label, color }, i) => {

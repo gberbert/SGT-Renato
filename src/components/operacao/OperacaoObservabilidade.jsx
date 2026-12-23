@@ -73,16 +73,29 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
   // window for rates (always 30d)
   const WINDOW = 30;
 
-  // ── Concluded status names from workflowStatuses (nivel CONCLUIDO) ────────
+  // ── Concluded/Cancelled status sets from workflowStatuses ────────────────
   const concluidoNomes = useMemo(() => {
     if (!workflowStatuses.length) return null; // null = use isConcluido fallback
     return new Set(workflowStatuses.filter(ws => (ws.nivel || '').toUpperCase() === 'CONCLUIDO').map(ws => ws.nome));
+  }, [workflowStatuses]);
+
+  const canceladoNomes = useMemo(() => {
+    if (!workflowStatuses.length) {
+      return new Set(['Cancelada', 'Cancelado', 'Canceled', 'Congelada', 'Reprovado']);
+    }
+    return new Set(workflowStatuses.filter(ws => (ws.nivel || '').toUpperCase() === 'CANCELADO' || (ws.nivel || '').toUpperCase() === 'CANCELADA').map(ws => ws.nome));
   }, [workflowStatuses]);
 
   const isConcluidoTicket = useCallback((t) => {
     if (concluidoNomes) return concluidoNomes.has(t.status || '');
     return isConcluido(t);
   }, [concluidoNomes]);
+
+  const isCanceladoTicket = useCallback((t) => {
+    const s = normSt(t.status);
+    if (canceladoNomes.size > 0) return canceladoNomes.has(t.status || '');
+    return s.includes('cancelad') || s.includes('congelad') || s === 'canceled' || s.includes('reprovad');
+  }, [canceladoNomes]);
 
   // ── Global rates from last 30d ─────────────────────────────────────────
   const globalProj = useMemo(() => {
@@ -92,36 +105,31 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
     const avgIn = c30 / WINDOW; const avgOut = co30 / WINDOW;
     return { totalOpen, c30, co30, avgIn, avgOut, net: avgIn - avgOut };
   }, [tickets, w30, todayStr, isConcluidoTicket]);
-  // ── Build chart data: past real + future projected ──────────────────────
+  // ── Build chart data: cohort approach (bucket by createdAt) ──────────────
   const chartData = useMemo(() => {
     // Past buckets from histMonths ago to today
     const pastStart = new Date(today);
     pastStart.setMonth(pastStart.getMonth() - histMonths);
     const pastStartStr = isoStr(pastStart);
 
-    // Build real buckets
+    // Build real buckets: bucket = createdAt period
+    // For each ticket in that cohort: count total, concluded, cancelled
     const buckets = new Map();
     for (const t of tickets) {
-      // Created
       const dc = pd(t.createdAt);
-      if (dc && isoStr(dc) >= pastStartStr && isoStr(dc) <= todayStr) {
-        const k = mkBucketKey(dc, groupBy);
-        if (!buckets.has(k)) buckets.set(k, { criados: 0, concluidos: 0, projected: false });
-        buckets.get(k).criados++;
-      }
-      // Concluded
-      const dco = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt, t.updatedAt].map(pd).find(x => x);
-      if (dco && isoStr(dco) >= pastStartStr && isoStr(dco) <= todayStr && isConcluidoTicket(t)) {
-        const k = mkBucketKey(dco, groupBy);
-        if (!buckets.has(k)) buckets.set(k, { criados: 0, concluidos: 0, projected: false });
-        buckets.get(k).concluidos++;
-      }
+      if (!dc || isoStr(dc) < pastStartStr || isoStr(dc) > todayStr) continue;
+      const k = mkBucketKey(dc, groupBy);
+      if (!buckets.has(k)) buckets.set(k, { criados: 0, concluidos: 0, cancelados: 0, projected: false });
+      const b = buckets.get(k);
+      b.criados++;
+      if (isConcluidoTicket(t)) b.concluidos++;
+      else if (isCanceladoTicket(t)) b.cancelados++;
     }
 
     // Days per bucket for projections
     const daysPerBucket = groupBy === 'week' ? 7 : groupBy === 'quarter' ? 90 : 30;
 
-    // Future projected buckets
+    // Future projected buckets (only total criados projected)
     const futureData = [];
     const projEnd = new Date(today);
     projEnd.setMonth(projEnd.getMonth() + projMonths);
@@ -136,7 +144,8 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
           key: k,
           label: labelBucket(k, groupBy),
           criados: Math.round(globalProj.avgIn * daysPerBucket),
-          concluidos: Math.round(globalProj.avgOut * daysPerBucket),
+          concluidos: 0,
+          cancelados: 0,
           projected: true,
         });
       }
@@ -147,10 +156,10 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
     const todayKey = mkBucketKey(today, groupBy);
     const realSorted = [...buckets.entries()]
       .sort(([a],[b]) => a.localeCompare(b))
-      .map(([k, v]) => ({ key: k, label: labelBucket(k, groupBy), ...v }));
+      .map(([k, v]) => ({ key: k, label: labelBucket(k, groupBy), criados: v.criados, concluidos: v.concluidos, cancelados: v.cancelados, projected: false }));
 
     return [...realSorted, ...futureData];
-  }, [tickets, today, todayStr, histMonths, projMonths, groupBy, globalProj]);
+  }, [tickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);
 
@@ -264,6 +273,7 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
                 <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 6 }}>Legenda</Text>
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', flexShrink: 0 }} /><Text size="1" color="gray">Criados</Text></Flex>
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', flexShrink: 0 }} /><Text size="1" color="gray">Concluídos</Text></Flex>
+                <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#f97316', flexShrink: 0 }} /><Text size="1" color="gray">Cancelados</Text></Flex>
                 <Flex align="center" gap="2"><div style={{ width: 20, height: 2, background: 'rgba(255,255,255,0.4)', flexShrink: 0, borderTop: '1.5px dashed rgba(255,255,255,0.4)' }} /><Text size="1" color="gray">Hoje</Text></Flex>
               </div>
             </Box>
@@ -308,6 +318,14 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
                       }}>
                       <LabelList dataKey="concluidos" position="top" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''}
                         content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#4ade80'}>{fN(value)}</text>; }} />
+                    </Bar>
+                    <Bar dataKey="cancelados" name="Cancelados" radius={[3,3,0,0]} maxBarSize={30}
+                      shape={(props) => {
+                        const { x, y, width, height } = props;
+                        return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill="#f97316" opacity={0.85} />;
+                      }}>
+                      <LabelList dataKey="cancelados" position="top" fontSize={8} fontWeight={600} formatter={v => v > 0 ? fN(v) : ''}
+                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill="#f97316">{fN(value)}</text>; }} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>

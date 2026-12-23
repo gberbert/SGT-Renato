@@ -1,7 +1,7 @@
 {
   "name": "sistema-demandas-renato",
   "private": true,
-  "version": "0.1.651",
+  "version": "0.1.652",
   "type": "module",
   "scripts": {
     "dev": "vite",
