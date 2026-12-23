@@ -104,7 +104,7 @@ const Settings = ({ userRole = 'admin' }) => {
   const [workflowStatuses, setWorkflowStatuses] = useState([]);
   const [loadingWorkflowStatuses, setLoadingWorkflowStatuses] = useState(true);
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
-  const [statusData, setStatusData] = useState({ id: '', nome: '', responsavel: '' });
+  const [statusData, setStatusData] = useState({ id: '', nome: '', responsavel: '', escopos: [] });
   const [savingStatus, setSavingStatus] = useState(false);
   const [workflowSubTab, setWorkflowSubTab] = useState('workflows');
 
@@ -1993,6 +1993,15 @@ const Settings = ({ userRole = 'admin' }) => {
                 // Collect unique client names from projects
                 const clientNames = [...new Set(projects.map(p => p.cliente).filter(Boolean))].sort();
                 const responsavelOptions = ['NTT Data', ...clientNames];
+                const ESCOPOS_LIST = ['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO', 'CATALOGO'];
+                const ESCOPO_COLORS = { 'PROBLEMAS': '#f87171', 'DEMANDA FAST': '#fb923c', 'DEMANDA': '#60a5fa', 'INCIDENTE': '#4ade80', 'SOLICITACAO': '#22d3ee', 'CATALOGO': '#a78bfa' };
+
+                const toggleEscopo = (esc) => {
+                  setStatusData(d => {
+                    const arr = Array.isArray(d.escopos) ? d.escopos : [];
+                    return { ...d, escopos: arr.includes(esc) ? arr.filter(e => e !== esc) : [...arr, esc] };
+                  });
+                };
 
                 const handleSaveStatus = async (e) => {
                   e.preventDefault();
@@ -2012,7 +2021,7 @@ const Settings = ({ userRole = 'admin' }) => {
                         <Text as="h2" size="4" weight="bold">🏷️ Status</Text>
                         <Text color="gray" as="p" size="2">Cadastre os status disponíveis para os workflows com o responsável de cada fila.</Text>
                       </Box>
-                      <Button size="2" onClick={() => { setStatusData({ id: '', nome: '', responsavel: '' }); setIsStatusModalOpen(true); }}>
+                      <Button size="2" onClick={() => { setStatusData({ id: '', nome: '', responsavel: '', escopos: [] }); setIsStatusModalOpen(true); }}>
                         <Plus size={16} /> Novo Status
                       </Button>
                     </Flex>
@@ -2024,7 +2033,8 @@ const Settings = ({ userRole = 'admin' }) => {
                         <Table.Header>
                           <Table.Row>
                             <Table.ColumnHeaderCell>NOME DO STATUS</Table.ColumnHeaderCell>
-                            <Table.ColumnHeaderCell style={{ width: 200 }}>RESPONSÁVEL</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 160 }}>RESPONSÁVEL</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell>ESCOPOS</Table.ColumnHeaderCell>
                             <Table.ColumnHeaderCell align="right" style={{ width: 110 }}>AÇÕES</Table.ColumnHeaderCell>
                           </Table.Row>
                         </Table.Header>
@@ -2039,9 +2049,19 @@ const Settings = ({ userRole = 'admin' }) => {
                                     {item.responsavel || '—'}
                                   </Badge>
                                 </Table.Cell>
+                                <Table.Cell>
+                                  <Flex gap="1" wrap="wrap">
+                                    {(item.escopos || []).length > 0
+                                      ? (item.escopos || []).map(esc => (
+                                          <span key={esc} style={{ fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 10, background: (ESCOPO_COLORS[esc] || '#888') + '22', color: ESCOPO_COLORS[esc] || '#888', border: `1px solid ${(ESCOPO_COLORS[esc] || '#888')}55`, whiteSpace: 'nowrap' }}>{esc}</span>
+                                        ))
+                                      : <Text size="1" color="gray">Todos</Text>
+                                    }
+                                  </Flex>
+                                </Table.Cell>
                                 <Table.Cell justify="end">
                                   <Flex gap="1" justify="end">
-                                    <IconButton size="1" variant="ghost" onClick={() => { setStatusData({ id: item.id, nome: item.nome || '', responsavel: item.responsavel || '' }); setIsStatusModalOpen(true); }} title="Editar">
+                                    <IconButton size="1" variant="ghost" onClick={() => { setStatusData({ id: item.id, nome: item.nome || '', responsavel: item.responsavel || '', escopos: item.escopos || [] }); setIsStatusModalOpen(true); }} title="Editar">
                                       <Edit2 size={14} />
                                     </IconButton>
                                     <IconButton size="1" variant="ghost" color="red" onClick={async () => { if (confirm('Deseja realmente excluir este status?')) { try { await deleteWorkflowStatus(item.id); } catch { alert('Erro ao excluir.'); } } }} title="Excluir">
@@ -2091,6 +2111,20 @@ const Settings = ({ userRole = 'admin' }) => {
                               </Select.Root>
                               <Text size="1" color="gray" mt="1">NTT Data = fila interna · Cliente = aguardando ação do cliente</Text>
                             </label>
+                            <div>
+                              <Text as="div" size="2" mb="2" weight="bold">Escopos <Text size="1" color="gray">(vazio = todos)</Text></Text>
+                              <Flex gap="2" wrap="wrap">
+                                {ESCOPOS_LIST.map(esc => {
+                                  const sel = (statusData.escopos || []).includes(esc);
+                                  const color = ESCOPO_COLORS[esc] || '#888';
+                                  return (
+                                    <button key={esc} type="button" onClick={() => toggleEscopo(esc)} style={{ padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: sel ? `1.5px solid ${color}` : '1.5px solid var(--gray-6)', background: sel ? color + '22' : 'var(--gray-2)', color: sel ? color : 'var(--gray-11)', transition: 'all 0.15s' }}>
+                                      {esc}
+                                    </button>
+                                  );
+                                })}
+                              </Flex>
+                            </div>
                           </Flex>
                           <Flex gap="3" mt="4" justify="end">
                             <Dialog.Close>
