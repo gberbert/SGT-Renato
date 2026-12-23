@@ -921,12 +921,14 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
     if (geralStatusFilterInitialized.current) return;
     if (workflowStatuses.length === 0) return;
     if (geralStatusFilter.size > 0) { geralStatusFilterInitialized.current = true; return; }
-    // Default: only statuses in nível PENDENTE and EM ANDAMENTO
-    const activeNiveis = new Set(['PENDENTE', 'EM ANDAMENTO']);
-    const defaultSet = new Set(
+    // Default: ALL statuses EXCEPT nivel CONCLUIDO
+    const concluidoNomes = new Set(
       workflowStatuses
-        .filter(ws => activeNiveis.has((ws.nivel || '').toUpperCase()))
+        .filter(ws => (ws.nivel || '').toUpperCase() === 'CONCLUIDO')
         .map(ws => ws.nome)
+    );
+    const defaultSet = new Set(
+      workflowStatuses.map(ws => ws.nome).filter(n => !concluidoNomes.has(n))
     );
     if (defaultSet.size > 0) {
       setGeralStatusFilter(defaultSet);
@@ -1610,11 +1612,11 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                 <span style={{ fontSize: 18, color: 'var(--gray-9)', marginLeft: 12 }}>{geralChartCollapsed.donut ? '▶' : '▼'}</span>
                               </Flex>
                               {!geralChartCollapsed.donut && <Box style={{ padding: 20 }}>
-                              <Flex align="start" gap="4" wrap="wrap">
-                                {/* SVG Donut + Legend */}
-                                <Flex align="center" gap="8" justify="center" style={{ flex: '1 1 360px', minWidth: 320 }}>
-                                <Box style={{ position: 'relative', width: 200, height: 200, flexShrink: 0 }}>
-                                  <svg width="200" height="200" viewBox="0 0 200 200">
+                              <Flex align="center" gap="6" wrap="wrap">
+                                {/* SVG Donut + Legend below */}
+                                <Flex direction="column" align="center" style={{ flex: '0 0 220px', minWidth: 200 }}>
+                                <Box style={{ position: 'relative', width: 180, height: 180, flexShrink: 0 }}>
+                                  <svg width="180" height="180" viewBox="0 0 200 200">
                                     <circle cx={CX} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth={SW} />
                                     {segments.map(({ fila, dash, offset }) => (
                                       <circle key={fila} cx={CX} cy={CY} r={R} fill="none"
@@ -1649,8 +1651,8 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                     </button>
                                   </Box>
                                 </Box>
-                                {/* Legend */}
-                                <Box style={{ flex: 1, minWidth: 160 }}>
+                                {/* Legend below donut */}
+                                <Box style={{ width: '100%', marginTop: 4 }}>
                                   {filaEntries.map(([fila, count]) => {
                                     const pct = ((count / (totalFila || 1)) * 100).toFixed(1);
                                     const color = FILA_COLORS[fila] || '#888';
@@ -1665,15 +1667,15 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                           }),
                                           `Fila: ${fila}`
                                         )}
-                                        style={{ width: '100%', background: 'none', border: 'none', padding: '8px 0', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                                        <Flex align="center" gap="3" justify="between">
+                                        style={{ width: '100%', background: 'none', border: 'none', padding: '5px 0', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                                        <Flex align="center" gap="2" justify="between">
                                           <Flex align="center" gap="2">
-                                            <span style={{ width: 12, height: 12, borderRadius: 3, background: color, flexShrink: 0, display: 'inline-block' }} />
-                                            <span style={{ fontSize: 13, color: 'var(--gray-11)', fontWeight: 500 }}>{fila}</span>
+                                            <span style={{ width: 10, height: 10, borderRadius: 2, background: color, flexShrink: 0, display: 'inline-block' }} />
+                                            <span style={{ fontSize: 11, color: 'var(--gray-11)', fontWeight: 500 }}>{fila}</span>
                                           </Flex>
-                                          <Flex align="center" gap="3">
-                                            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gray-12)', minWidth: 50, textAlign: 'right' }}>{formatNumber(count)}</span>
-                                            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', minWidth: 40, textAlign: 'right' }}>{pct}%</span>
+                                          <Flex align="center" gap="2">
+                                            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-12)' }}>{formatNumber(count)}</span>
+                                            <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', minWidth: 36, textAlign: 'right' }}>{pct}%</span>
                                           </Flex>
                                         </Flex>
                                       </button>
@@ -1755,33 +1757,40 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                             );
                                           });
                                         })}
-                                        {/* Area curves */}
+                                        {/* Area curves — subtle dashed */}
                                         {nttPath && (
                                           <>
-                                            <path d={nttPath.area} fill="rgba(59,130,246,0.12)" />
-                                            <path d={nttPath.line} fill="none" stroke="#3b82f6" strokeWidth="2" strokeDasharray="4 2" opacity="0.8" />
+                                            <path d={nttPath.area} fill="rgba(59,130,246,0.08)" />
+                                            <path d={nttPath.line} fill="none" stroke="#3b82f6" strokeWidth="1" strokeDasharray="3 3" opacity="0.5" />
                                           </>
                                         )}
                                         {cpflPath && (
                                           <>
-                                            <path d={cpflPath.area} fill="rgba(249,115,22,0.10)" />
-                                            <path d={cpflPath.line} fill="none" stroke="#f97316" strokeWidth="2" strokeDasharray="4 2" opacity="0.8" />
+                                            <path d={cpflPath.area} fill="rgba(249,115,22,0.07)" />
+                                            <path d={cpflPath.line} fill="none" stroke="#f97316" strokeWidth="1" strokeDasharray="3 3" opacity="0.5" />
                                           </>
                                         )}
                                         {/* Squad labels */}
                                         {squadEntries.map((e, i) => (
-                                          <text key={i} x={xPos(i) + BAR_W / 2} y={H - 6} textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.4)"
+                                          <text key={i} x={xPos(i) + BAR_W / 2} y={H - 6} textAnchor="middle" fontSize="7" fill="rgba(255,255,255,0.35)"
                                             style={{ cursor: 'pointer' }}
                                             onClick={() => openDrillDirect(filteredTickets.filter(t => (resolveTicketSquadNames(t, systems, squads)[0] || '(sem squad)') === e.sq), `Squad: ${e.sq}`)}>
-                                            {e.sq.length > 8 ? e.sq.slice(0, 7) + '…' : e.sq}
+                                            {e.sq.length > 7 ? e.sq.slice(0, 6) + '…' : e.sq}
                                           </text>
                                         ))}
-                                        {/* Total labels on top */}
-                                        {squadEntries.map((e, i) => (
-                                          <text key={i} x={xPos(i) + BAR_W / 2} y={yPos(e.total) - 4} textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.65)" fontWeight="700">
-                                            {e.total}
-                                          </text>
-                                        ))}
+                                        {/* Total labels — small, inside/above bar */}
+                                        {squadEntries.map((e, i) => {
+                                          const topY = yPos(e.total);
+                                          const barHeight = (H - 24) - topY;
+                                          // If bar is tall enough, render total inside; otherwise above
+                                          const inside = barHeight > 14;
+                                          return (
+                                            <text key={i} x={xPos(i) + BAR_W / 2} y={inside ? topY + 10 : topY - 2}
+                                              textAnchor="middle" fontSize="7" fill={inside ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.5)'} fontWeight="600">
+                                              {e.total}
+                                            </text>
+                                          );
+                                        })}
                                       </svg>
                                       {/* Legend */}
                                       <Flex gap="3" mt="2" style={{ flexWrap: 'wrap' }}>
