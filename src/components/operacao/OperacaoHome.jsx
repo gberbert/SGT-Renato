@@ -916,24 +916,25 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEscopoTab, loadedEscopos.size]);
 
-  // Inicializa o filtro de status do GERAL com todos os status NÃO-terminais (igual ao PlanejamentoCiclo)
+  // Inicializa o filtro de status do GERAL com todos os status NÃO de nível CONCLUIDO (via workflow_statuses)
   useEffect(() => {
     if (geralStatusFilterInitialized.current) return;
-    if (!Array.isArray(ticketsCache) || ticketsCache.length === 0) return;
+    if (workflowStatuses.length === 0) return;
     if (geralStatusFilter.size > 0) { geralStatusFilterInitialized.current = true; return; }
-    const GERAL_KEYS = new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']);
-    const statusSet = new Set();
-    for (const t of ticketsCache) {
-      if (!GERAL_KEYS.has(String(t.escopo || '').toUpperCase())) continue;
-      const s = t.status ? String(t.status).trim() : '';
-      if (s && !GERAL_STATUS_EXCLUIDOS.has(s)) statusSet.add(s);
-    }
-    if (statusSet.size > 0) {
-      setGeralStatusFilter(statusSet);
+    const concluidoNomes = new Set(
+      workflowStatuses
+        .filter(ws => (ws.nivel || '').toUpperCase() === 'CONCLUIDO')
+        .map(ws => ws.nome)
+    );
+    const defaultSet = new Set(
+      workflowStatuses.map(ws => ws.nome).filter(n => !concluidoNomes.has(n))
+    );
+    if (defaultSet.size > 0) {
+      setGeralStatusFilter(defaultSet);
       geralStatusFilterInitialized.current = true;
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ticketsCache]);
+  }, [workflowStatuses]);
 
   // Auto-carrega TODOS os escopos quando OBSERVABILIDADE ou EFICIENCIA ficam ativos e o cache está incompleto
   useEffect(() => {
@@ -1518,18 +1519,6 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                               formatOption={(item) => item.nome}
                             />
                           </Box>
-                          {allGrupoSuporte.length > 0 && (
-                            <Box style={{ position: 'relative', flexShrink: 0 }}>
-                              <OperacaoMultiCombobox
-                                label="Fila Atend."
-                                placeholder={geralGrupoSuporteFilter.size === 0 ? 'Todas' : `${geralGrupoSuporteFilter.size} sel.`}
-                                options={allGrupoSuporte}
-                                selected={geralGrupoSuporteFilter}
-                                onChange={setGeralGrupoSuporteFilter}
-                                formatOption={(item) => item.nome}
-                              />
-                            </Box>
-                          )}
                           {allGrupoSolucionador.length > 0 && (
                             <GrupoSolucionadorPicker
                               label="Grupo Solucionador"
@@ -1556,7 +1545,19 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                               ✕ Limpar
                             </button>
                           )}
-                          {ticketsCacheLoading && <Loader2 size={14} color="#38bdf8" className="spin" style={{ flexShrink: 0 }} />}
+                          {ticketsCacheLoading && (
+                            <Flex align="center" gap="6px" style={{ flexShrink: 0, padding: '4px 10px', borderRadius: 8, background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}>
+                              <Loader2 size={12} color="#818cf8" className="spin" />
+                              <span style={{ fontSize: 11, color: '#a5b4fc', fontWeight: 600 }}>
+                                {['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'].filter(e => loadedEscopos.has(e)).length}/5 escopos
+                              </span>
+                            </Flex>
+                          )}
+                          {!ticketsCacheLoading && ['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'].every(e => loadedEscopos.has(e)) && Array.isArray(ticketsCache) && (
+                            <span style={{ fontSize: 11, color: '#4ade80', fontWeight: 600, padding: '4px 10px', borderRadius: 8, background: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.2)', flexShrink: 0 }}>
+                              ✓ {ticketsCache.filter(t => ['PROBLEMAS','DEMANDA','DEMANDA FAST','INCIDENTE','SOLICITACAO'].includes(String(t.escopo||'').toUpperCase())).length.toLocaleString('pt-BR')} tickets
+                            </span>
+                          )}
                         </Flex>
 
                         {/* Gráfico de barras verticais: Tickets Criados por Período */}
@@ -1583,10 +1584,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                           // eslint-disable-next-line no-unused-vars
                           const filaCounts = {};
                           for (const t of filteredTickets) {
-                            const esc = String(t.escopo || '').toUpperCase();
-                            const s = t.status ? String(t.status).trim() : '';
-                            const filaMap = STATUS_FILA_BY_ESCOPO[esc] || new Map();
-                            const fila = filaMap.get(s) || 'Sem fila';
+                            const fila = getTicketFila(t) || 'Sem fila';
                             filaCounts[fila] = (filaCounts[fila] || 0) + 1;
                           }
                           const totalFila = Object.values(filaCounts).reduce((a, b) => a + b, 0);
@@ -1785,14 +1783,12 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                           const FILA_COLORS = { 'NTT Data': '#3b82f6', 'CPFL': '#f97316', 'CPFL Prevista': '#f59e0b' };
                           const FILA_ORDER = ['NTT Data', 'CPFL', 'CPFL Prevista'];
                           const ESCOPO_LABELS = { 'INCIDENTE': 'Incidente', 'PROBLEMAS': 'Problemas', 'DEMANDA': 'Demanda', 'DEMANDA FAST': 'Demanda Fast', 'SOLICITACAO': 'Solicitação' };
-                          // Build: for each escopo, count per fila
+                          // Build: for each escopo, count per fila (using dynamic statusToFila)
                           const escopoData = {};
                           for (const t of filteredTickets) {
                             const esc = String(t.escopo || '').toUpperCase();
                             if (!ESCOPO_LABELS[esc]) continue;
-                            const s = t.status ? String(t.status).trim() : '';
-                            const fm = STATUS_FILA_BY_ESCOPO[esc] || new Map();
-                            const fila = fm.get(s) || 'Sem fila';
+                            const fila = getTicketFila(t) || 'Sem fila';
                             if (!escopoData[esc]) escopoData[esc] = {};
                             escopoData[esc][fila] = (escopoData[esc][fila] || 0) + 1;
                           }
@@ -1888,7 +1884,14 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                       style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
                                       <Flex align="center" gap="3">
                                         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-12)', minWidth: 44, textAlign: 'right', flexShrink: 0 }}>{count}</span>
-                                        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', minWidth: 240, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={label}>{label}</span>
+                                        <Flex align="center" gap="2" style={{ minWidth: 240, flexShrink: 0, overflow: 'hidden' }}>
+                                          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={label}>{label}</span>
+                                          {classifToResponsavel.get(label) && (
+                                            <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 5px', borderRadius: 5, background: classifToResponsavel.get(label) === 'NTT Data' ? 'rgba(56,189,248,0.15)' : 'rgba(34,197,94,0.15)', color: classifToResponsavel.get(label) === 'NTT Data' ? '#38bdf8' : '#22c55e', border: `1px solid ${classifToResponsavel.get(label) === 'NTT Data' ? 'rgba(56,189,248,0.4)' : 'rgba(34,197,94,0.4)'}`, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                              {classifToResponsavel.get(label)}
+                                            </span>
+                                          )}
+                                        </Flex>
                                         <Box style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
                                           <Box style={{ height: '100%', width: `${barW}%`, background: 'linear-gradient(90deg, #a78bfa, #818cf8)', borderRadius: 99, transition: 'width 0.5s ease', opacity: 0.85 }} />
                                         </Box>
@@ -1913,14 +1916,12 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                             { fila: 'CPFL',          color: '#f97316', border: 'rgba(249,115,22,0.4)', bg: 'rgba(249,115,22,0.06)', label: 'Aguardando ação do cliente' },
                             { fila: 'CPFL Prevista', color: '#f59e0b', border: 'rgba(245,158,11,0.4)', bg: 'rgba(245,158,11,0.06)', label: 'Na fila de pré-análise CPFL' },
                           ];
-                          // Build: for each fila → map of status → count
+                          // Build: for each fila → map of status → count (using dynamic statusToFila)
                           const filaStatusData = {};
                           let globalMax = 0;
                           for (const t of filteredTickets) {
-                            const esc = String(t.escopo || '').toUpperCase();
                             const s = t.status ? String(t.status).trim() : '(sem status)';
-                            const fm = STATUS_FILA_BY_ESCOPO[esc] || new Map();
-                            const fila = fm.get(s) || 'Sem fila';
+                            const fila = getTicketFila(t) || 'Sem fila';
                             if (!filaStatusData[fila]) filaStatusData[fila] = {};
                             filaStatusData[fila][s] = (filaStatusData[fila][s] || 0) + 1;
                             if (filaStatusData[fila][s] > globalMax) globalMax = filaStatusData[fila][s];
@@ -1954,7 +1955,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                         </Flex>
                                         <button type="button" disabled={drillLoading}
                                           onClick={() => openDrillDirect(
-                                            filteredTickets.filter(t => { const esc2 = String(t.escopo||'').toUpperCase(); const s2 = (t.status||'').trim(); const fm2 = STATUS_FILA_BY_ESCOPO[esc2]||new Map(); return (fm2.get(s2)||'') === fila; }),
+                                            filteredTickets.filter(t => (getTicketFila(t) || '') === fila),
                                             `Fila: ${fila}`
                                           )}
                                           style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'right' }}>
@@ -1969,7 +1970,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                           return (
                                             <button key={status} type="button" disabled={drillLoading}
                                               onClick={() => openDrillDirect(
-                                                filteredTickets.filter(t => { const esc2 = String(t.escopo||'').toUpperCase(); const s2 = (t.status||'').trim(); const fm2 = STATUS_FILA_BY_ESCOPO[esc2]||new Map(); return (fm2.get(s2)||'') === fila && s2 === status; }),
+                                                filteredTickets.filter(t => (getTicketFila(t) || '') === fila && (t.status || '').trim() === status),
                                                 `${fila} · ${status}`
                                               )}
                                               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>

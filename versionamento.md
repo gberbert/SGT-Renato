@@ -1,3 +1,13 @@
+## v0.1.641
+- Radar Operação — GERAL — melhorias adicionais nos filtros e gráficos:
+  - **Indicador de carregamento**: badge "X/5 escopos" (índigo) durante o carregamento progressivo; badge "✓ N tickets" (verde) quando todos os 5 escopos GERAL estão carregados
+  - **Filtro STATUS padrão**: inicializado com todos os status NÃO de nível CONCLUIDO via `workflow_statuses.nivel`, substituindo a lista hardcoded `GERAL_STATUS_EXCLUIDOS`
+  - **Filtro FILA ATENDIMENTO**: removido da UI (grupoSuporte era no-op)
+  - **Gráficos Donut, Por Escopo, Por Status**: dados de fila agora obtidos dinamicamente via `getTicketFila(t)` (statusToFila do workflow_statuses) com fallback para STATUS_FILA_BY_ESCOPO estático
+  - **Click handlers Por Status**: atualizados para usar `getTicketFila` ao filtrar drill-down por fila
+  - **Gráfico Por Classificação**: exibe badge de RESPONSÁVEL (do cadastro ticket_classificacoes) ao lado de cada classificação
+  - **Planejamento de Ciclos**: filtro STATUS padrão já usava nivel CONCLUIDO do workflow_statuses (implementado em v0.1.637, confirmado funcional com carregamento progressivo)
+
 ## v0.1.640
 - Radar Operação — GERAL — melhorias nos filtros e gráficos:
   - Filtro STATUS: multi-seleção agrupada por NÍVEL (do cadastro workflow_statuses em Configurações > Workflow); usa GroupedMultiSelectFilter; fallback para combobox simples quando cadastro vazio
