@@ -198,6 +198,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
       const avgR = slice.reduce((s, x) => s + x.concluidos, 0) / slice.length;
       return { ...d, trendCriados: Math.round(avgC), trendConcluidos: Math.round(avgR) };
     });
+    // Forward cumulative backlog
     // ── Running backlog: forward cumulative (Anteriores → história → projeção) ──
     // backlog[i] = backlog[i-1] + criados[i] - concluidos[i] - cancelados[i]
     // This gives: Anteriores=sum_antes, Set=Ant+criadosSet-concSet, ... Dez=totalOpen ✓
@@ -211,7 +212,13 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
       runFwd = Math.max(0, runFwd);
       fwdMap.set(d.key, runFwd);
     }
-    return withTrends.map(d => ({ ...d, backlog: fwdMap.get(d.key) ?? 0 }));
+    const withBacklog = withTrends.map(d => ({ ...d, backlog: fwdMap.get(d.key) ?? 0 }));
+    // Add backlog trend line (3-period moving avg of backlog)
+    return withBacklog.map((d, i) => {
+      const slice = withBacklog.slice(Math.max(0, i - W + 1), i + 1);
+      const avgBL = slice.reduce((s, x) => s + x.backlog, 0) / slice.length;
+      return { ...d, trendBacklog: Math.round(avgBL) };
+    });
   }, [tickets, allTickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);
@@ -428,22 +435,18 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                     <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }}
                       angle={totalBuckets > 8 ? -35 : 0} textAnchor={totalBuckets > 8 ? 'end' : 'middle'} interval={0} />
                     <YAxis yAxisId="left" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }} allowDecimals={false} />
-                    <YAxis yAxisId="right" orientation="right" tick={{ fill: 'rgba(251,191,36,0.6)', fontSize: 9 }} allowDecimals={false} width={45} />
                     <RTooltip content={<ChartTip />} />
                     <ReferenceLine yAxisId="left"
                       x={labelBucket(todayBucketKey, groupBy)}
                       stroke="#00f7ff" strokeWidth={2}
                       label={{ value: 'HOJE', position: 'insideTopRight', fontSize: 10, fill: '#00f7ff', fontWeight: 700 }}
                     />
-                    {/* Horizontal reference at current backlog level (right axis) */}
-                    <ReferenceLine yAxisId="right" y={totalOpen} stroke="#eab308" strokeWidth={1.5} strokeDasharray="6 3"
-                      label={{ value: `BL ${fN(totalOpen)}`, position: 'insideTopRight', fontSize: 9, fill: '#eab308', fontWeight: 700 }} />
-                    {/* Area trend lines (moving average) */}
-                    <Area yAxisId="left" type="monotone" dataKey="trendCriados" name="Tendência Criados"
-                      stroke="#22d3ee" strokeWidth={1.5} strokeDasharray="4 2" fill="url(#gradTrendC)"
-                      dot={false} activeDot={false} legendType="none" />
-                    <Area yAxisId="left" type="monotone" dataKey="trendConcluidos" name="Tendência Concluídos"
-                      stroke="#4ade80" strokeWidth={1.5} strokeDasharray="4 2" fill="url(#gradTrendR)"
+                    {/* Horizontal reference at current backlog level */}
+                    <ReferenceLine yAxisId="left" y={totalOpen} stroke="#eab308" strokeWidth={1.5} strokeDasharray="6 3"
+                      label={{ value: `BL ${fN(totalOpen)}`, position: 'insideTopLeft', fontSize: 9, fill: '#eab308', fontWeight: 700 }} />
+                    {/* Backlog trend line (3-period moving avg of accumulated backlog) */}
+                    <Area yAxisId="left" type="monotone" dataKey="trendBacklog" name="Tendência Backlog"
+                      stroke="#eab308" strokeWidth={2} strokeDasharray="4 2" fill="rgba(234,179,8,0.08)"
                       dot={false} activeDot={false} legendType="none" />
                     <Bar yAxisId="left" dataKey="criados" name="Criados" radius={[3,3,0,0]} maxBarSize={28}
                       shape={(props) => {
@@ -471,8 +474,8 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                       <LabelList dataKey="cancelados"
                         content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 3} textAnchor="middle" fontSize={8} fontWeight={600} fill="#f97316">{fN(value)}</text>; }} />
                     </Bar>
-                    {/* Backlog acumulado — ÚLTIMO no grupo (eixo direito, âmbar) */}
-                    <Bar yAxisId="right" dataKey="backlog" name="Backlog acumulado" radius={[2,2,0,0]} maxBarSize={28}
+                    {/* Backlog acumulado — ÚLTIMO no grupo (eixo esquerdo, âmbar) */}
+                    <Bar yAxisId="left" dataKey="backlog" name="Backlog acumulado" radius={[2,2,0,0]} maxBarSize={28}
                       shape={(props) => {
                         const { x, y, width, height } = props;
                         const isProj = props.projected;
@@ -489,10 +492,9 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
         </Box>
       </Box>
 
-      {/* ── Legenda extra: tendências ── */}
+      {/* ── Legenda extra: tendência backlog ── */}
       <Flex gap="3" mb="4" style={{ flexWrap: 'wrap', paddingLeft: 4 }}>
-        <Flex align="center" gap="1"><div style={{ width: 20, height: 2, background: '#22d3ee', borderTop: '1.5px dashed #22d3ee' }} /><Text size="1" color="gray">Tendência criados</Text></Flex>
-        <Flex align="center" gap="1"><div style={{ width: 20, height: 2, background: '#4ade80', borderTop: '1.5px dashed #4ade80' }} /><Text size="1" color="gray">Tendência resolvidos</Text></Flex>
+        <Flex align="center" gap="1"><div style={{ width: 20, height: 2, background: '#eab308', borderTop: '2px dashed #eab308' }} /><Text size="1" color="gray">Tendência backlog acumulado</Text></Flex>
         <Text size="1" color="gray" style={{ opacity: 0.5 }}>Média móvel 3 períodos</Text>
       </Flex>
 
