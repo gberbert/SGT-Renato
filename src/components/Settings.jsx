@@ -1423,89 +1423,72 @@ const Settings = ({ userRole = 'admin' }) => {
                         <Text size="1" color="gray" mb="2" style={{ display: 'block' }}>
                           {filtered.length} sistema(s) exibido(s){systems.length !== filtered.length ? ` de ${systems.length}` : ''}
                         </Text>
-                        <Table.Root variant="surface" style={{ tableLayout: 'fixed', width: '100%' }}>
+                        <Table.Root size="1" variant="surface" style={{ tableLayout: 'fixed', width: '100%', fontSize: 12 }}>
                           <Table.Header>
-                            <Table.Row>
-                              <Table.ColumnHeaderCell style={{ width: 72 }}>AÇÕES</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell>NOME</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 100 }}>STATUS</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 160 }}>GRUPO SUPORTE</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 120 }}>SQUAD</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 130 }}>CONTRATO</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 130 }}>EQUIPE</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 140 }}>CLASSIFICAÇÃO</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 140 }}>TIPO ATEND.</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 130 }}>ARC/RRC</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 160 }}>TECNOLOGIAS</Table.ColumnHeaderCell>
-                              <Table.ColumnHeaderCell style={{ width: 140 }}>BANCO DE DADOS</Table.ColumnHeaderCell>
+                            <Table.Row style={{ background: 'var(--gray-3)' }}>
+                              <Table.ColumnHeaderCell style={{ width: 56, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>AÇÕES</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>NOME</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 80, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>STATUS</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 150, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>GRUPO SUPORTE</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 100, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>SQUAD</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 115, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>CONTRATO</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 110, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>EQUIPE</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 120, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>CLASSIF.</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 110, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>TIPO AT.</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 100, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>ARC/RRC</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 130, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>TECNOL.</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ width: 110, padding: '5px 6px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>BANCO</Table.ColumnHeaderCell>
                             </Table.Row>
                           </Table.Header>
                           <Table.Body>
                             {filtered.map(sys => {
                               const squad = squads.find(s => s.id === sys.squadId);
+                              const cp = { padding: '4px 6px' };
                               return (
-                                <Table.Row key={sys.id} align="center">
-                                  <Table.Cell>
+                                <Table.Row key={sys.id} align="center" style={{ fontSize: 11 }}>
+                                  <Table.Cell style={cp}>
                                     <Flex gap="1">
-                                      <IconButton size="1" variant="ghost" onClick={() => openEditSystemModal(sys)} title="Editar">
-                                        <Edit2 size={14} />
-                                      </IconButton>
-                                      <IconButton size="1" variant="ghost" color="red" onClick={() => handleDeleteSystem(sys.id)} title="Excluir">
-                                        <Trash2 size={14} />
-                                      </IconButton>
+                                      <IconButton size="1" variant="ghost" onClick={() => openEditSystemModal(sys)} title="Editar"><Edit2 size={12} /></IconButton>
+                                      <IconButton size="1" variant="ghost" color="red" onClick={() => handleDeleteSystem(sys.id)} title="Excluir"><Trash2 size={12} /></IconButton>
                                     </Flex>
                                   </Table.Cell>
-                                  <Table.Cell>
-                                    <Text weight="bold" size="2">{sys.name}</Text>
-                                  </Table.Cell>
-                                  <Table.Cell>
+                                  <Table.Cell style={cp}><Text weight="bold" size="1">{sys.name}</Text></Table.Cell>
+                                  <Table.Cell style={cp}>
                                     {(!sys.status || sys.status === 'Ativo')
-                                      ? <Badge color="green" variant="soft">Ativo</Badge>
-                                      : <Badge color="red" variant="soft">Inativo</Badge>}
+                                      ? <Badge color="green" variant="soft" style={{ fontSize: 9 }}>Ativo</Badge>
+                                      : <Badge color="red" variant="soft" style={{ fontSize: 9 }}>Inativo</Badge>}
                                   </Table.Cell>
-                                  <Table.Cell>
+                                  <Table.Cell style={cp}>
                                     {sys.grupoSuporte
-                                      ? <Text size="1" style={{ color: grupoCount[sys.grupoSuporte] > 1 ? 'var(--amber-11)' : 'var(--gray-11)' }} title={grupoCount[sys.grupoSuporte] > 1 ? `Duplicado: ${grupoCount[sys.grupoSuporte]} sistemas` : undefined}>{sys.grupoSuporte}{grupoCount[sys.grupoSuporte] > 1 ? ' ✦' : ''}</Text>
+                                      ? <Text size="1" style={{ color: grupoCount[sys.grupoSuporte] > 1 ? 'var(--amber-11)' : 'var(--gray-11)', fontSize: 11 }} title={grupoCount[sys.grupoSuporte] > 1 ? `Duplicado: ${grupoCount[sys.grupoSuporte]} sistemas` : undefined}>{sys.grupoSuporte}{grupoCount[sys.grupoSuporte] > 1 ? ' ✦' : ''}</Text>
                                       : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
-                                  <Table.Cell>
-                                    {squad
-                                      ? <Badge color="indigo" variant="soft">{squad.name}</Badge>
-                                      : <Text color="gray" size="1">—</Text>}
+                                  <Table.Cell style={cp}>
+                                    {squad ? <Badge color="indigo" variant="soft" style={{ fontSize: 9 }}>{squad.name}</Badge> : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
-                                  <Table.Cell>
-                                    {sys.contratoNome
-                                      ? <Badge color="violet" variant="soft">{sys.contratoNome}</Badge>
-                                      : <Text color="gray" size="1">—</Text>}
+                                  <Table.Cell style={cp}>
+                                    {sys.contratoNome ? <Badge color="violet" variant="soft" style={{ fontSize: 9 }}>{sys.contratoNome}</Badge> : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
-                                  <Table.Cell>
-                                    {sys.equipeNome
-                                      ? <Badge color="cyan" variant="soft">{sys.equipeNome}</Badge>
-                                      : <Text color="gray" size="1">—</Text>}
+                                  <Table.Cell style={cp}>
+                                    {sys.equipeNome ? <Badge color="cyan" variant="soft" style={{ fontSize: 9 }}>{sys.equipeNome}</Badge> : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
-                                  <Table.Cell>
-                                    {sys.classificacaoNome
-                                      ? <Badge color="orange" variant="soft">{sys.classificacaoNome}</Badge>
-                                      : <Text color="gray" size="1">—</Text>}
+                                  <Table.Cell style={cp}>
+                                    {sys.classificacaoNome ? <Badge color="orange" variant="soft" style={{ fontSize: 9 }}>{sys.classificacaoNome}</Badge> : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
-                                  <Table.Cell>
-                                    {sys.tipoAtendimentoNome
-                                      ? <Badge color="green" variant="soft">{sys.tipoAtendimentoNome}</Badge>
-                                      : <Text color="gray" size="1">—</Text>}
+                                  <Table.Cell style={cp}>
+                                    {sys.tipoAtendimentoNome ? <Badge color="green" variant="soft" style={{ fontSize: 9 }}>{sys.tipoAtendimentoNome}</Badge> : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
-                                  <Table.Cell>
-                                    {sys.arcRrcNome
-                                      ? <Badge color="amber" variant="soft">{sys.arcRrcNome}</Badge>
-                                      : <Text color="gray" size="1">—</Text>}
+                                  <Table.Cell style={cp}>
+                                    {sys.arcRrcNome ? <Badge color="amber" variant="soft" style={{ fontSize: 9 }}>{sys.arcRrcNome}</Badge> : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
-                                  <Table.Cell>
+                                  <Table.Cell style={cp}>
                                     {(sys.tecnologias || []).length > 0
-                                      ? <Flex gap="1" wrap="wrap">{(sys.tecnologias || []).map(t => <Badge key={t} color="blue" variant="soft" style={{ fontSize: 10 }}>{t}</Badge>)}</Flex>
+                                      ? <Flex gap="1" wrap="wrap">{(sys.tecnologias || []).map(t => <Badge key={t} color="blue" variant="soft" style={{ fontSize: 9 }}>{t}</Badge>)}</Flex>
                                       : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
-                                  <Table.Cell>
+                                  <Table.Cell style={cp}>
                                     {(sys.bancoDados || []).length > 0
-                                      ? <Flex gap="1" wrap="wrap">{(sys.bancoDados || []).map(b => <Badge key={b} color="teal" variant="soft" style={{ fontSize: 10 }}>{b}</Badge>)}</Flex>
+                                      ? <Flex gap="1" wrap="wrap">{(sys.bancoDados || []).map(b => <Badge key={b} color="teal" variant="soft" style={{ fontSize: 9 }}>{b}</Badge>)}</Flex>
                                       : <Text color="gray" size="1">—</Text>}
                                   </Table.Cell>
                                 </Table.Row>
@@ -1997,61 +1980,64 @@ const Settings = ({ userRole = 'admin' }) => {
                     {cfg.loading ? (
                       <Flex justify="center" p="6"><Loader2 className="spinner-icon" /></Flex>
                     ) : (
-                      <Table.Root variant="surface">
+                      <Table.Root size="1" variant="surface" style={{ fontSize: 12 }}>
                         <Table.Header>
-                          <Table.Row>
-                            <Table.ColumnHeaderCell>Nome</Table.ColumnHeaderCell>
+                          <Table.Row style={{ background: 'var(--gray-3)' }}>
+                            <Table.ColumnHeaderCell style={{ padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>NOME</Table.ColumnHeaderCell>
                             {['equipes', 'classificacao', 'tipoAtendimento'].includes(systemsSubTab) && (
-                              <Table.ColumnHeaderCell>Descrição</Table.ColumnHeaderCell>
+                              <Table.ColumnHeaderCell style={{ padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>DESCRIÇÃO</Table.ColumnHeaderCell>
                             )}
                             {systemsSubTab === 'arcRrc' && (
                               <>
-                                <Table.ColumnHeaderCell>Preço</Table.ColumnHeaderCell>
-                                <Table.ColumnHeaderCell>Total Sist.</Table.ColumnHeaderCell>
-                                <Table.ColumnHeaderCell>Vl. Mensal</Table.ColumnHeaderCell>
-                                <Table.ColumnHeaderCell>Vl. Anual</Table.ColumnHeaderCell>
-                                <Table.ColumnHeaderCell>Vl. Total (3a)</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell style={{ width: 100, padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>PREÇO</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell style={{ width: 70, padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>SIST.</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell style={{ width: 110, padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>VL. MENSAL</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell style={{ width: 110, padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>VL. ANUAL</Table.ColumnHeaderCell>
+                                <Table.ColumnHeaderCell style={{ width: 120, padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>VL. 3 ANOS</Table.ColumnHeaderCell>
                               </>
                             )}
-                            <Table.ColumnHeaderCell align="right">Ações</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell align="right" style={{ width: 110, padding: '5px 8px', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}>AÇÕES</Table.ColumnHeaderCell>
                           </Table.Row>
                         </Table.Header>
                         <Table.Body>
-                          {cfg.items.map(item => (
-                            <Table.Row key={item.id} align="center">
-                              <Table.Cell><Text weight="bold">{item.nome}</Text></Table.Cell>
-                              {['equipes', 'classificacao', 'tipoAtendimento'].includes(systemsSubTab) && (
-                                <Table.Cell><Text size="2" color="gray">{item.descricao || '-'}</Text></Table.Cell>
-                              )}
-                              {systemsSubTab === 'arcRrc' && (() => {
-                                const preco = Number(item.preco) || 0;
-                                const totalSistemas = systems.filter(s => s.arcRrcId === item.id).length;
-                                const valorMensal = preco * totalSistemas;
-                                const valorAnual = valorMensal * 12;
-                                const valorTotal = valorAnual * 3;
-                                const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-                                return (
-                                  <>
-                                    <Table.Cell><Text size="2">{fmt(preco)}</Text></Table.Cell>
-                                    <Table.Cell><Badge color="indigo" variant="soft">{totalSistemas}</Badge></Table.Cell>
-                                    <Table.Cell><Text size="2">{fmt(valorMensal)}</Text></Table.Cell>
-                                    <Table.Cell><Text size="2">{fmt(valorAnual)}</Text></Table.Cell>
-                                    <Table.Cell><Text size="2" weight="bold" color="indigo">{fmt(valorTotal)}</Text></Table.Cell>
-                                  </>
-                                );
-                              })()}
-                              <Table.Cell justify="end">
-                                <Flex gap="2" justify="end">
-                                  <Button size="1" variant="soft" onClick={() => openEditParamModal(cfg.title, cfg.colKey, item)}>
-                                    <Edit2 size={14} /> Editar
-                                  </Button>
-                                  <Button size="1" color="red" variant="soft" onClick={() => handleDeleteParam(cfg.colKey, item.id)}>
-                                    <Trash2 size={14} /> Excluir
-                                  </Button>
-                                </Flex>
-                              </Table.Cell>
-                            </Table.Row>
-                          ))}
+                          {cfg.items.map((item, idx) => {
+                            const cp = { padding: '4px 8px' };
+                            return (
+                              <Table.Row key={item.id} align="center" style={{ background: idx % 2 === 0 ? undefined : 'var(--gray-1)' }}>
+                                <Table.Cell style={cp}><Text weight="bold" size="1">{item.nome}</Text></Table.Cell>
+                                {['equipes', 'classificacao', 'tipoAtendimento'].includes(systemsSubTab) && (
+                                  <Table.Cell style={cp}><Text size="1" color="gray">{item.descricao || '—'}</Text></Table.Cell>
+                                )}
+                                {systemsSubTab === 'arcRrc' && (() => {
+                                  const preco = Number(item.preco) || 0;
+                                  const totalSistemas = systems.filter(s => s.arcRrcId === item.id).length;
+                                  const valorMensal = preco * totalSistemas;
+                                  const valorAnual = valorMensal * 12;
+                                  const valorTotal = valorAnual * 3;
+                                  const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                                  return (
+                                    <>
+                                      <Table.Cell style={cp}><Text size="1">{fmt(preco)}</Text></Table.Cell>
+                                      <Table.Cell style={cp}><Badge color="indigo" variant="soft" style={{ fontSize: 9 }}>{totalSistemas}</Badge></Table.Cell>
+                                      <Table.Cell style={cp}><Text size="1">{fmt(valorMensal)}</Text></Table.Cell>
+                                      <Table.Cell style={cp}><Text size="1">{fmt(valorAnual)}</Text></Table.Cell>
+                                      <Table.Cell style={cp}><Text size="1" weight="bold" style={{ color: 'var(--indigo-11)' }}>{fmt(valorTotal)}</Text></Table.Cell>
+                                    </>
+                                  );
+                                })()}
+                                <Table.Cell justify="end" style={cp}>
+                                  <Flex gap="1" justify="end">
+                                    <IconButton size="1" variant="ghost" onClick={() => openEditParamModal(cfg.title, cfg.colKey, item)} title="Editar">
+                                      <Edit2 size={12} />
+                                    </IconButton>
+                                    <IconButton size="1" variant="ghost" color="red" onClick={() => handleDeleteParam(cfg.colKey, item.id)} title="Excluir">
+                                      <Trash2 size={12} />
+                                    </IconButton>
+                                  </Flex>
+                                </Table.Cell>
+                              </Table.Row>
+                            );
+                          })}
                           {cfg.items.length === 0 && (
                             <Table.Row>
                               <Table.Cell colSpan={systemsSubTab === 'arcRrc' ? 7 : 3}>
