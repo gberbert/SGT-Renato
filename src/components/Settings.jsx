@@ -130,6 +130,8 @@ const Settings = ({ userRole = 'admin' }) => {
   const [gruposViewSquadFilter, setGruposViewSquadFilter] = useState(new Set());
   const [gruposViewSortField, setGruposViewSortField] = useState('nome');
   const [gruposViewSortDir, setGruposViewSortDir] = useState('asc');
+  const [gruposContratoFilter, setGruposContratoFilter] = useState(new Set());
+  const [gruposExpandedContratos, setGruposExpandedContratos] = useState(() => new Set());
 
   const [equipes, setEquipes] = useState([]);
   const [loadingEquipes, setLoadingEquipes] = useState(true);
@@ -1692,8 +1694,54 @@ const Settings = ({ userRole = 'admin' }) => {
                   });
                 };
 
+                // Build grupo → contrato map from systems
+                const grupoToContratoMap = {};
+                systems.forEach(sys => {
+                  if (sys.grupoSuporte && sys.contratoNome) {
+                    grupoToContratoMap[sys.grupoSuporte.trim()] = sys.contratoNome.trim();
+                  }
+                });
+
+                // Enrich rows with contratoNome
+                const enrichedRowsAll = sortedGrupoRowsAll.map(r => ({
+                  ...r,
+                  contratoNome: grupoToContratoMap[r.nome] || '',
+                }));
+
+                // Collect unique contratos for filter
+                const allContratos = [...new Set(enrichedRowsAll.map(r => r.contratoNome || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+                // Apply contrato filter
+                const contratoFilteredRows = gruposContratoFilter.size === 0
+                  ? enrichedRowsAll
+                  : enrichedRowsAll.filter(r => gruposContratoFilter.has(r.contratoNome || ''));
+
+                // Group by contrato
+                const contratoGroups = new Map();
+                for (const row of contratoFilteredRows) {
+                  const c = row.contratoNome || '(Sem contrato)';
+                  if (!contratoGroups.has(c)) contratoGroups.set(c, []);
+                  contratoGroups.get(c).push(row);
+                }
+                const sortedContratoKeys = [...contratoGroups.keys()].sort((a, b) => {
+                  if (a === '(Sem contrato)') return 1;
+                  if (b === '(Sem contrato)') return -1;
+                  return a.localeCompare(b, 'pt-BR');
+                });
+
+                const toggleContrato = (c) => {
+                  setGruposExpandedContratos(prev => {
+                    const next = new Set(prev);
+                    if (next.has(c)) next.delete(c); else next.add(c);
+                    return next;
+                  });
+                };
+
                 const squadOptions = squads.map(s => ({ id: s.id, nome: s.name || s.nome || s.id }));
-                const anyFilter = gruposViewFilter || gruposViewSquadFilter.size > 0;
+                const anyFilter = gruposViewFilter || gruposViewSquadFilter.size > 0 || gruposContratoFilter.size > 0;
+
+                // Compact cell style
+                const CC = { padding: '5px 8px', fontSize: 12 };
 
                 return (
                   <>
@@ -1701,7 +1749,7 @@ const Settings = ({ userRole = 'admin' }) => {
                     <Flex justify="between" align="center" mb="2">
                       <Box>
                         <Text as="h2" size="4" weight="bold">📊 Grupos & Tickets</Text>
-                        <Text color="gray" as="p" size="2">Grupos de suporte — sistemas, squads e contagem de tickets por escopo (via aggregation queries).</Text>
+                        <Text color="gray" as="p" size="2">Grupos de suporte agrupados por contrato — sistemas, squads e tickets por escopo.</Text>
                       </Box>
                       <Flex gap="2">
                         <Button size="2" variant="soft" color="gray" onClick={handleExportGrupos} disabled={!loaded || loadingGrupoTickets}>
@@ -1724,125 +1772,174 @@ const Settings = ({ userRole = 'admin' }) => {
                         </Flex>
                         {loadingProgress.total > 0 && loadingGrupoTickets && (
                           <div style={{ background: 'var(--gray-4)', borderRadius: 999, height: 6, overflow: 'hidden' }}>
-                            <div style={{
-                              height: '100%',
-                              borderRadius: 999,
-                              background: loadingProgress.step === '1' ? 'var(--indigo-9)' : loadingProgress.step === '2' ? 'var(--amber-9)' : 'var(--orange-9)',
-                              width: `${Math.min(100, Math.round((loadingProgress.current / loadingProgress.total) * 100))}%`,
-                              transition: 'width 0.3s ease',
-                            }} />
+                            <div style={{ height: '100%', borderRadius: 999, background: loadingProgress.step === '1' ? 'var(--indigo-9)' : loadingProgress.step === '2' ? 'var(--amber-9)' : 'var(--orange-9)', width: `${Math.min(100, Math.round((loadingProgress.current / loadingProgress.total) * 100))}%`, transition: 'width 0.3s ease' }} />
                           </div>
                         )}
                         {loadingProgress.total > 0 && loadingGrupoTickets && (
                           <Text size="1" color="gray" style={{ display: 'block', marginTop: 2 }}>
-                            {loadingProgress.current} / {loadingProgress.total}
-                            {loadingProgress.step === '2' ? ' docs lidos' : ' grupos'}
+                            {loadingProgress.current} / {loadingProgress.total}{loadingProgress.step === '2' ? ' docs lidos' : ' grupos'}
                           </Text>
                         )}
                       </div>
                     )}
 
-                    {/* Filters */}
+                    {/* Filter bar: grupo text + squad + contrato pills */}
                     <Flex gap="2" wrap="wrap" mb="3" align="center">
-                      <TextField.Root placeholder="Filtrar grupo..." value={gruposViewFilter} onChange={e => setGruposViewFilter(e.target.value)} style={{ width: 200 }}>
+                      <TextField.Root placeholder="Filtrar grupo..." value={gruposViewFilter} onChange={e => setGruposViewFilter(e.target.value)} style={{ width: 190 }}>
                         <TextField.Slot><Search size={13} /></TextField.Slot>
                       </TextField.Root>
                       <OperacaoMultiCombobox label="Squad" options={squadOptions} selected={gruposViewSquadFilter} onChange={setGruposViewSquadFilter} formatOption={o => o.nome} />
-                      {anyFilter && <Button size="1" variant="ghost" color="gray" onClick={() => { setGruposViewFilter(''); setGruposViewSquadFilter(new Set()); }}>✕ Limpar</Button>}
-                      <Text size="1" color="gray">{sortedGrupoRowsAll.length} grupo(s) ({filteredGrupoRows.length} cadastrado{filteredGrupoRows.length !== 1 ? 's' : ''}{loaded && orphanRows.length > 0 ? ` + ${orphanRows.length} não cadastrado${orphanRows.length !== 1 ? 's' : ''}` : ''}){loaded && ` · ${totalTicketsAll} tickets`}</Text>
+                      {/* Contrato filter pills */}
+                      {allContratos.length > 0 && (
+                        <Flex gap="1" align="center" wrap="wrap">
+                          <Text size="1" color="gray" style={{ flexShrink: 0 }}>Contrato:</Text>
+                          {allContratos.slice(0, 8).map(c => {
+                            const active = gruposContratoFilter.has(c);
+                            return (
+                              <button key={c} type="button" onClick={() => { const n = new Set(gruposContratoFilter); active ? n.delete(c) : n.add(c); setGruposContratoFilter(n); }}
+                                style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 10, cursor: 'pointer', border: active ? '1px solid var(--indigo-8)' : '1px solid var(--gray-5)', background: active ? 'var(--indigo-3)' : 'var(--gray-2)', color: active ? 'var(--indigo-11)' : 'var(--gray-10)', whiteSpace: 'nowrap', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                                title={c}
+                              >{c}</button>
+                            );
+                          })}
+                          {allContratos.length > 8 && <Text size="1" color="gray">+{allContratos.length - 8}</Text>}
+                        </Flex>
+                      )}
+                      {anyFilter && <Button size="1" variant="ghost" color="gray" onClick={() => { setGruposViewFilter(''); setGruposViewSquadFilter(new Set()); setGruposContratoFilter(new Set()); }}>✕ Limpar</Button>}
+                      <Text size="1" color="gray">{contratoFilteredRows.length} grupo(s){loaded && ` · ${contratoFilteredRows.reduce((s, r) => s + (grupoTicketCounts.get(r.nome)?.total || 0), 0)} tickets`}</Text>
                     </Flex>
 
+                    {/* Totals summary bar */}
+                    {loaded && (
+                      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12, padding: '8px 12px', background: 'var(--gray-2)', borderRadius: 8, border: '1px solid var(--gray-4)', alignItems: 'center' }}>
+                        <Text size="1" weight="bold" color="gray" style={{ flexShrink: 0 }}>TOTAIS:</Text>
+                        <span style={{ fontSize: 11 }}>Sistemas: <strong style={{ color: 'var(--indigo-11)' }}>{totalSistemasAll}</strong></span>
+                        <span style={{ fontSize: 11 }}>Tickets: <strong style={{ color: 'var(--green-11)' }}>{totalTicketsAll}</strong></span>
+                        {ESCOPOS_COLS.map(esc => totalEscoposAll[esc] > 0 && (
+                          <span key={esc} style={{ fontSize: 11 }}>{esc}: <strong style={{ color: ESCOPO_COLORS_MAP[esc] }}>{totalEscoposAll[esc]}</strong></span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Grouped table */}
                     <div style={{ overflowX: 'auto' }}>
-                    <Table.Root variant="surface">
-                      <Table.Header>
-                        <Table.Row>
-                          <SortHdr field="nome" style={{ minWidth: 180 }}>GRUPO DE SUPORTE</SortHdr>
-                          <Table.ColumnHeaderCell style={{ width: 130 }}>SQUAD(S)</Table.ColumnHeaderCell>
-                          <SortHdr field="totalSistemas" style={{ width: 100 }}>
-                            SISTEMAS{loaded ? <> · <span style={{ color: 'var(--indigo-11)', fontWeight: 800 }}>{totalSistemasAll}</span></> : ''}
-                          </SortHdr>
-                          <SortHdr field="total" style={{ width: 120 }}>
-                            TICKETS{loaded ? <> · <span style={{ color: 'var(--green-11)', fontWeight: 800 }}>{totalTicketsAll}</span></> : ''}
-                          </SortHdr>
-                          {ESCOPOS_COLS.map(esc => (
-                            <SortHdr key={esc} field={esc} style={{ width: 110 }}>
-                              <span style={{ fontSize: 10, fontWeight: 700, color: ESCOPO_COLORS_MAP[esc] }}>{esc}</span>
-                              {loaded && totalEscoposAll[esc] > 0 && <span style={{ fontSize: 9, fontWeight: 800, color: ESCOPO_COLORS_MAP[esc], marginLeft: 2 }}>·{totalEscoposAll[esc]}</span>}
-                            </SortHdr>
-                          ))}
-                        </Table.Row>
-                      </Table.Header>
-                      <Table.Body>
-                        {sortedGrupoRowsAll.map((row, idx) => {
-                          const data = loaded ? grupoTicketCounts.get(row.nome) : null;
-                          const rowSquads = [...(row.squadIds || [])].map(sid => squads.find(s => s.id === sid)?.name).filter(Boolean);
-                          const isOrphan = row.isOrphan === true;
-                          return (
-                            <Table.Row key={row.nome} align="center" style={isOrphan ? { background: 'var(--orange-1)', borderLeft: '3px solid var(--orange-7)' } : idx % 2 === 0 ? {} : { background: 'var(--gray-1)' }}>
-                              <Table.Cell>
-                                <Flex align="center" gap="2">
-                                  <Text weight="bold" size="2">{row.nome}</Text>
-                                  {isOrphan && <span title="Grupo encontrado em tickets mas não cadastrado em sistemas" style={{ fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 6, background: 'var(--orange-4)', color: 'var(--orange-11)', border: '1px solid var(--orange-6)', whiteSpace: 'nowrap' }}>⚠ não cadastrado</span>}
-                                </Flex>
-                              </Table.Cell>
-                              <Table.Cell>
-                                <Flex gap="1" wrap="wrap">
-                                  {rowSquads.length > 0
-                                    ? rowSquads.map(sn => <Badge key={sn} color="indigo" variant="soft" style={{ fontSize: 10 }}>{sn}</Badge>)
-                                    : <Text size="1" color="gray">—</Text>}
-                                </Flex>
-                              </Table.Cell>
-                              <Table.Cell>
-                                {row.totalSistemas > 0
-                                  ? <Text size="2" weight="bold" style={{ color: 'var(--indigo-11)' }}>{row.totalSistemas}</Text>
-                                  : <Text size="1" color="gray">—</Text>}
-                              </Table.Cell>
-                              <Table.Cell>
-                                {data != null
-                                  ? data.total > 0
-                                    ? <Text size="2" weight="bold" style={{ color: 'var(--green-11)' }}>{data.total}</Text>
-                                    : <Text size="1" color="gray">0</Text>
-                                  : <Text size="1" color="gray">—</Text>}
-                              </Table.Cell>
-                              {ESCOPOS_COLS.map(esc => {
-                                const c = data?.escopos?.[esc] || 0;
-                                return (
-                                  <Table.Cell key={esc}>
-                                    {data != null
-                                      ? c > 0 ? <Text size="2" weight="bold" style={{ color: ESCOPO_COLORS_MAP[esc] }}>{c}</Text>
-                                              : <Text size="1" color="gray">—</Text>
+                      {/* Table header */}
+                      <div style={{ display: 'grid', gridTemplateColumns: `minmax(160px,2fr) 120px 70px 80px ${ESCOPOS_COLS.map(() => '80px').join(' ')}`, gap: 0, background: 'var(--gray-3)', borderRadius: '6px 6px 0 0', border: '1px solid var(--gray-4)', borderBottom: 'none', padding: '0' }}>
+                        {[
+                          { field: 'nome', label: 'GRUPO DE SUPORTE', total: null },
+                          { field: null, label: 'SQUAD(S)', total: null },
+                          { field: 'totalSistemas', label: 'SIST.', total: loaded ? totalSistemasAll : null, totalColor: 'var(--indigo-11)' },
+                          { field: 'total', label: 'TICKETS', total: loaded ? totalTicketsAll : null, totalColor: 'var(--green-11)' },
+                          ...ESCOPOS_COLS.map(esc => ({ field: esc, label: esc.length > 8 ? esc.slice(0, 8) : esc, total: loaded && totalEscoposAll[esc] > 0 ? totalEscoposAll[esc] : null, totalColor: ESCOPO_COLORS_MAP[esc] })),
+                        ].map(({ field, label, total, totalColor }, i) => (
+                          <div key={i}
+                            onClick={() => field && toggleSort(field)}
+                            style={{ padding: '6px 8px', cursor: field ? 'pointer' : 'default', userSelect: 'none', borderRight: i < ESCOPOS_COLS.length + 3 ? '1px solid var(--gray-4)' : 'none' }}
+                          >
+                            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--gray-10)', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: 2 }}>
+                              {label}
+                              {field && <span style={{ fontSize: 8, opacity: gruposViewSortField === field ? 1 : 0.3 }}>{gruposViewSortField === field ? (gruposViewSortDir === 'asc' ? '▲' : '▼') : '⇅'}</span>}
+                            </div>
+                            {total != null && (
+                              <div style={{ fontSize: 13, fontWeight: 800, color: totalColor || 'var(--gray-12)', lineHeight: 1.2 }}>{total}</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Grouped rows */}
+                      {sortedContratoKeys.length === 0 ? (
+                        <div style={{ padding: '20px', textAlign: 'center', color: 'var(--gray-9)', fontSize: 13, border: '1px solid var(--gray-4)', borderRadius: '0 0 6px 6px' }}>
+                          Nenhum grupo encontrado com os filtros aplicados.
+                        </div>
+                      ) : sortedContratoKeys.map((contratoKey, ci) => {
+                        const contratoRows = contratoGroups.get(contratoKey) || [];
+                        const isExpanded = gruposExpandedContratos.has(contratoKey);
+                        const contratoTickets = loaded ? contratoRows.reduce((s, r) => s + (grupoTicketCounts.get(r.nome)?.total || 0), 0) : 0;
+                        const contratoSistemas = contratoRows.reduce((s, r) => s + r.totalSistemas, 0);
+                        const isLastContrato = ci === sortedContratoKeys.length - 1;
+
+                        return (
+                          <div key={contratoKey}>
+                            {/* Contrato section header */}
+                            <div
+                              onClick={() => toggleContrato(contratoKey)}
+                              style={{
+                                display: 'flex', alignItems: 'center', gap: 8,
+                                padding: '7px 12px',
+                                background: 'var(--gray-2)',
+                                border: '1px solid var(--gray-4)',
+                                borderTop: ci === 0 ? '1px solid var(--gray-4)' : 'none',
+                                cursor: 'pointer', userSelect: 'none',
+                              }}
+                            >
+                              <span style={{ fontSize: 11, color: 'var(--gray-9)', display: 'flex' }}>
+                                {isExpanded ? '▼' : '▶'}
+                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-11)' }}>
+                                📋 {contratoKey}
+                              </span>
+                              <span style={{ fontSize: 11, color: 'var(--gray-9)', background: 'var(--gray-4)', borderRadius: 10, padding: '1px 7px' }}>
+                                {contratoRows.length} grupos
+                              </span>
+                              {contratoSistemas > 0 && <span style={{ fontSize: 11, color: 'var(--indigo-11)' }}>· {contratoSistemas} sist.</span>}
+                              {loaded && contratoTickets > 0 && <span style={{ fontSize: 11, color: 'var(--green-11)' }}>· {contratoTickets} tickets</span>}
+                            </div>
+
+                            {/* Rows */}
+                            {isExpanded && contratoRows.map((row, rowIdx) => {
+                              const data = loaded ? grupoTicketCounts.get(row.nome) : null;
+                              const rowSquads = [...(row.squadIds || [])].map(sid => squads.find(s => s.id === sid)?.name).filter(Boolean);
+                              const isOrphan = row.isOrphan === true;
+                              const isLast = rowIdx === contratoRows.length - 1 && isLastContrato;
+
+                              return (
+                                <div key={row.nome}
+                                  style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: `minmax(160px,2fr) 120px 70px 80px ${ESCOPOS_COLS.map(() => '80px').join(' ')}`,
+                                    gap: 0,
+                                    background: isOrphan ? 'var(--orange-1)' : rowIdx % 2 === 0 ? 'var(--color-surface)' : 'var(--gray-1)',
+                                    borderLeft: isOrphan ? '3px solid var(--orange-7)' : 'none',
+                                    border: `1px solid var(--gray-4)`,
+                                    borderTop: 'none',
+                                    borderRadius: isLast ? '0 0 6px 6px' : 0,
+                                  }}
+                                >
+                                  {/* Grupo name */}
+                                  <div style={{ padding: '5px 8px', display: 'flex', alignItems: 'center', gap: 4, borderRight: '1px solid var(--gray-3)' }}>
+                                    <Text size="1" weight="bold">{row.nome}</Text>
+                                    {isOrphan && <span style={{ fontSize: 9, fontWeight: 700, padding: '1px 4px', borderRadius: 4, background: 'var(--orange-4)', color: 'var(--orange-11)', border: '1px solid var(--orange-6)', whiteSpace: 'nowrap' }}>⚠ n.cad.</span>}
+                                  </div>
+                                  {/* Squads */}
+                                  <div style={{ padding: '5px 8px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2, borderRight: '1px solid var(--gray-3)' }}>
+                                    {rowSquads.length > 0
+                                      ? rowSquads.map(sn => <Badge key={sn} color="indigo" variant="soft" style={{ fontSize: 9 }}>{sn}</Badge>)
                                       : <Text size="1" color="gray">—</Text>}
-                                  </Table.Cell>
-                                );
-                              })}
-                            </Table.Row>
-                          );
-                        })}
-                        {/* Totals row */}
-                        {loaded && sortedGrupoRowsAll.length > 0 && (
-                          <Table.Row style={{ background: 'var(--gray-3)', borderTop: '2px solid var(--gray-6)' }}>
-                            <Table.Cell><Text weight="bold" size="2" style={{ color: 'var(--gray-12)' }}>TOTAL</Text></Table.Cell>
-                            <Table.Cell />
-                            <Table.Cell><Text size="2" weight="bold" style={{ color: 'var(--indigo-11)' }}>{totalSistemasAll}</Text></Table.Cell>
-                            <Table.Cell><Text size="2" weight="bold" style={{ color: 'var(--green-11)' }}>{totalTicketsAll}</Text></Table.Cell>
-                            {ESCOPOS_COLS.map(esc => (
-                              <Table.Cell key={esc}>
-                                {totalEscoposAll[esc] > 0
-                                  ? <Text size="2" weight="bold" style={{ color: ESCOPO_COLORS_MAP[esc] }}>{totalEscoposAll[esc]}</Text>
-                                  : <Text size="1" color="gray">—</Text>}
-                              </Table.Cell>
-                            ))}
-                          </Table.Row>
-                        )}
-                        {sortedGrupoRowsAll.length === 0 && (
-                          <Table.Row>
-                            <Table.Cell colSpan={4 + ESCOPOS_COLS.length}>
-                              <Text color="gray" size="2">Nenhum grupo encontrado com os filtros aplicados.</Text>
-                            </Table.Cell>
-                          </Table.Row>
-                        )}
-                      </Table.Body>
-                    </Table.Root>
+                                  </div>
+                                  {/* Sistemas */}
+                                  <div style={{ padding: '5px 8px', display: 'flex', alignItems: 'center', borderRight: '1px solid var(--gray-3)' }}>
+                                    {row.totalSistemas > 0 ? <Text size="1" weight="bold" style={{ color: 'var(--indigo-11)' }}>{row.totalSistemas}</Text> : <Text size="1" color="gray">—</Text>}
+                                  </div>
+                                  {/* Total tickets */}
+                                  <div style={{ padding: '5px 8px', display: 'flex', alignItems: 'center', borderRight: '1px solid var(--gray-3)' }}>
+                                    {data != null ? (data.total > 0 ? <Text size="1" weight="bold" style={{ color: 'var(--green-11)' }}>{data.total}</Text> : <Text size="1" color="gray">0</Text>) : <Text size="1" color="gray">—</Text>}
+                                  </div>
+                                  {/* Escopos */}
+                                  {ESCOPOS_COLS.map(esc => {
+                                    const c = data?.escopos?.[esc] || 0;
+                                    return (
+                                      <div key={esc} style={{ padding: '5px 8px', display: 'flex', alignItems: 'center', borderRight: '1px solid var(--gray-3)' }}>
+                                        {data != null ? (c > 0 ? <Text size="1" weight="bold" style={{ color: ESCOPO_COLORS_MAP[esc] }}>{c}</Text> : <Text size="1" color="gray">—</Text>) : <Text size="1" color="gray">—</Text>}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
                     </div>
                   </>
                 );
