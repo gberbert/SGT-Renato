@@ -336,42 +336,42 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
           const histDays = histMonths * 30;
           return (
             <Flex gap="3" mb="3" wrap="wrap" align="stretch">
-              {/* LEFT: Histórico */}
-              <Box style={{ flex: '1 1 160px', background: 'rgba(249,115,22,0.07)', border: '1px solid rgba(249,115,22,0.2)', borderRadius: 10, padding: '12px 14px' }}>
-                <Text size="1" weight="bold" style={{ color: '#f97316', display: 'block', marginBottom: 8, letterSpacing: '0.07em', fontSize: 10, textTransform: 'uppercase' }}>Histórico {histMonths}m</Text>
-                <Flex direction="column" gap="2">
-                  <div>
-                    <Text size="4" weight="bold" style={{ color: '#22d3ee', display: 'block', lineHeight: 1 }}>{fN(histTotalCriados)}</Text>
-                    <Text size="1" color="gray">criados · {fD(histTotalCriados / histDays)}/dia</Text>
-                  </div>
-                  <div>
-                    <Text size="4" weight="bold" style={{ color: '#4ade80', display: 'block', lineHeight: 1 }}>{fN(histTotalConcluidos)}</Text>
-                    <Text size="1" color="gray">concluídos · {fD(histTotalConcluidos / histDays)}/dia</Text>
-                  </div>
+              {/* LEFT: Histórico — 2 mini-cards side by side */}
+              <Box style={{ flex: '1 1 240px', background: 'rgba(249,115,22,0.07)', border: '1px solid rgba(249,115,22,0.2)', borderRadius: 10, padding: '8px 12px' }}>
+                <Text size="1" weight="bold" style={{ color: '#f97316', display: 'block', marginBottom: 6, letterSpacing: '0.07em', fontSize: 9, textTransform: 'uppercase' }}>Histórico {histMonths}m</Text>
+                <Flex gap="2">
+                  <Box style={{ flex: 1, background: 'rgba(34,211,238,0.07)', borderRadius: 7, padding: '6px 8px' }}>
+                    <Text size="3" weight="bold" style={{ color: '#22d3ee', display: 'block', lineHeight: 1 }}>{fN(histTotalCriados)}</Text>
+                    <Text size="1" color="gray" style={{ fontSize: 10 }}>criados · {fD(histTotalCriados / histDays)}/dia</Text>
+                  </Box>
+                  <Box style={{ flex: 1, background: 'rgba(74,222,128,0.07)', borderRadius: 7, padding: '6px 8px' }}>
+                    <Text size="3" weight="bold" style={{ color: '#4ade80', display: 'block', lineHeight: 1 }}>{fN(histTotalConcluidos)}</Text>
+                    <Text size="1" color="gray" style={{ fontSize: 10 }}>concluídos · {fD(histTotalConcluidos / histDays)}/dia</Text>
+                  </Box>
                 </Flex>
               </Box>
               {/* CENTER: Hoje */}
-              <Box style={{ flex: '1 1 140px', background: tbg, border: `1px solid ${tbd}`, borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <Text size="1" weight="bold" style={{ color: tc, display: 'block', marginBottom: 6, letterSpacing: '0.07em', fontSize: 10, textTransform: 'uppercase' }}>Backlog Hoje</Text>
-                <Text size="8" weight="bold" style={{ color: tc, lineHeight: 1, display: 'block', textAlign: 'center' }}>{fN(totalOpen)}</Text>
-                <Text size="1" color="gray" style={{ textAlign: 'center', marginTop: 4 }}>{isImproving ? '📉 reduzindo' : '📈 crescendo'} · {(gNet >= 0 ? '+' : '') + fD(gNet)}/dia</Text>
+              <Box style={{ flex: '0 0 auto', background: tbg, border: `1px solid ${tbd}`, borderRadius: 10, padding: '8px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minWidth: 110 }}>
+                <Text size="1" weight="bold" style={{ color: tc, display: 'block', marginBottom: 2, letterSpacing: '0.07em', fontSize: 9, textTransform: 'uppercase' }}>Backlog Hoje</Text>
+                <Text size="6" weight="bold" style={{ color: tc, lineHeight: 1, display: 'block' }}>{fN(totalOpen)}</Text>
+                <Text size="1" color="gray" style={{ marginTop: 2, fontSize: 10 }}>{(gNet >= 0 ? '+' : '') + fD(gNet)}/dia</Text>
               </Box>
-              {/* RIGHT: Projeção 3m */}
-              <Box style={{ flex: '1 1 160px', background: 'rgba(129,140,248,0.07)', border: '1px solid rgba(129,140,248,0.2)', borderRadius: 10, padding: '12px 14px' }}>
-                <Text size="1" weight="bold" style={{ color: '#818cf8', display: 'block', marginBottom: 8, letterSpacing: '0.07em', fontSize: 10, textTransform: 'uppercase' }}>Projeção 3m</Text>
-                <Flex direction="column" gap="2">
-                  <div>
-                    <Text size="4" weight="bold" style={{ color: '#a855f7', display: 'block', lineHeight: 1 }}>{fN(projTotalCriados)}</Text>
-                    <Text size="1" color="gray">novos esperados</Text>
-                  </div>
-                  <div>
-                    <Text size="4" weight="bold" style={{ color: '#c084fc', display: 'block', lineHeight: 1 }}>{fN(projTotalConcluidos)}</Text>
-                    <Text size="1" color="gray">conclusões previstas</Text>
-                  </div>
-                  <div style={{ borderTop: '1px solid rgba(129,140,248,0.2)', paddingTop: 6, marginTop: 2 }}>
+              {/* RIGHT: Projeção 3m — 3 mini-cards */}
+              <Box style={{ flex: '1 1 280px', background: 'rgba(129,140,248,0.07)', border: '1px solid rgba(129,140,248,0.2)', borderRadius: 10, padding: '8px 12px' }}>
+                <Text size="1" weight="bold" style={{ color: '#818cf8', display: 'block', marginBottom: 6, letterSpacing: '0.07em', fontSize: 9, textTransform: 'uppercase' }}>Projeção 3m</Text>
+                <Flex gap="2">
+                  <Box style={{ flex: 1, background: 'rgba(168,85,247,0.07)', borderRadius: 7, padding: '6px 8px' }}>
+                    <Text size="3" weight="bold" style={{ color: '#a855f7', display: 'block', lineHeight: 1 }}>{fN(projTotalCriados)}</Text>
+                    <Text size="1" color="gray" style={{ fontSize: 10 }}>novos esperados</Text>
+                  </Box>
+                  <Box style={{ flex: 1, background: 'rgba(192,132,252,0.07)', borderRadius: 7, padding: '6px 8px' }}>
+                    <Text size="3" weight="bold" style={{ color: '#c084fc', display: 'block', lineHeight: 1 }}>{fN(projTotalConcluidos)}</Text>
+                    <Text size="1" color="gray" style={{ fontSize: 10 }}>conclusões previstas</Text>
+                  </Box>
+                  <Box style={{ flex: 1, background: projNetChange > 0 ? 'rgba(248,113,113,0.07)' : 'rgba(74,222,128,0.07)', borderRadius: 7, padding: '6px 8px' }}>
                     <Text size="3" weight="bold" style={{ color: projNetChange > 0 ? '#f87171' : '#4ade80', display: 'block', lineHeight: 1 }}>{fN(projBacklog)}</Text>
-                    <Text size="1" color="gray">backlog previsto final</Text>
-                  </div>
+                    <Text size="1" color="gray" style={{ fontSize: 10 }}>backlog previsto</Text>
+                  </Box>
                 </Flex>
               </Box>
             </Flex>
