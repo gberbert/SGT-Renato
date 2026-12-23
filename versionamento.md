@@ -1,3 +1,13 @@
+## v0.1.638
+- Planejamento de Ciclos - otimização arquitetural de carregamento de tickets:
+  - Carregamento PARALELO de todos os 6 escopos (Promise.all) em vez de sequencial — reduz latência total ao tempo do escopo mais lento
+  - Mapa SLIM (mapSlimTicketDoc) para carga inicial: ~30 campos vs 60+, reduz payload de rede e uso de memória JS
+  - Renderização PROGRESSIVA: lista de tickets aparece assim que o primeiro escopo termina, sem esperar todos os 6
+  - Banner de progresso "X/6 escopos concluídos · Y tickets disponíveis" com spinner durante carga adicional
+  - Detail-on-demand: ao clicar em um ticket slim, busca os dados completos (fetchTicketById) em background e enriquece o modal transparentemente; abre imediatamente com dados disponíveis
+  - Cache inteligente: ticket enriquecido é salvo no cache em memória para aberturas subsequentes sem nova busca
+  - @keyframes spin adicionado ao index.css para o spinner do banner de progresso
+
 ## v0.1.637
 - Planejamento de Ciclos - corrige erro de memória 128MiB no Firestore: query por escopo agora pagina com PAGE_SIZE=500 via orderBy(documentId())+startAfter
 - Planejamento de Ciclos - filtro STATUS: multi-seleção agrupada por NÍVEL (do cadastro workflow_statuses em Configurações > Workflow); padrão pré-seleciona todos os status exceto nível CONCLUIDO

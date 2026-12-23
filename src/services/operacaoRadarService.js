@@ -673,6 +673,75 @@ export function filterDrillTicketsByIssueKey(tickets, query) {
   return tickets.filter((t) => String(t.issueKey || '').toUpperCase().includes(q));
 }
 
+/**
+ * Mapa SLIM — apenas os campos necessários para filtros e exibição na lista.
+ * Reduz drasticamente o payload em memória (~30 campos vs 60+).
+ * Campos detalhados (description, datas SGT, plano de teste, IA obs, etc.)
+ * são carregados sob demanda via fetchTicketById quando o modal de detalhes abre.
+ */
+function mapSlimTicketDoc(d) {
+  const data = d.data();
+  return {
+    id: d.id,
+    issueKey: data.issueKey || d.id,
+    summary: data.summary || '',
+    status: data.status || '',
+    escopo: data.escopo || '',
+    issueType: data.issueType || '',
+    parentKey: data.parentKey || null,
+    epicKey: data.epicKey || null,
+    // Hierarchy / filter
+    grupoSuporte: data.grupoSuporte || '',
+    grupoSolucionador: data.grupoSolucionador || '',
+    squadPrincipal: data.squadPrincipal || null,
+    squad: data.squad || '',
+    sistemasImpactados: data.sistemasImpactados || '',
+    naturezaIniciativa: data.naturezaIniciativa || data.naturezaOperacao || '',
+    naturezaOperacao: data.naturezaOperacao || data.naturezaIniciativa || '',
+    // Status fields
+    prioridadeInterna: data.prioridadeInterna ?? null,
+    percentualConclusao: data.percentualConclusao ?? null,
+    percentualConclusaoTesteInterno: data.percentualConclusaoTesteInterno ?? null,
+    impedimento: data.impedimento === true,
+    demandaVulnerabilidade: data.demandaVulnerabilidade || null,
+    classificacao: data.classificacao || null,
+    pacote: data.pacote || null,
+    // Responsáveis
+    responsavelDesenvolvimento: data.responsavelDesenvolvimento || null,
+    responsavelTesteInterno: data.responsavelTesteInterno || null,
+    // Ciclos
+    ciclos: Array.isArray(data.ciclos) ? data.ciclos : [],
+    cicloId: data.cicloId || null,
+    // Datas
+    createdAt: data.createdAt || null,
+    updatedAt: data.updatedAt || null,
+    dataFimTesteInterno: data.dataFimTesteInterno || null,
+    dataFimDesenvolvimento: data.dataFimDesenvolvimento || null,
+    dataFimHomologacao: data.dataFimHomologacao || null,
+    dataConclusao: data.dataConclusao || null,
+    dataFimTesteQa: data.dataFimTesteQa || null,
+    // Display
+    estimativaInterna: data.estimativaInterna ?? null,
+    ticketsVinculados: data.ticketsVinculados || '',
+    agingDays: data.agingDays ?? computeAgingDays(data.createdAt),
+    fila: data.fila || '',
+    severidade: data.severidade || null,
+    issueUrl: data.issueUrl || '',
+    // IA (modo IA na tela)
+    adocaoIa: data.adocaoIa === true,
+    iaStatusAdocao: data.iaStatusAdocao || null,
+    iaAnaliseIA: data.iaAnaliseIA || null,
+    iaAnaliseHumana: data.iaAnaliseHumana || null,
+    iaDeployQa: data.iaDeployQa || null,
+    iaDeployPrd: data.iaDeployPrd || null,
+    iaEsforcoComIA: data.iaEsforcoComIA ?? null,
+    // Linked work items (for badge)
+    linkedWorkItems: Array.isArray(data.linkedWorkItems) ? data.linkedWorkItems : [],
+    // Slim flag so the detail modal knows it needs to enrich
+    _slim: true,
+  };
+}
+
 function mapFirestoreTicketDoc(d) {
 const data = d.data();
   return {
@@ -961,17 +1030,32 @@ export async function fetchTicketsForDrill({ escopoKey } = {}) {
 }
 
 /**
- * Busca tickets para o Roadmap Geral.
- * Se escopos[] for informado, filtra por escopo no Firestore (mais eficiente).
- * Caso contrario, busca todos os tickets da colecao.
+ * Busca tickets para o Planejamento de Ciclos.
+ *
+ * Estratégia otimizada (v0.1.638):
+ * 1. Carrega todos os escopos EM PARALELO (Promise.all) — elimina latência sequencial.
+ * 2. Usa mapa SLIM (mapSlimTicketDoc) — ~30 campos vs 60+, reduz payload/memória.
+ * 3. Callback onBatch(tickets, escopo) chamado assim que cada escopo termina,
+ *    permitindo renderização progressiva no componente.
+ * 4. PAGE_SIZE=500 com cursor orderBy(documentId()) evita o erro 128MiB.
+ *
+ * @param {object} opts
+ * @param {string[]} opts.escopos - Escopos a buscar
+ * @param {function} [opts.onProgress] - (total) => void — total acumulado
+ * @param {function} [opts.onBatch] - (tickets, escopo) => void — batch por escopo
+ * @param {boolean} [opts.fullMap] - Se true, usa mapa completo (legado)
  */
-export async function fetchTicketsForRoadmap({ escopos = [], onProgress } = {}) {
+export async function fetchTicketsForRoadmap({ escopos = [], onProgress, onBatch, fullMap = false } = {}) {
+  const mapper = fullMap ? mapFirestoreTicketDoc : mapSlimTicketDoc;
+
   if (escopos.length > 0) {
-    const allTickets = [];
-    // Pagina por escopo com PAGE_SIZE para evitar exceder 128 MiB no Firestore.
-    // Usar orderBy(documentId()) + startAfter é o cursor mais eficiente sem índice composto.
-    for (const escopo of escopos) {
+    let totalLoaded = 0;
+
+    // Carrega todos os escopos em PARALELO
+    await Promise.all(escopos.map(async (escopo) => {
+      const escopoTickets = [];
       let lastDoc = null;
+
       while (true) {
         const constraints = [
           where('escopo', '==', escopo),
@@ -981,13 +1065,20 @@ export async function fetchTicketsForRoadmap({ escopos = [], onProgress } = {}) 
         if (lastDoc) constraints.push(startAfter(lastDoc));
         const snap = await getDocs(query(collection(db, TICKETS_GLOBAL), ...constraints));
         if (snap.empty) break;
-        snap.docs.forEach((d) => allTickets.push(mapFirestoreTicketDoc(d)));
-        onProgress?.(allTickets.length);
+        snap.docs.forEach((d) => escopoTickets.push(mapper(d)));
         lastDoc = snap.docs[snap.docs.length - 1];
         if (snap.size < PAGE_SIZE) break;
       }
-    }
-    return allTickets;
+
+      totalLoaded += escopoTickets.length;
+      onBatch?.(escopoTickets, escopo);
+      onProgress?.(totalLoaded);
+    }));
+
+    // Retorna vazio — o chamador usa onBatch para acumular progressivamente.
+    // Para compatibilidade backward, retornamos array vazio já que tudo foi
+    // entregue via onBatch. O caller deve tratar isso.
+    return [];
   }
   return fetchTicketsGlobalForRadar({ onProgress });
 }

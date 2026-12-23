@@ -4,7 +4,7 @@ import {
   doc, updateDoc, arrayUnion, addDoc, serverTimestamp,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
-import { fetchTicketsForRoadmap, PRIORIDADE_INTERNA_OPTIONS } from '../services/operacaoRadarService';
+import { fetchTicketsForRoadmap, fetchTicketById, PRIORIDADE_INTERNA_OPTIONS } from '../services/operacaoRadarService';
 import { subscribeToCiclos, createCiclo, addTicketToCiclo, removeTicketFromCiclo } from '../services/cicloService';
 import { Plus, ChevronDown, ChevronRight, Filter, HelpCircle, Download, Clock, Save, Trash2, FileText } from 'lucide-react';
 import { WorkflowModal } from './WorkflowReferenceModal';
@@ -624,22 +624,52 @@ export default function PlanejamentoCiclo() {
     setShowEstimativa(f.showEstimativa ?? false);
   }, [savedViews]);
 
+  // Track how many escopos have finished loading for the progress indicator
+  const [loadedEscopos, setLoadedEscopos] = useState(0);
+  const totalEscopos = ESCOPOS_ALVO.length;
+
   useEffect(() => {
     let cancelled = false;
+    // Accumulator for progressive rendering — shared across parallel fetches
+    const accumulated = [];
+    setLoadedEscopos(0);
+
     async function load() {
       setLoading(true);
       setLoadError(null);
+
       try {
-        const [list, statsSnap] = await Promise.all([
-          fetchTicketsForRoadmap({ escopos: ESCOPOS_ALVO }),
-          getDoc(doc(db, 'operacao_stats', 'summary')),
-        ]);
+        // Load stats in parallel with tickets
+        const statsPromise = getDoc(doc(db, 'operacao_stats', 'summary'));
+
+        // Progressive ticket loading: onBatch fires as each escopo completes
+        await fetchTicketsForRoadmap({
+          escopos: ESCOPOS_ALVO,
+          onBatch: (batch, escopo) => {
+            if (cancelled) return;
+            accumulated.push(...batch);
+            // Flush to state after each escopo — user sees results progressively
+            const snapshot = [...accumulated];
+            setTickets(snapshot);
+            _cache.tickets = snapshot;
+            setLoadedEscopos(prev => prev + 1);
+            // Show content as soon as first escopo arrives
+            setLoading(false);
+          },
+        });
+
         if (!cancelled) {
-          if (!list || list.length === 0) {
+          if (accumulated.length === 0) {
             console.warn('[PlanejamentoCiclo] fetchTicketsForRoadmap retornou lista vazia');
           }
-          setTickets(list || []);
-          _cache.tickets = list || [];
+          // Ensure final state is consistent
+          const final = [...accumulated];
+          setTickets(final);
+          _cache.tickets = final;
+          setLoading(false);
+
+          // Handle stats
+          const statsSnap = await statsPromise;
           const statsData = statsSnap.exists() ? statsSnap.data() : null;
           if (statsData) {
             const rawTs = statsData?.lastSyncAt;
@@ -663,11 +693,11 @@ export default function PlanejamentoCiclo() {
         }
       } catch (e) {
         console.error('[PlanejamentoCiclo] erro ao carregar tickets:', e);
-        if (!cancelled) setLoadError(String(e?.message || e));
-        // Clear cache so next load retries
+        if (!cancelled) {
+          setLoadError(String(e?.message || e));
+          setLoading(false);
+        }
         _cache.tickets = null;
-      } finally {
-        if (!cancelled) setLoading(false);
       }
     }
     load();
@@ -1115,6 +1145,37 @@ export default function PlanejamentoCiclo() {
       setNewNome(''); setNewInicio(''); setNewFim(''); setShowNewCiclo(false);
     } finally { setCreating(false); }
   };
+
+  // ── Detail-on-demand: when opening modal, enrich slim ticket with full data ──
+  const handleTicketClick = useCallback(async (ticket) => {
+    // Show modal immediately with slim data for instant feedback
+    setSelectedTicket(ticket);
+    // If slim, fetch full data in background and update modal
+    if (ticket._slim) {
+      try {
+        const full = await fetchTicketById(ticket.issueKey || ticket.id);
+        if (full) {
+          setSelectedTicket(prev =>
+            prev && (prev.issueKey === ticket.issueKey || prev.id === ticket.id)
+              ? { ...full, _slim: false }
+              : prev
+          );
+          // Also update in-memory cache so subsequent opens are instant
+          setTickets(prev => {
+            const updated = prev.map(t =>
+              (t.issueKey || t.id) === (ticket.issueKey || ticket.id)
+                ? { ...full, _slim: false }
+                : t
+            );
+            _cache.tickets = updated;
+            return updated;
+          });
+        }
+      } catch (e) {
+        console.warn('[PlanejamentoCiclo] enrich slim ticket failed:', e);
+      }
+    }
+  }, []);
 
 const handleSaveField = useCallback(async (issueKey, field, value) => {
     // Atualiza selectedTicket imediatamente para exibição correta ao reabrir
@@ -1829,10 +1890,16 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
       )}
 
       {/* ── Loading / Error ──────────────────────────────────────────── */}
-      {loading && (
+      {loading && tickets.length === 0 && (
         <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray-10)' }}>
           <div style={{ marginBottom: 12 }}>Carregando tickets…</div>
           <div style={{ fontSize: 12, color: 'var(--gray-8)' }}>Buscando {ESCOPOS_ALVO.length} escopos em tickets_global...</div>
+        </div>
+      )}
+      {!loading && loadedEscopos < totalEscopos && tickets.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', marginBottom: 8, borderRadius: 8, background: 'rgba(99,102,241,0.07)', border: '1px solid rgba(99,102,241,0.2)', fontSize: 12, color: 'var(--indigo-11)' }}>
+          <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', border: '2px solid var(--indigo-9)', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} />
+          Carregando escopos adicionais… {loadedEscopos}/{totalEscopos} concluídos · {tickets.length.toLocaleString('pt-BR')} tickets disponíveis
         </div>
       )}
       {!loading && loadError && (
@@ -1867,7 +1934,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
         <>
           {/* Release management */}
           <div style={{ display: activeTab === 'release' ? 'block' : 'none' }}>
-            <GestaoReleaseTab tickets={filteredTickets} onTicketClick={setSelectedTicket} />
+            <GestaoReleaseTab tickets={filteredTickets} onTicketClick={handleTicketClick} />
           </div>
 
           {/* Workflow */}
@@ -1875,7 +1942,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
             <WorkflowTab
               filteredTickets={filteredTickets}
               escopoFilter={escopoFilter}
-              onTicketClick={setSelectedTicket}
+              onTicketClick={handleTicketClick}
               dateField={dateField}
               showEstimativa={showEstimativa}
             />
@@ -1892,7 +1959,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
           allTickets={enrichedTickets}
           onMoveToCiclo={(ticket, fromId, destId) => handleMoveToCiclo(ticket, fromId, destId)}
           onMoveToBacklog={(ticket, cicloId) => handleMoveToBacklog(ticket, cicloId)}
-          onTicketClick={setSelectedTicket}
+          onTicketClick={handleTicketClick}
           dateField={dateField}
           showEstimativa={showEstimativa}
         />
@@ -1949,7 +2016,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
                       ciclos={ciclos}
                       onMoveToCiclo={destId => handleMoveFromBacklog(t.issueKey || t.id, destId)}
                       onMoveToBacklog={() => {}}
-                      onTicketClick={setSelectedTicket}
+                      onTicketClick={handleTicketClick}
                       dateField={dateField}
                       showEstimativa={showEstimativa}
                       allTickets={enrichedTickets}
