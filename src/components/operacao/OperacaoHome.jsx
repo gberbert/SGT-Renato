@@ -921,13 +921,12 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
     if (geralStatusFilterInitialized.current) return;
     if (workflowStatuses.length === 0) return;
     if (geralStatusFilter.size > 0) { geralStatusFilterInitialized.current = true; return; }
-    const concluidoNomes = new Set(
-      workflowStatuses
-        .filter(ws => (ws.nivel || '').toUpperCase() === 'CONCLUIDO')
-        .map(ws => ws.nome)
-    );
+    // Default: only statuses in nível PENDENTE and EM ANDAMENTO
+    const activeNiveis = new Set(['PENDENTE', 'EM ANDAMENTO']);
     const defaultSet = new Set(
-      workflowStatuses.map(ws => ws.nome).filter(n => !concluidoNomes.has(n))
+      workflowStatuses
+        .filter(ws => activeNiveis.has((ws.nivel || '').toUpperCase()))
+        .map(ws => ws.nome)
     );
     if (defaultSet.size > 0) {
       setGeralStatusFilter(defaultSet);
@@ -1705,7 +1704,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                   // Smooth curve data for each responsavel
                                   const nttPoints = squadEntries.map(e => e.respCounts['NTT Data'] || 0);
                                   const cpflPoints = squadEntries.map(e => e.respCounts['CPFL'] || 0);
-                                  const W = 340; const H = 160; const BAR_W = Math.min(24, (W - 32) / squadEntries.length - 4);
+                                  const W = 340; const H = 140; const BAR_W = Math.min(10, (W - 32) / squadEntries.length - 3);
                                   const X_START = 16;
                                   const xPos = (i) => X_START + i * ((W - 32) / (squadEntries.length));
                                   const yPos = (v) => H - 24 - (v / maxSqTotal) * (H - 48);
