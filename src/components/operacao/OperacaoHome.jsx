@@ -1614,9 +1614,9 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                               {!geralChartCollapsed.donut && <Box style={{ padding: 20 }}>
                               <Flex align="center" gap="6" wrap="wrap">
                                 {/* SVG Donut + Legend below */}
-                                <Flex direction="column" align="center" style={{ flex: '0 0 220px', minWidth: 200 }}>
-                                <Box style={{ position: 'relative', width: 180, height: 180, flexShrink: 0 }}>
-                                  <svg width="180" height="180" viewBox="0 0 200 200">
+                                <Flex direction="column" align="center" style={{ flex: '0 0 260px', minWidth: 220 }}>
+                                <Box style={{ position: 'relative', width: 220, height: 220, flexShrink: 0 }}>
+                                  <svg width="220" height="220" viewBox="0 0 200 200">
                                     <circle cx={CX} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth={SW} />
                                     {segments.map(({ fila, dash, offset }) => (
                                       <circle key={fila} cx={CX} cy={CY} r={R} fill="none"
@@ -1714,14 +1714,14 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
                                               <Flex align="center" gap="2">
                                                 <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', minWidth: 60, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={sq}>{sq.length > 8 ? sq.slice(0, 7) + '…' : sq}</span>
-                                                <Box style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex' }}>
+                                                <Box style={{ flex: 1, height: 10, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex' }}>
                                                   {RESP_ORDER.map(resp => {
                                                     const c = respCounts[resp] || 0;
                                                     if (!c) return null;
                                                     return <Box key={resp} style={{ height: '100%', width: `${(c / total) * barW}%`, background: RESP_COLORS[resp] || '#888', flexShrink: 0 }} title={`${resp}: ${c}`} />;
                                                   })}
                                                 </Box>
-                                                <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.65)', minWidth: 28, textAlign: 'right', flexShrink: 0 }}>{total}</span>
+                                                <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', minWidth: 32, textAlign: 'right', flexShrink: 0 }}>{total}</span>
                                               </Flex>
                                             </button>
                                           );
