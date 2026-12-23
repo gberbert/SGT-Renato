@@ -38,6 +38,8 @@ import {
   PRIORIDADE_INTERNA_OPTIONS,
   normalizeEscopoKey,
 } from '../../services/operacaoRadarService';
+import { subscribeToWorkflowStatuses, subscribeToTicketClassificacoes } from '../../services/settingsService';
+import { GroupedMultiSelectFilter } from '../PlanejamentoCicloHelpers';
 import { stripNumericPrefix } from '../../utils/stripNumericPrefix';
 import './operacao-radar.css';
 
@@ -479,8 +481,6 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   const [geralEscopoFilter, setGeralEscopoFilter] = useState(() => new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']));
   // GERAL tab fila filter — NTT Data + CPFL pre-selected by default
   const [geralFilaFilter, setGeralFilaFilter] = useState(() => new Set(['NTT Data', 'CPFL']));
-  // GERAL tab grupoSuporte filter
-  const [geralGrupoSuporteFilter, setGeralGrupoSuporteFilter] = useState(() => new Set());
   // GERAL tab grupoSolucionador filter
   const [geralGrupoSolucionadorFilter, setGeralGrupoSolucionadorFilter] = useState(() => new Set());
   // GERAL tab squad filter
@@ -511,6 +511,13 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   const [selectedNaturezaFilter, setSelectedNaturezaFilter] = useState(() => new Set());
   const [progressHistoryMap, setProgressHistoryMap] = useState(null);
   const [progressHistoryLoading, setProgressHistoryLoading] = useState(false);
+  // workflow_statuses from Configurações > Workflow
+  const [workflowStatuses, setWorkflowStatuses] = useState([]);
+  // ticket_classificacoes for classification chart responsavel
+  const [ticketClassificacoesCatalog, setTicketClassificacoesCatalog] = useState([]);
+  // FILA ATENDIMENTO removed — constant empty set to avoid removing dozens of references
+  const geralGrupoSuporteFilter = useMemo(() => new Set(), []);
+  const setGeralGrupoSuporteFilter = useCallback(() => {}, []);
   // GERAL tab: expand/collapse for chart sections
   const [geralChartCollapsed, setGeralChartCollapsed] = useState({ donut: false, escopo: false, classif: false, status: false });
   const toggleGeralChart = (key) => setGeralChartCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
@@ -822,6 +829,44 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   // Auto-population was removed because it caused a race condition: sessionStorage-restored tickets
   // (partial, without DEMANDA) would populate the filter before the full global load completed,
   // permanently excluding DEMANDA active statuses from the GERAL view.
+
+  useEffect(() => { return subscribeToWorkflowStatuses(setWorkflowStatuses); }, []);
+  useEffect(() => { return subscribeToTicketClassificacoes(setTicketClassificacoesCatalog); }, []);
+
+  // Dynamic map: status nome → responsavel (from workflow_statuses registry)
+  const statusToFila = useMemo(() => {
+    const map = new Map();
+    workflowStatuses.forEach(ws => { if (ws.nome && ws.responsavel) map.set(ws.nome, ws.responsavel); });
+    return map;
+  }, [workflowStatuses]);
+
+  // Status grouped by nivel for the grouped filter combobox
+  const statusGroupsForFilter = useMemo(() => {
+    if (workflowStatuses.length === 0) return [];
+    const nivelMap = new Map();
+    workflowStatuses.forEach(ws => {
+      const nivel = ws.nivel || '(Sem nível)';
+      if (!nivelMap.has(nivel)) nivelMap.set(nivel, []);
+      nivelMap.get(nivel).push(ws.nome);
+    });
+    return [...nivelMap.entries()].map(([label, options]) => ({
+      label, options: options.sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    }));
+  }, [workflowStatuses]);
+
+  // Fila options: unique responsavel values from workflow_statuses
+  const filaOptionsFromWorkflow = useMemo(() => {
+    if (workflowStatuses.length === 0) return [];
+    const s = new Set(workflowStatuses.map(ws => ws.responsavel).filter(Boolean));
+    return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [workflowStatuses]);
+
+  // Classification → responsavel from ticket_classificacoes
+  const classifToResponsavel = useMemo(() => {
+    const map = new Map();
+    ticketClassificacoesCatalog.forEach(c => { if (c.classificacao && c.responsavel) map.set(c.classificacao, c.responsavel); });
+    return map;
+  }, [ticketClassificacoesCatalog]);
 
   // Auto-bootstrap on mount so GERAL totals load immediately
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1323,6 +1368,15 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                     const allIssueTypes = [...issueTypeCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
 
                     // Build filtered ticket list
+                    // statusToFila: dynamic map from workflow_statuses (available in closure)
+                    const getTicketFila = (t) => {
+                      const s = t.status ? String(t.status).trim() : '';
+                      // Priority: use dynamic map from workflow_statuses
+                      if (statusToFila.size > 0) return statusToFila.get(s) || '';
+                      // Fallback: static map
+                      const esc = String(t.escopo || '').toUpperCase();
+                      return (STATUS_FILA_BY_ESCOPO[esc] || new Map()).get(s) || '';
+                    };
                     const filteredTickets = hasTickets ? ticketsCache.filter(t => {
                       const esc = String(t.escopo || '').toUpperCase();
                       if (!geralEscopoFilter.has(esc === 'SOLICITACAO' ? 'SOLICITACAO' : esc)) return false;
@@ -1344,17 +1398,11 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                         if (!geralIssueTypeFilter.has(it)) return false;
                       }
                       if (geralFilaFilter.size > 0) {
-                        const escF = String(t.escopo || '').toUpperCase();
-                        const sF = t.status ? String(t.status).trim() : '';
-                        const filaMap = STATUS_FILA_BY_ESCOPO[escF] || new Map();
-                        const fila = filaMap.get(sF) || '';
+                        const fila = getTicketFila(t);
                         if (!geralFilaFilter.has(fila)) return false;
                       }
-                      if (geralGrupoSuporteFilter.size > 0) {
-                        const gs = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
-                        if (!geralGrupoSuporteFilter.has(gs)) return false;
-                      }
-                      if (geralGrupoSolucionadorFilter.size > 0) {
+                      // GRUPO SOLUCIONADOR: skip for DEMANDA escopo
+                      if (geralGrupoSolucionadorFilter.size > 0 && esc !== 'DEMANDA') {
                         const gs1 = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
                         const gs2 = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
                         if (!geralGrupoSolucionadorFilter.has(gs1) && !geralGrupoSolucionadorFilter.has(gs2)) return false;
@@ -1379,11 +1427,10 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                     const unifiedSorted = Object.entries(unifiedStatusMap).sort((a, b) => b[1] - a[1]);
                     const unifiedTotal = unifiedSorted.reduce((s, [, c]) => s + c, 0) || 1;
 
-                    const FILAS_OPTIONS = [
-                      { id: 'NTT Data', nome: 'NTT Data' },
-                      { id: 'CPFL', nome: 'CPFL' },
-                      { id: 'CPFL Prevista', nome: 'CPFL Prevista' },
-                    ];
+                    // Dynamic fila options from workflow_statuses; fallback to static
+                    const FILAS_OPTIONS = filaOptionsFromWorkflow.length > 0
+                      ? filaOptionsFromWorkflow.map(f => ({ id: f, nome: f }))
+                      : [{ id: 'NTT Data', nome: 'NTT Data' }, { id: 'CPFL', nome: 'CPFL' }, { id: 'CPFL Prevista', nome: 'CPFL Prevista' }];
                     // Status placeholder: show exclusion indicator when no manual filter
                     const statusExcluded = geralStatusFilter.size === 0;
                     const statusPlaceholder = statusExcluded
@@ -1425,14 +1472,24 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                             />
                           </Box>
                           <Box style={{ position: 'relative', flexShrink: 0 }}>
-                            <OperacaoMultiCombobox
-                              label="Status"
-                              placeholder={statusExcluded ? `Excl. ${GERAL_STATUS_EXCLUIDOS.size}` : `${geralStatusFilter.size} sel.`}
-                              options={allStatuses}
-                              selected={geralStatusFilter}
-                              onChange={setGeralStatusFilter}
-                              formatOption={(item) => item.nome}
-                            />
+                            {statusGroupsForFilter.length > 0 ? (
+                              <GroupedMultiSelectFilter
+                                groups={statusGroupsForFilter}
+                                selected={geralStatusFilter}
+                                onChange={setGeralStatusFilter}
+                                placeholder={statusExcluded ? `Status (excl. ${GERAL_STATUS_EXCLUIDOS.size})` : `${geralStatusFilter.size} status sel.`}
+                                maxWidth={220}
+                              />
+                            ) : (
+                              <OperacaoMultiCombobox
+                                label="Status"
+                                placeholder={statusExcluded ? `Excl. ${GERAL_STATUS_EXCLUIDOS.size}` : `${geralStatusFilter.size} sel.`}
+                                options={allStatuses}
+                                selected={geralStatusFilter}
+                                onChange={setGeralStatusFilter}
+                                formatOption={(item) => item.nome}
+                              />
+                            )}
                             {statusExcluded && (
                               <span style={{ position: 'absolute', top: -5, right: -5, fontSize: 9, fontWeight: 800, background: '#f59e0b', color: '#000', borderRadius: 99, padding: '1px 4px', pointerEvents: 'none', lineHeight: 1.3, zIndex: 1 }}>
                                 {GERAL_STATUS_EXCLUIDOS.size}

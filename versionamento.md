@@ -1,3 +1,13 @@
+## v0.1.640
+- Radar Operação — GERAL — melhorias nos filtros e gráficos:
+  - Filtro STATUS: multi-seleção agrupada por NÍVEL (do cadastro workflow_statuses em Configurações > Workflow); usa GroupedMultiSelectFilter; fallback para combobox simples quando cadastro vazio
+  - Filtro FILA: opções dinâmicas dos `responsavel` do cadastro workflow_statuses (em vez de lista fixa); fallback para NTT Data/CPFL/CPFL Prevista
+  - Filtro FILA ATENDIMENTO: removido da UI (grupoSuporte sempre empty set, sem impacto nos filtros)
+  - Filtro GRUPO SOLUCIONADOR: escopo DEMANDA excluído da filtragem por grupo solucionador (apenas PROBLEMAS, FAST, INCIDENTE, SOLICITACAO)
+  - Lógica de fila (`getTicketFila`): todos os gráficos e filtros usam `statusToFila` (mapa dinâmico de workflow_statuses) como prioridade; fallback para STATUS_FILA_BY_ESCOPO estático
+  - Computed memos: `statusToFila`, `statusGroupsForFilter`, `filaOptionsFromWorkflow`, `classifToResponsavel`
+  - Subscriptions: `subscribeToWorkflowStatuses` e `subscribeToTicketClassificacoes` adicionados ao componente
+
 ## v0.1.639
 - Radar Operação - mesmas otimizações arquiteturais aplicadas ao Planejamento de Ciclos:
   - `loadTicketsData` agora usa `fetchTicketsForRoadmap` com carregamento PARALELO (Promise.all) em vez de `fetchTicketsGlobalForRadar` (scan sequencial paginado)
