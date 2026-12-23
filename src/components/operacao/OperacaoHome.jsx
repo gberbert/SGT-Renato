@@ -1383,7 +1383,8 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                       if (!geralEscopoFilter.has(esc === 'SOLICITACAO' ? 'SOLICITACAO' : esc)) return false;
                       // Always exclude terminal/closed statuses (unless user explicitly selects them via status combobox)
                       const sRaw = t.status ? String(t.status).trim() : '';
-                      if (geralStatusFilter.size === 0 && GERAL_STATUS_EXCLUIDOS.has(sRaw)) return false;
+                      // If workflowStatuses not yet loaded, skip filtering (show all)
+                      // Once initialized from workflowStatuses, only the selected statuses pass
                       if (geralDateFrom || geralDateTo) {
                         const created = t.createdAt ? String(t.createdAt).slice(0, 10) : null;
                         if (!created) return false;
@@ -1545,19 +1546,20 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                               ✕ Limpar
                             </button>
                           )}
-                          {ticketsCacheLoading && (
-                            <Flex align="center" gap="6px" style={{ flexShrink: 0, padding: '4px 10px', borderRadius: 8, background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}>
-                              <Loader2 size={12} color="#818cf8" className="spin" />
-                              <span style={{ fontSize: 11, color: '#a5b4fc', fontWeight: 600 }}>
-                                {['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'].filter(e => loadedEscopos.has(e)).length}/5 escopos
+                          <Flex align="center" gap="6px" style={{ flexShrink: 0, padding: '4px 10px', borderRadius: 8, background: ticketsCacheLoading ? 'rgba(99,102,241,0.08)' : 'rgba(74,222,128,0.07)', border: `1px solid ${ticketsCacheLoading ? 'rgba(99,102,241,0.2)' : 'rgba(74,222,128,0.2)'}` }}>
+                            {ticketsCacheLoading ? (
+                              <>
+                                <Loader2 size={12} color="#818cf8" className="spin" />
+                                <span style={{ fontSize: 11, color: '#a5b4fc', fontWeight: 600 }}>
+                                  {['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'].filter(e => loadedEscopos.has(e)).length}/5 escopos carregando…
+                                </span>
+                              </>
+                            ) : (
+                              <span style={{ fontSize: 11, color: '#4ade80', fontWeight: 600 }}>
+                                ✓ {(Array.isArray(ticketsCache) ? ticketsCache.filter(t => ['PROBLEMAS','DEMANDA','DEMANDA FAST','INCIDENTE','SOLICITACAO'].includes(String(t.escopo||'').toUpperCase())).length : 0).toLocaleString('pt-BR')} tickets prontos
                               </span>
-                            </Flex>
-                          )}
-                          {!ticketsCacheLoading && ['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'].every(e => loadedEscopos.has(e)) && Array.isArray(ticketsCache) && (
-                            <span style={{ fontSize: 11, color: '#4ade80', fontWeight: 600, padding: '4px 10px', borderRadius: 8, background: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.2)', flexShrink: 0 }}>
-                              ✓ {ticketsCache.filter(t => ['PROBLEMAS','DEMANDA','DEMANDA FAST','INCIDENTE','SOLICITACAO'].includes(String(t.escopo||'').toUpperCase())).length.toLocaleString('pt-BR')} tickets
-                            </span>
-                          )}
+                            )}
+                          </Flex>
                         </Flex>
 
                         {/* Gráfico de barras verticais: Tickets Criados por Período */}
@@ -1609,8 +1611,9 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                 <span style={{ fontSize: 18, color: 'var(--gray-9)', marginLeft: 12 }}>{geralChartCollapsed.donut ? '▶' : '▼'}</span>
                               </Flex>
                               {!geralChartCollapsed.donut && <Box style={{ padding: 20 }}>
-                              <Flex align="center" gap="8" justify="center" wrap="wrap">
-                                {/* SVG Donut */}
+                              <Flex align="start" gap="4" wrap="wrap">
+                                {/* SVG Donut + Legend */}
+                                <Flex align="center" gap="8" justify="center" style={{ flex: '1 1 360px', minWidth: 320 }}>
                                 <Box style={{ position: 'relative', width: 200, height: 200, flexShrink: 0 }}>
                                   <svg width="200" height="200" viewBox="0 0 200 200">
                                     <circle cx={CX} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth={SW} />
@@ -1678,6 +1681,125 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                     );
                                   })}
                                 </Box>
+                                </Flex>
+                                {/* Squad area chart: stacked bars per squad colored by responsavel */}
+                                {(() => {
+                                  const RESP_COLORS = { 'NTT Data': '#3b82f6', 'CPFL': '#f97316', 'CPFL Prevista': '#f59e0b' };
+                                  // Compute per squad: NTT Data count + CPFL count
+                                  const squadRespData = {};
+                                  for (const t of filteredTickets) {
+                                    const sqNames = resolveTicketSquadNames(t, systems, squads);
+                                    const sqName = sqNames.length > 0 ? sqNames[0] : '(sem squad)';
+                                    const fila = getTicketFila(t) || 'Sem fila';
+                                    if (!squadRespData[sqName]) squadRespData[sqName] = {};
+                                    squadRespData[sqName][fila] = (squadRespData[sqName][fila] || 0) + 1;
+                                  }
+                                  const squadEntries = Object.entries(squadRespData)
+                                    .map(([sq, respCounts]) => ({ sq, total: Object.values(respCounts).reduce((a,b)=>a+b,0), respCounts }))
+                                    .filter(e => e.total > 0 && e.sq !== '(sem squad)')
+                                    .sort((a,b) => b.total - a.total)
+                                    .slice(0, 12);
+                                  if (squadEntries.length === 0) return null;
+                                  const maxSqTotal = squadEntries[0].total || 1;
+                                  const RESP_ORDER = ['NTT Data', 'CPFL', 'CPFL Prevista'];
+                                  // Smooth curve data for each responsavel
+                                  const nttPoints = squadEntries.map(e => e.respCounts['NTT Data'] || 0);
+                                  const cpflPoints = squadEntries.map(e => e.respCounts['CPFL'] || 0);
+                                  const W = 340; const H = 160; const BAR_W = Math.min(24, (W - 32) / squadEntries.length - 4);
+                                  const X_START = 16;
+                                  const xPos = (i) => X_START + i * ((W - 32) / (squadEntries.length));
+                                  const yPos = (v) => H - 24 - (v / maxSqTotal) * (H - 48);
+                                  const makePath = (points) => {
+                                    if (points.length < 2) return '';
+                                    const xs = points.map((_, i) => xPos(i) + BAR_W / 2);
+                                    const ys = points.map(v => yPos(v));
+                                    let d = `M${xs[0]},${ys[0]}`;
+                                    for (let i = 0; i < xs.length - 1; i++) {
+                                      const cpx = (xs[i] + xs[i+1]) / 2;
+                                      d += ` C${cpx},${ys[i]} ${cpx},${ys[i+1]} ${xs[i+1]},${ys[i+1]}`;
+                                    }
+                                    // close area
+                                    const areaD = d + ` L${xs[xs.length-1]},${H-24} L${xs[0]},${H-24} Z`;
+                                    return { line: d, area: areaD };
+                                  };
+                                  const nttPath = makePath(nttPoints);
+                                  const cpflPath = makePath(cpflPoints);
+                                  return (
+                                    <Box style={{ flex: '1 1 320px', minWidth: 280 }}>
+                                      <Text size="1" color="gray" style={{ display: 'block', marginBottom: 8, fontWeight: 600, letterSpacing: '0.06em' }}>POR SQUAD · RESPONSÁVEL</Text>
+                                      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible' }}>
+                                        {/* Grid lines */}
+                                        {[0.25, 0.5, 0.75, 1].map(r => (
+                                          <line key={r} x1={X_START} y1={yPos(maxSqTotal * r)} x2={W - X_START} y2={yPos(maxSqTotal * r)}
+                                            stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
+                                        ))}
+                                        {/* Stacked bars */}
+                                        {squadEntries.map((e, i) => {
+                                          const x = xPos(i);
+                                          let yOffset = H - 24;
+                                          return RESP_ORDER.map(resp => {
+                                            const count = e.respCounts[resp] || 0;
+                                            if (!count) return null;
+                                            const barH = (count / maxSqTotal) * (H - 48);
+                                            yOffset -= barH;
+                                            return (
+                                              <rect key={resp} x={x} y={yOffset} width={BAR_W} height={barH}
+                                                fill={RESP_COLORS[resp] || '#888'} opacity={0.7} rx={2}
+                                                style={{ cursor: 'pointer' }}
+                                                onClick={() => openDrillDirect(
+                                                  filteredTickets.filter(t => { const sq2 = resolveTicketSquadNames(t, systems, squads); return (sq2[0] || '(sem squad)') === e.sq && (getTicketFila(t) || '') === resp; }),
+                                                  `${e.sq} · ${resp}`
+                                                )}
+                                              >
+                                                <title>{e.sq} / {resp}: {count}</title>
+                                              </rect>
+                                            );
+                                          });
+                                        })}
+                                        {/* Area curves */}
+                                        {nttPath && (
+                                          <>
+                                            <path d={nttPath.area} fill="rgba(59,130,246,0.12)" />
+                                            <path d={nttPath.line} fill="none" stroke="#3b82f6" strokeWidth="2" strokeDasharray="4 2" opacity="0.8" />
+                                          </>
+                                        )}
+                                        {cpflPath && (
+                                          <>
+                                            <path d={cpflPath.area} fill="rgba(249,115,22,0.10)" />
+                                            <path d={cpflPath.line} fill="none" stroke="#f97316" strokeWidth="2" strokeDasharray="4 2" opacity="0.8" />
+                                          </>
+                                        )}
+                                        {/* Squad labels */}
+                                        {squadEntries.map((e, i) => (
+                                          <text key={i} x={xPos(i) + BAR_W / 2} y={H - 6} textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.4)"
+                                            style={{ cursor: 'pointer' }}
+                                            onClick={() => openDrillDirect(filteredTickets.filter(t => (resolveTicketSquadNames(t, systems, squads)[0] || '(sem squad)') === e.sq), `Squad: ${e.sq}`)}>
+                                            {e.sq.length > 8 ? e.sq.slice(0, 7) + '…' : e.sq}
+                                          </text>
+                                        ))}
+                                        {/* Total labels on top */}
+                                        {squadEntries.map((e, i) => (
+                                          <text key={i} x={xPos(i) + BAR_W / 2} y={yPos(e.total) - 4} textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.65)" fontWeight="700">
+                                            {e.total}
+                                          </text>
+                                        ))}
+                                      </svg>
+                                      {/* Legend */}
+                                      <Flex gap="3" mt="2" style={{ flexWrap: 'wrap' }}>
+                                        {RESP_ORDER.filter(r => squadEntries.some(e => e.respCounts[r])).map(resp => {
+                                          const total = squadEntries.reduce((s, e) => s + (e.respCounts[resp] || 0), 0);
+                                          return (
+                                            <Flex key={resp} align="center" gap="1">
+                                              <span style={{ width: 10, height: 10, borderRadius: 2, background: RESP_COLORS[resp], display: 'inline-block', flexShrink: 0 }} />
+                                              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>{resp}</span>
+                                              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginLeft: 2 }}>{total}</span>
+                                            </Flex>
+                                          );
+                                        })}
+                                      </Flex>
+                                    </Box>
+                                  );
+                                })()}
                               </Flex>
                               </Box>}
                             </Box>
