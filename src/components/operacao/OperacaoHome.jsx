@@ -1705,7 +1705,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                     </Box>
                                   );
                                 })()}
-                                {/* Aging distribution chart */}
+                                {/* Aging distribution chart with responsavel segmentation */}
                                 {(() => {
                                   const AGE_BUCKETS = [
                                     { label: '≤7d', max: 7, color: '#4ade80' },
@@ -1715,34 +1715,77 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                     { label: '181-365d', max: 365, color: '#ef4444' },
                                     { label: '>1 ano', max: Infinity, color: '#a855f7' },
                                   ];
+                                  const RESP_COLORS = { 'NTT Data': '#3b82f6', 'CPFL': '#f97316', 'CPFL Prevista': '#f59e0b' };
+                                  const RESP_ORDER = ['NTT Data', 'CPFL', 'CPFL Prevista'];
                                   const now = Date.now();
                                   const ageCounts = AGE_BUCKETS.map(() => 0);
+                                  const ageByResp = AGE_BUCKETS.map(() => ({ 'NTT Data': 0, 'CPFL': 0, 'CPFL Prevista': 0, 'Sem fila': 0 }));
                                   for (const t of filteredTickets) {
                                     const c = t.createdAt ? new Date(t.createdAt).getTime() : null;
                                     if (!c || isNaN(c)) continue;
                                     const ageDays = Math.floor((now - c) / 86400000);
+                                    const fila = getTicketFila(t) || 'Sem fila';
                                     for (let i = 0; i < AGE_BUCKETS.length; i++) {
                                       const prevMax = i === 0 ? 0 : AGE_BUCKETS[i-1].max;
                                       if (ageDays <= AGE_BUCKETS[i].max && ageDays > prevMax) {
-                                        ageCounts[i]++; break;
+                                        ageCounts[i]++;
+                                        if (ageByResp[i][fila] !== undefined) ageByResp[i][fila]++;
+                                        else ageByResp[i]['Sem fila'] = (ageByResp[i]['Sem fila'] || 0) + 1;
+                                        break;
                                       }
                                     }
                                   }
                                   const maxAge = Math.max(...ageCounts, 1);
                                   return (
-                                    <Box style={{ flex: '0 0 160px', minWidth: 140 }}>
-                                      <Text size="1" color="gray" style={{ display: 'block', marginBottom: 8, fontWeight: 600, letterSpacing: '0.06em' }}>AGING</Text>
-                                      <Box style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                                        {AGE_BUCKETS.map(({ label, color }, i) => (
-                                          <Flex key={label} align="center" gap="2">
-                                            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', minWidth: 48, flexShrink: 0 }}>{label}</span>
-                                            <Box style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
-                                              <Box style={{ height: '100%', width: `${(ageCounts[i] / maxAge) * 100}%`, background: color, borderRadius: 99 }} />
+                                    <Box style={{ flex: '0 0 220px', minWidth: 190 }}>
+                                      <Text size="1" color="gray" style={{ display: 'block', marginBottom: 8, fontWeight: 600, letterSpacing: '0.06em' }}>AGING · RESPONSÁVEL</Text>
+                                      <Box style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                                        {AGE_BUCKETS.map(({ label, color }, i) => {
+                                          const total = ageCounts[i];
+                                          if (total === 0) return (
+                                            <Flex key={label} align="center" gap="2">
+                                              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', minWidth: 52, flexShrink: 0 }}>{label}</span>
+                                              <Box style={{ flex: 1, height: 12, borderRadius: 3, background: 'rgba(255,255,255,0.04)' }} />
+                                              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', minWidth: 20, textAlign: 'right', flexShrink: 0 }}>0</span>
+                                            </Flex>
+                                          );
+                                          const barPct = (total / maxAge) * 100;
+                                          return (
+                                            <Box key={label}>
+                                              <Flex align="center" gap="2">
+                                                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', minWidth: 52, flexShrink: 0 }}>{label}</span>
+                                                <Box style={{ flex: 1, height: 14, borderRadius: 3, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex' }}>
+                                                  {RESP_ORDER.map(resp => {
+                                                    const c2 = ageByResp[i][resp] || 0;
+                                                    if (!c2) return null;
+                                                    const w = (c2 / total) * barPct;
+                                                    return <Box key={resp} style={{ height: '100%', width: `${w}%`, background: RESP_COLORS[resp], flexShrink: 0, opacity: 0.85 }} title={`${resp}: ${c2}`} />;
+                                                  })}
+                                                </Box>
+                                                <span style={{ fontSize: 10, fontWeight: 700, color: color, minWidth: 24, textAlign: 'right', flexShrink: 0 }}>{total}</span>
+                                              </Flex>
+                                              {/* Responsavel sub-totals */}
+                                              <Flex gap="2" mt="1" style={{ paddingLeft: 54 }}>
+                                                {RESP_ORDER.filter(r => ageByResp[i][r] > 0).map(resp => (
+                                                  <Flex key={resp} align="center" gap="1">
+                                                    <span style={{ width: 6, height: 6, borderRadius: 1, background: RESP_COLORS[resp], display: 'inline-block', flexShrink: 0 }} />
+                                                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>{ageByResp[i][resp]}</span>
+                                                  </Flex>
+                                                ))}
+                                              </Flex>
                                             </Box>
-                                            <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.65)', minWidth: 28, textAlign: 'right', flexShrink: 0 }}>{ageCounts[i]}</span>
+                                          );
+                                        })}
+                                      </Box>
+                                      {/* Legend */}
+                                      <Flex gap="2" mt="2" style={{ flexWrap: 'wrap' }}>
+                                        {RESP_ORDER.map(resp => (
+                                          <Flex key={resp} align="center" gap="1">
+                                            <span style={{ width: 7, height: 7, borderRadius: 1, background: RESP_COLORS[resp], display: 'inline-block', flexShrink: 0 }} />
+                                            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>{resp.replace('NTT Data', 'NTT').replace('CPFL Prevista', 'CPFLprev')}</span>
                                           </Flex>
                                         ))}
-                                      </Box>
+                                      </Flex>
                                     </Box>
                                   );
                                 })()}
