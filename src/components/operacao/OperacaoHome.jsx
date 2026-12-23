@@ -1293,8 +1293,8 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
             </RadixTabs.List>
           </RadixTabs.Root>
 
-          {/* ── GERAL Filter bar: rendered ABOVE tab content, only when GERAL is active ── */}
-          {activeEscopoTab === 'GERAL' && (() => {
+          {/* ── Filter bar: rendered ABOVE tab content for GERAL and OBSERVABILIDADE ── */}
+          {(activeEscopoTab === 'GERAL' || activeEscopoTab === 'OBSERVABILIDADE') && (() => {
             const hasTickets2 = Array.isArray(ticketsCache) && ticketsCache.length > 0;
             const geralKeys2 = new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO']);
             const sCounts2 = new Map(); const itCounts2 = new Map();
@@ -1523,118 +1523,6 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
 
                     return (
                       <>
-                        {/* Unified filter bar: date pill + combobox pills */}
-                        <Flex align="center" gap="8px" mt="3" style={{ flexWrap: 'wrap' }}>
-                          {/* Date pill */}
-                          <Flex align="center" gap="6px" style={{ padding: '9px 16px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.07)', minHeight: 38, flexShrink: 0 }}>
-                            <span style={{ fontSize: 13, flexShrink: 0 }}>📅</span>
-                            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', flexShrink: 0 }}>De</label>
-                            <input type="date" value={geralDateFrom} onChange={e => setGeralDateFrom(e.target.value)}
-                              style={{ fontSize: 12, border: 'none', background: 'transparent', color: 'var(--gray-12)', outline: 'none', cursor: 'pointer', colorScheme: 'dark', minWidth: 0 }} />
-                            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', flexShrink: 0 }}>Até</label>
-                            <input type="date" value={geralDateTo} onChange={e => setGeralDateTo(e.target.value)}
-                              style={{ fontSize: 12, border: 'none', background: 'transparent', color: 'var(--gray-12)', outline: 'none', cursor: 'pointer', colorScheme: 'dark', minWidth: 0 }} />
-                          </Flex>
-                          {/* Comboboxes with labels */}
-                          <Box style={{ position: 'relative', flexShrink: 0 }}>
-                            <OperacaoMultiCombobox
-                              label="Escopo"
-                              placeholder={geralEscopoFilter.size === 5 ? 'Todos' : `${geralEscopoFilter.size} sel.`}
-                              options={GERAL_ESCOPOS}
-                              selected={geralEscopoFilter}
-                              onChange={setGeralEscopoFilter}
-                              formatOption={(item) => item.nome}
-                            />
-                          </Box>
-                          <Box style={{ position: 'relative', flexShrink: 0 }}>
-                            {statusGroupsForFilter.length > 0 ? (
-                              <GroupedMultiSelectFilter
-                                groups={statusGroupsForFilter}
-                                selected={geralStatusFilter}
-                                onChange={setGeralStatusFilter}
-                                placeholder={statusExcluded ? `Status (excl. ${GERAL_STATUS_EXCLUIDOS.size})` : `${geralStatusFilter.size} status sel.`}
-                                maxWidth={220}
-                              />
-                            ) : (
-                              <OperacaoMultiCombobox
-                                label="Status"
-                                placeholder={statusExcluded ? `Excl. ${GERAL_STATUS_EXCLUIDOS.size}` : `${geralStatusFilter.size} sel.`}
-                                options={allStatuses}
-                                selected={geralStatusFilter}
-                                onChange={setGeralStatusFilter}
-                                formatOption={(item) => item.nome}
-                              />
-                            )}
-                            {statusExcluded && (
-                              <span style={{ position: 'absolute', top: -5, right: -5, fontSize: 9, fontWeight: 800, background: '#f59e0b', color: '#000', borderRadius: 99, padding: '1px 4px', pointerEvents: 'none', lineHeight: 1.3, zIndex: 1 }}>
-                                {GERAL_STATUS_EXCLUIDOS.size}
-                              </span>
-                            )}
-                          </Box>
-                          {allIssueTypes.length > 0 && (
-                            <Box style={{ position: 'relative', flexShrink: 0 }}>
-                              <OperacaoMultiCombobox
-                                label="Tipo"
-                                placeholder={geralIssueTypeFilter.size === 0 ? 'Todos' : `${geralIssueTypeFilter.size} sel.`}
-                                options={allIssueTypes}
-                                selected={geralIssueTypeFilter}
-                                onChange={setGeralIssueTypeFilter}
-                                formatOption={(item) => item.nome}
-                              />
-                            </Box>
-                          )}
-                          <Box style={{ position: 'relative', flexShrink: 0 }}>
-                            <OperacaoMultiCombobox
-                              label="Fila"
-                              placeholder={geralFilaFilter.size === 0 ? 'Todas' : `${geralFilaFilter.size} sel.`}
-                              options={FILAS_OPTIONS}
-                              selected={geralFilaFilter}
-                              onChange={setGeralFilaFilter}
-                              formatOption={(item) => item.nome}
-                            />
-                          </Box>
-                          {allGrupoSolucionador.length > 0 && (
-                            <GrupoSolucionadorPicker
-                              label="Grupo Solucionador"
-                              options={allGrupoSolucionador}
-                              selected={geralGrupoSolucionadorFilter}
-                              onChange={setGeralGrupoSolucionadorFilter}
-                            />
-                          )}
-                          {squadOptions.length > 0 && (
-                            <Box style={{ position: 'relative', flexShrink: 0 }}>
-                              <OperacaoMultiCombobox
-                                label="Squad"
-                                placeholder={geralSquadFilter.size === 0 ? 'Todas' : `${geralSquadFilter.size} sel.`}
-                                options={squadOptions}
-                                selected={geralSquadFilter}
-                                onChange={setGeralSquadFilter}
-                                formatOption={(item) => item.nome}
-                              />
-                            </Box>
-                          )}
-                          {hasAnyFilter && (
-                            <button type="button" onClick={() => { setGeralStatusFilter(new Set()); setGeralIssueTypeFilter(new Set()); setGeralEscopoFilter(new Set(['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'])); setGeralFilaFilter(new Set(['NTT Data', 'CPFL'])); setGeralGrupoSuporteFilter(new Set()); setGeralGrupoSolucionadorFilter(new Set()); setGeralSquadFilter(new Set()); setGeralDateFrom('2024-01-01'); setGeralDateTo(new Date().toISOString().slice(0, 10)); setGeralActiveEscopo(new Set()); }}
-                              style={{ fontSize: 13, fontWeight: 500, padding: '9px 16px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', flexShrink: 0, minHeight: 38, transition: 'background 0.15s' }}>
-                              ✕ Limpar
-                            </button>
-                          )}
-                          <Flex align="center" gap="6px" style={{ flexShrink: 0, padding: '4px 10px', borderRadius: 8, background: ticketsCacheLoading ? 'rgba(99,102,241,0.08)' : 'rgba(74,222,128,0.07)', border: `1px solid ${ticketsCacheLoading ? 'rgba(99,102,241,0.2)' : 'rgba(74,222,128,0.2)'}` }}>
-                            {ticketsCacheLoading ? (
-                              <>
-                                <Loader2 size={12} color="#818cf8" className="spin" />
-                                <span style={{ fontSize: 11, color: '#a5b4fc', fontWeight: 600 }}>
-                                  {['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO'].filter(e => loadedEscopos.has(e)).length}/5 escopos carregando…
-                                </span>
-                              </>
-                            ) : (
-                              <span style={{ fontSize: 11, color: '#4ade80', fontWeight: 600 }}>
-                                ✓ {(Array.isArray(ticketsCache) ? ticketsCache.filter(t => ['PROBLEMAS','DEMANDA','DEMANDA FAST','INCIDENTE','SOLICITACAO'].includes(String(t.escopo||'').toUpperCase())).length : 0).toLocaleString('pt-BR')} tickets prontos
-                              </span>
-                            )}
-                          </Flex>
-                        </Flex>
-
                         {/* Gráfico de barras verticais: Tickets Criados por Período */}
                         <OperacaoTicketsByPeriodChart
                           filteredTickets={filteredTickets}

@@ -21,43 +21,104 @@ const WINDOW = 30;
 const PROJ = 30;
 const EC = { 'PROBLEMAS': '#ff4d4f', 'DEMANDA FAST': '#ff9f43', 'DEMANDA': '#3b82f6', 'INCIDENTE': '#2ecc71', 'SOLICITACAO': '#00c2ff' };
 
-function ProjChart({ backlog, avgIn, avgOut }) {
-  const W = 580; const H = 180; const PL = 50; const PR = 24; const PT = 20; const PB = 36;
+// Split timeline chart: left=past 30d (actual), right=future 30d (projected)
+// Grouped bars per week: cyan=criados, green=concluídos; future is lighter
+function SplitTimelineChart({ tickets, avgIn, avgOut }) {
+  const today = new Date();
+  const W = 700; const H = 220; const PL = 44; const PR = 20; const PT = 24; const PB = 40;
   const cW = W - PL - PR; const cH = H - PT - PB;
-  const pts = [];
-  for (let d = 0; d <= PROJ; d++) pts.push({ d, v: Math.max(0, backlog + d * avgIn - d * avgOut) });
-  const mx = Math.max(...pts.map(p => p.v), 1);
-  const xS = d => PL + (d / PROJ) * cW;
-  const yS = v => PT + cH - (v / mx) * cH;
-  let lp = ''; let ap = '';
-  pts.forEach((p, i) => {
-    const x = xS(p.d); const y = yS(p.v);
-    if (i === 0) { lp += `M${x},${y}`; ap += `M${xS(0)},${PT + cH} L${x},${y}`; }
-    else { lp += ` L${x},${y}`; ap += ` L${x},${y}`; }
-  });
-  ap += ` L${xS(PROJ)},${PT + cH} Z`;
-  const fv = pts[pts.length - 1].v;
-  const tc = fv <= backlog ? '#4ade80' : '#f87171';
-  const yCl = yS(backlog);
+  const fmtMonth = (d) => { const mn = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez']; return mn[d.getMonth()]+'/'+String(d.getFullYear()).slice(2); };
+
+  // Build weekly buckets for past 30 days (actual data)
+  const pastWeeks = [];
+  for (let w = 3; w >= 0; w--) {
+    const end = new Date(today); end.setDate(today.getDate() - w * 7);
+    const start = new Date(end); start.setDate(end.getDate() - 7);
+    const startStr = start.toISOString().slice(0, 10);
+    const endStr = end.toISOString().slice(0, 10);
+    let criados = 0; let concluidos = 0;
+    for (const t of tickets) {
+      const d = t.createdAt ? t.createdAt.slice(0, 10) : null;
+      if (d && d >= startStr && d < endStr) criados++;
+      const dc = [t.dataConclusao, t.dataFimDesenvolvimento, t.resolvedAt].find(x => x);
+      const ds = dc ? String(dc).slice(0, 10) : null;
+      if (ds && ds >= startStr && ds < endStr) {
+        const s = (t.status || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (s.includes('concluido') || s.includes('fechad') || s.includes('resolvid')) concluidos++;
+      }
+    }
+    pastWeeks.push({ label: fmtMonth(end), criados, concluidos, projected: false });
+  }
+
+  // Build weekly buckets for future 30 days (projected)
+  const futureWeeks = [];
+  for (let w = 1; w <= 4; w++) {
+    const criados = Math.round(avgIn * 7);
+    const concluidos = Math.round(avgOut * 7);
+    const d = new Date(today); d.setDate(today.getDate() + w * 7);
+    futureWeeks.push({ label: fmtMonth(d), criados, concluidos, projected: true });
+  }
+
+  const allWeeks = [...pastWeeks, ...futureWeeks];
+  const maxV = Math.max(...allWeeks.flatMap(w => [w.criados, w.concluidos]), 1);
+  const nBuckets = allWeeks.length; // 8 weeks
+  const bucketW = cW / nBuckets;
+  const barW = Math.min(18, (bucketW - 8) / 2);
+  const xBucket = (i) => PL + i * bucketW;
+  const yS = (v) => PT + cH - (v / maxV) * cH;
+
   return (
     <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible' }}>
-      <defs>
-        <linearGradient id="pg2" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={tc} stopOpacity="0.25" />
-          <stop offset="100%" stopColor={tc} stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      {[0.25, 0.5, 0.75, 1].map(r => <line key={r} x1={PL} y1={yS(mx * r)} x2={W - PR} y2={yS(mx * r)} stroke="rgba(255,255,255,0.05)" strokeWidth="1" strokeDasharray="4 2" />)}
-      {[0, 0.5, 1].map(r => <text key={r} x={PL - 6} y={yS(mx * r) + 4} textAnchor="end" fontSize="10" fill="rgba(255,255,255,0.4)">{fN(Math.round(mx * r))}</text>)}
-      <line x1={PL} y1={yCl} x2={W - PR} y2={yCl} stroke="rgba(255,255,255,0.18)" strokeWidth="1" strokeDasharray="6 3" />
-      <text x={PL + 4} y={yCl - 4} fontSize="9" fill="rgba(255,255,255,0.35)">Hoje: {fN(Math.round(backlog))}</text>
-      <path d={ap} fill="url(#pg2)" />
-      <path d={lp} fill="none" stroke={tc} strokeWidth="2" />
-      <circle cx={xS(0)} cy={yS(backlog)} r="5" fill={tc} />
-      <circle cx={xS(PROJ)} cy={yS(fv)} r="4" fill={tc} />
-      <text x={xS(PROJ) + 6} y={yS(fv) + 4} fontSize="11" fill={tc} fontWeight="700">{fN(Math.round(fv))}</text>
+      {/* Grid lines */}
+      {[0.25, 0.5, 0.75, 1].map(r => (
+        <line key={r} x1={PL} y1={yS(maxV * r)} x2={W - PR} y2={yS(maxV * r)} stroke="rgba(255,255,255,0.05)" strokeWidth="1" strokeDasharray="4 2" />
+      ))}
+      {/* Y labels */}
+      {[0, 0.5, 1].map(r => (
+        <text key={r} x={PL - 5} y={yS(maxV * r) + 4} textAnchor="end" fontSize="10" fill="rgba(255,255,255,0.4)">{fN(Math.round(maxV * r))}</text>
+      ))}
+      {/* TODAY vertical line (between bucket 3 and 4) */}
+      <line x1={PL + 4 * bucketW} y1={PT - 6} x2={PL + 4 * bucketW} y2={PT + cH}
+        stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" strokeDasharray="4 2" />
+      <text x={PL + 4 * bucketW} y={PT - 10} textAnchor="middle" fontSize="10" fill="rgba(255,255,255,0.5)" fontWeight="700">HOJE</text>
+      {/* Past label */}
+      <text x={PL + 2 * bucketW} y={PT - 10} textAnchor="middle" fontSize="9" fill="rgba(255,255,255,0.3)">◀ últimos 30 dias (real)</text>
+      {/* Future label */}
+      <text x={PL + 6 * bucketW} y={PT - 10} textAnchor="middle" fontSize="9" fill="rgba(255,255,255,0.3)">próximos 30 dias (projeção) ▶</text>
+      {/* Bars */}
+      {allWeeks.map(({ label, criados, concluidos, projected }, i) => {
+        const x = xBucket(i) + (bucketW - barW * 2 - 2) / 2;
+        const opacity = projected ? 0.45 : 0.85;
+        const hC = (criados / maxV) * cH;
+        const hCo = (concluidos / maxV) * cH;
+        return (
+          <g key={i}>
+            {/* Criados bar (cyan) */}
+            {criados > 0 && (
+              <>
+                <rect x={x} y={yS(criados)} width={barW} height={hC} fill="#22d3ee" opacity={opacity} rx="2" />
+                {criados >= 2 && <text x={x + barW / 2} y={yS(criados) - 3} textAnchor="middle" fontSize="9" fill={projected ? 'rgba(34,211,238,0.5)' : '#22d3ee'} fontWeight="600">{criados}</text>}
+              </>
+            )}
+            {/* Concluídos bar (green) */}
+            {concluidos > 0 && (
+              <>
+                <rect x={x + barW + 2} y={yS(concluidos)} width={barW} height={hCo} fill="#4ade80" opacity={opacity} rx="2" />
+                {concluidos >= 2 && <text x={x + barW + 2 + barW / 2} y={yS(concluidos) - 3} textAnchor="middle" fontSize="9" fill={projected ? 'rgba(74,222,128,0.5)' : '#4ade80'} fontWeight="600">{concluidos}</text>}
+              </>
+            )}
+          </g>
+        );
+      })}
+      {/* X axis */}
       <line x1={PL} y1={PT + cH} x2={W - PR} y2={PT + cH} stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
-      {[0, 7, 14, 21, 30].map(d => <text key={d} x={xS(d)} y={PT + cH + 14} textAnchor="middle" fontSize="10" fill="rgba(255,255,255,0.4)">{d === 0 ? 'Hoje' : `+${d}d`}</text>)}
+      {/* X labels (every 2 weeks) */}
+      {allWeeks.map(({ label, projected }, i) => (
+        <text key={i} x={xBucket(i) + bucketW / 2} y={PT + cH + 14} textAnchor="middle" fontSize="9"
+          fill={projected ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.5)'}>
+          {i % 2 === 0 ? label : ''}
+        </text>
+      ))}
     </svg>
   );
 }
@@ -155,18 +216,20 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
           ))}
         </Flex>
 
-        {/* Pipeline Projection Chart */}
+        {/* Split Timeline Chart */}
         <Box style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: '16px 12px 8px' }}>
           <Flex align="center" justify="between" mb="2">
             <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-              Projeção Pipeline — próximos {PROJ} dias
+              Linha do Tempo — real (últimos {WINDOW}d) × projeção (próximos {PROJ}d)
             </Text>
-            <Text size="1" color="gray">baseado na cadência dos últimos {WINDOW} dias</Text>
           </Flex>
-          <ProjChart backlog={totalOpen} avgIn={gIn} avgOut={gOut} />
-          <Flex gap="4" mt="2" justify="center">
-            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: '50%', background: tc, display: 'inline-block' }} /><Text size="1" color="gray">Pipeline projetado</Text></Flex>
-            <Flex align="center" gap="1"><span style={{ width: 20, height: 2, background: 'rgba(255,255,255,0.18)', display: 'inline-block' }} /><Text size="1" color="gray">Nível atual</Text></Flex>
+          <SplitTimelineChart tickets={tickets} avgIn={gIn} avgOut={gOut} />
+          <Flex gap="4" mt="1" justify="center">
+            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', display: 'inline-block' }} /><Text size="1" color="gray">Criados (real)</Text></Flex>
+            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', display: 'inline-block' }} /><Text size="1" color="gray">Concluídos (real)</Text></Flex>
+            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', opacity: 0.45, display: 'inline-block' }} /><Text size="1" color="gray">Criados (proj.)</Text></Flex>
+            <Flex align="center" gap="1"><span style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', opacity: 0.45, display: 'inline-block' }} /><Text size="1" color="gray">Concluídos (proj.)</Text></Flex>
+            <Flex align="center" gap="1"><span style={{ width: 20, height: 2, background: 'rgba(255,255,255,0.3)', display: 'inline-block', borderTop: '2px dashed rgba(255,255,255,0.3)' }} /><Text size="1" color="gray">Hoje</Text></Flex>
           </Flex>
         </Box>
       </Box>
