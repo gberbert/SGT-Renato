@@ -1683,10 +1683,10 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                   })}
                                 </Box>
                                 </Flex>
-                                {/* Squad area chart: stacked bars per squad colored by responsavel */}
+                                {/* Squad horizontal bar chart: each row = squad, bar segmented by responsavel */}
                                 {(() => {
                                   const RESP_COLORS = { 'NTT Data': '#3b82f6', 'CPFL': '#f97316', 'CPFL Prevista': '#f59e0b' };
-                                  // Compute per squad: NTT Data count + CPFL count
+                                  const RESP_ORDER = ['NTT Data', 'CPFL', 'CPFL Prevista'];
                                   const squadRespData = {};
                                   for (const t of filteredTickets) {
                                     const sqNames = resolveTicketSquadNames(t, systems, squads);
@@ -1699,107 +1699,42 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                     .map(([sq, respCounts]) => ({ sq, total: Object.values(respCounts).reduce((a,b)=>a+b,0), respCounts }))
                                     .filter(e => e.total > 0 && e.sq !== '(sem squad)')
                                     .sort((a,b) => b.total - a.total)
-                                    .slice(0, 12);
+                                    .slice(0, 10);
                                   if (squadEntries.length === 0) return null;
-                                  const maxSqTotal = squadEntries[0].total || 1;
-                                  const RESP_ORDER = ['NTT Data', 'CPFL', 'CPFL Prevista'];
-                                  // Smooth curve data for each responsavel
-                                  const nttPoints = squadEntries.map(e => e.respCounts['NTT Data'] || 0);
-                                  const cpflPoints = squadEntries.map(e => e.respCounts['CPFL'] || 0);
-                                  const W = 340; const H = 140; const BAR_W = Math.min(10, (W - 32) / squadEntries.length - 3);
-                                  const X_START = 16;
-                                  const xPos = (i) => X_START + i * ((W - 32) / (squadEntries.length));
-                                  const yPos = (v) => H - 24 - (v / maxSqTotal) * (H - 48);
-                                  const makePath = (points) => {
-                                    if (points.length < 2) return '';
-                                    const xs = points.map((_, i) => xPos(i) + BAR_W / 2);
-                                    const ys = points.map(v => yPos(v));
-                                    let d = `M${xs[0]},${ys[0]}`;
-                                    for (let i = 0; i < xs.length - 1; i++) {
-                                      const cpx = (xs[i] + xs[i+1]) / 2;
-                                      d += ` C${cpx},${ys[i]} ${cpx},${ys[i+1]} ${xs[i+1]},${ys[i+1]}`;
-                                    }
-                                    // close area
-                                    const areaD = d + ` L${xs[xs.length-1]},${H-24} L${xs[0]},${H-24} Z`;
-                                    return { line: d, area: areaD };
-                                  };
-                                  const nttPath = makePath(nttPoints);
-                                  const cpflPath = makePath(cpflPoints);
+                                  const maxTotal = squadEntries[0].total || 1;
                                   return (
-                                    <Box style={{ flex: '1 1 320px', minWidth: 280 }}>
+                                    <Box style={{ flex: '1 1 240px', minWidth: 200 }}>
                                       <Text size="1" color="gray" style={{ display: 'block', marginBottom: 8, fontWeight: 600, letterSpacing: '0.06em' }}>POR SQUAD · RESPONSÁVEL</Text>
-                                      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible' }}>
-                                        {/* Grid lines */}
-                                        {[0.25, 0.5, 0.75, 1].map(r => (
-                                          <line key={r} x1={X_START} y1={yPos(maxSqTotal * r)} x2={W - X_START} y2={yPos(maxSqTotal * r)}
-                                            stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
-                                        ))}
-                                        {/* Stacked bars */}
-                                        {squadEntries.map((e, i) => {
-                                          const x = xPos(i);
-                                          let yOffset = H - 24;
-                                          return RESP_ORDER.map(resp => {
-                                            const count = e.respCounts[resp] || 0;
-                                            if (!count) return null;
-                                            const barH = (count / maxSqTotal) * (H - 48);
-                                            yOffset -= barH;
-                                            return (
-                                              <rect key={resp} x={x} y={yOffset} width={BAR_W} height={barH}
-                                                fill={RESP_COLORS[resp] || '#888'} opacity={0.7} rx={2}
-                                                style={{ cursor: 'pointer' }}
-                                                onClick={() => openDrillDirect(
-                                                  filteredTickets.filter(t => { const sq2 = resolveTicketSquadNames(t, systems, squads); return (sq2[0] || '(sem squad)') === e.sq && (getTicketFila(t) || '') === resp; }),
-                                                  `${e.sq} · ${resp}`
-                                                )}
-                                              >
-                                                <title>{e.sq} / {resp}: {count}</title>
-                                              </rect>
-                                            );
-                                          });
-                                        })}
-                                        {/* Area curves — subtle dashed */}
-                                        {nttPath && (
-                                          <>
-                                            <path d={nttPath.area} fill="rgba(59,130,246,0.08)" />
-                                            <path d={nttPath.line} fill="none" stroke="#3b82f6" strokeWidth="1" strokeDasharray="3 3" opacity="0.5" />
-                                          </>
-                                        )}
-                                        {cpflPath && (
-                                          <>
-                                            <path d={cpflPath.area} fill="rgba(249,115,22,0.07)" />
-                                            <path d={cpflPath.line} fill="none" stroke="#f97316" strokeWidth="1" strokeDasharray="3 3" opacity="0.5" />
-                                          </>
-                                        )}
-                                        {/* Squad labels */}
-                                        {squadEntries.map((e, i) => (
-                                          <text key={i} x={xPos(i) + BAR_W / 2} y={H - 6} textAnchor="middle" fontSize="7" fill="rgba(255,255,255,0.35)"
-                                            style={{ cursor: 'pointer' }}
-                                            onClick={() => openDrillDirect(filteredTickets.filter(t => (resolveTicketSquadNames(t, systems, squads)[0] || '(sem squad)') === e.sq), `Squad: ${e.sq}`)}>
-                                            {e.sq.length > 7 ? e.sq.slice(0, 6) + '…' : e.sq}
-                                          </text>
-                                        ))}
-                                        {/* Total labels — small, inside/above bar */}
-                                        {squadEntries.map((e, i) => {
-                                          const topY = yPos(e.total);
-                                          const barHeight = (H - 24) - topY;
-                                          // If bar is tall enough, render total inside; otherwise above
-                                          const inside = barHeight > 14;
+                                      <Box style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                        {squadEntries.map(({ sq, total, respCounts }) => {
+                                          const barW = (total / maxTotal) * 100;
                                           return (
-                                            <text key={i} x={xPos(i) + BAR_W / 2} y={inside ? topY + 10 : topY - 2}
-                                              textAnchor="middle" fontSize="7" fill={inside ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.5)'} fontWeight="600">
-                                              {e.total}
-                                            </text>
+                                            <button key={sq} type="button" disabled={drillLoading}
+                                              onClick={() => openDrillDirect(filteredTickets.filter(t => (resolveTicketSquadNames(t, systems, squads)[0] || '(sem squad)') === sq), `Squad: ${sq}`)}
+                                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+                                              <Flex align="center" gap="2">
+                                                <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', minWidth: 60, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={sq}>{sq.length > 8 ? sq.slice(0, 7) + '…' : sq}</span>
+                                                <Box style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex' }}>
+                                                  {RESP_ORDER.map(resp => {
+                                                    const c = respCounts[resp] || 0;
+                                                    if (!c) return null;
+                                                    return <Box key={resp} style={{ height: '100%', width: `${(c / total) * barW}%`, background: RESP_COLORS[resp] || '#888', flexShrink: 0 }} title={`${resp}: ${c}`} />;
+                                                  })}
+                                                </Box>
+                                                <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.65)', minWidth: 28, textAlign: 'right', flexShrink: 0 }}>{total}</span>
+                                              </Flex>
+                                            </button>
                                           );
                                         })}
-                                      </svg>
+                                      </Box>
                                       {/* Legend */}
                                       <Flex gap="3" mt="2" style={{ flexWrap: 'wrap' }}>
                                         {RESP_ORDER.filter(r => squadEntries.some(e => e.respCounts[r])).map(resp => {
                                           const total = squadEntries.reduce((s, e) => s + (e.respCounts[resp] || 0), 0);
                                           return (
                                             <Flex key={resp} align="center" gap="1">
-                                              <span style={{ width: 10, height: 10, borderRadius: 2, background: RESP_COLORS[resp], display: 'inline-block', flexShrink: 0 }} />
-                                              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>{resp}</span>
+                                              <span style={{ width: 8, height: 8, borderRadius: 2, background: RESP_COLORS[resp], display: 'inline-block', flexShrink: 0 }} />
+                                              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{resp}</span>
                                               <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginLeft: 2 }}>{total}</span>
                                             </Flex>
                                           );
