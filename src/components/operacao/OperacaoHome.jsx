@@ -15,6 +15,7 @@ import { db } from '../../firebase';
 import DemandaDetailsModal from './DemandaDetailsModal';
 import OperacaoProgressHistoryTable from './OperacaoProgressHistoryTable';
 import OperacaoMultiCombobox from './OperacaoMultiCombobox';
+import GrupoSolucionadorPicker from './GrupoSolucionadorPicker';
 import OperacaoDateRangeFilter from './OperacaoDateRangeFilter';
 import OperacaoEscopoTimelineChart from './OperacaoEscopoTimelineChart';
 import OperacaoEfficiencyChart from './OperacaoEfficiencyChart';
@@ -1471,17 +1472,12 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                             </Box>
                           )}
                           {allGrupoSolucionador.length > 0 && (
-                            <Box style={{ position: 'relative', flexShrink: 0 }}>
-                              <OperacaoMultiCombobox
-                                label="Grupo Solucionador"
-                                placeholder={geralGrupoSolucionadorFilter.size === 0 ? 'Todos' : `${geralGrupoSolucionadorFilter.size} sel.`}
-                                options={allGrupoSolucionador}
-                                selected={geralGrupoSolucionadorFilter}
-                                onChange={setGeralGrupoSolucionadorFilter}
-                                formatOption={(item) => item.nome}
-                                formatMeta={(item) => item.contratoNome ? `📋 ${item.contratoNome}` : ''}
-                              />
-                            </Box>
+                            <GrupoSolucionadorPicker
+                              label="Grupo Solucionador"
+                              options={allGrupoSolucionador}
+                              selected={geralGrupoSolucionadorFilter}
+                              onChange={setGeralGrupoSolucionadorFilter}
+                            />
                           )}
                           {squadOptions.length > 0 && (
                             <Box style={{ position: 'relative', flexShrink: 0 }}>
