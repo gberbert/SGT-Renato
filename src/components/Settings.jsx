@@ -124,6 +124,8 @@ const Settings = ({ userRole = 'admin' }) => {
   const [systemsSortDir, setSystemsSortDir] = useState('asc');
   const [grupoTicketCounts, setGrupoTicketCounts] = useState(new Map());
   const [loadingGrupoTickets, setLoadingGrupoTickets] = useState(false);
+  const [loadingStepMsg, setLoadingStepMsg] = useState('');
+  const [loadingProgress, setLoadingProgress] = useState({ current: 0, total: 0, step: '' });
   const [gruposViewFilter, setGruposViewFilter] = useState('');
   const [gruposViewSquadFilter, setGruposViewSquadFilter] = useState(new Set());
   const [gruposViewSortField, setGruposViewSortField] = useState('nome');
@@ -1580,10 +1582,15 @@ const Settings = ({ userRole = 'admin' }) => {
 
                 const handleLoadTickets = async () => {
                   setLoadingGrupoTickets(true);
+                  setLoadingProgress({ current: 0, total: 0, step: '' });
+                  const catalogRows = Object.values(grupoMap);
                   try {
                     const result = new Map();
                     // Step 1: count per grupo from systems catalog
-                    await Promise.all(Object.values(grupoMap).map(async (row) => {
+                    setLoadingStepMsg(`Passo 1/3 — Contando tickets dos ${catalogRows.length} grupos cadastrados...`);
+                    setLoadingProgress({ current: 0, total: catalogRows.length, step: '1' });
+                    let done1 = 0;
+                    await Promise.all(catalogRows.map(async (row) => {
                       const g = row.nome;
                       const totalSnap = await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g)));
                       const total = totalSnap.data().count;
@@ -1593,19 +1600,29 @@ const Settings = ({ userRole = 'admin' }) => {
                         catch { escopoCounts[esc] = 0; }
                       }));
                       result.set(g, { total, escopos: escopoCounts, isOrphan: false });
+                      done1 += 1;
+                      setLoadingProgress({ current: done1, total: catalogRows.length, step: '1' });
                     }));
-                    // Step 2: discover groups in tickets_global NOT in systems catalog
-                    // Use a limited sample scan to discover unique grupoSolucionador values (avoids full collection read)
-                    try {
-                      const systemGrupoNames = new Set(Object.keys(grupoMap));
-                      const orphanNames = new Set();
-                      // Sample up to 3000 docs to discover new group names
-                      const ticketSnap = await getDocs(query(collection(db, 'tickets_global'), limit(3000)));
-                      ticketSnap.docs.forEach(d => {
-                        const g = d.data().grupoSolucionador || '';
-                        if (g && !systemGrupoNames.has(g)) orphanNames.add(g);
-                      });
-                      // Step 3: count per orphan grupo (using getCountFromServer - server-side, no large reads)
+                    // Persist Step 1 results immediately so user sees them
+                    setGrupoTicketCounts(new Map(result));
+
+                    // Step 2: discover groups in tickets_global NOT in catalog (limited scan)
+                    setLoadingStepMsg('Passo 2/3 — Buscando grupos não cadastrados em sistemas (amostra de 3000 tickets)...');
+                    setLoadingProgress({ current: 0, total: 3000, step: '2' });
+                    const systemGrupoNames = new Set(Object.keys(grupoMap));
+                    const orphanNames = new Set();
+                    const ticketSnap = await getDocs(query(collection(db, 'tickets_global'), limit(3000)));
+                    setLoadingProgress({ current: ticketSnap.size, total: 3000, step: '2' });
+                    ticketSnap.docs.forEach(d => {
+                      const g = d.data().grupoSolucionador || '';
+                      if (g && !systemGrupoNames.has(g)) orphanNames.add(g);
+                    });
+
+                    // Step 3: count per orphan grupo
+                    if (orphanNames.size > 0) {
+                      setLoadingStepMsg(`Passo 3/3 — Contando tickets de ${orphanNames.size} grupo(s) não cadastrado(s)...`);
+                      setLoadingProgress({ current: 0, total: orphanNames.size, step: '3' });
+                      let done3 = 0;
                       await Promise.all([...orphanNames].map(async (g) => {
                         const totalSnap = await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g)));
                         const total = totalSnap.data().count;
@@ -1615,15 +1632,18 @@ const Settings = ({ userRole = 'admin' }) => {
                           catch { escopoCounts[esc] = 0; }
                         }));
                         result.set(g, { total, escopos: escopoCounts, isOrphan: true });
+                        done3 += 1;
+                        setLoadingProgress({ current: done3, total: orphanNames.size, step: '3' });
                       }));
-                    } catch (orphanErr) {
-                      console.warn('Não foi possível carregar grupos órfãos:', orphanErr);
-                      // Continue without orphan groups - catalog groups already loaded
+                    } else {
+                      setLoadingStepMsg('Passo 3/3 — Nenhum grupo órfão encontrado na amostra.');
                     }
-                    setGrupoTicketCounts(result);
+                    setGrupoTicketCounts(new Map(result));
+                    setLoadingStepMsg(`Concluído! ${catalogRows.length} grupos cadastrados + ${orphanNames.size} não cadastrados`);
                   } catch (e) {
                     console.error('Erro ao carregar tickets:', e);
-                    alert('Erro ao carregar contagens de tickets. Verifique o console.');
+                    setLoadingStepMsg(`Erro: ${e.message || 'verifique o console'}`);
+                    alert('Erro ao carregar contagens de tickets: ' + (e.message || 'verifique o console'));
                   } finally {
                     setLoadingGrupoTickets(false);
                   }
@@ -1678,20 +1698,49 @@ const Settings = ({ userRole = 'admin' }) => {
                 return (
                   <>
                     {/* Header bar */}
-                    <Flex justify="between" align="center" mb="3">
+                    <Flex justify="between" align="center" mb="2">
                       <Box>
                         <Text as="h2" size="4" weight="bold">📊 Grupos & Tickets</Text>
                         <Text color="gray" as="p" size="2">Grupos de suporte — sistemas, squads e contagem de tickets por escopo (via aggregation queries).</Text>
                       </Box>
                       <Flex gap="2">
-                        <Button size="2" variant="soft" color="gray" onClick={handleExportGrupos} disabled={!loaded}>
+                        <Button size="2" variant="soft" color="gray" onClick={handleExportGrupos} disabled={!loaded || loadingGrupoTickets}>
                           <Download size={14} /> Exportar XLSX
                         </Button>
-                        <Button size="2" variant="soft" color="indigo" onClick={handleLoadTickets} disabled={loadingGrupoTickets}>
+                        <Button size="2" variant="soft" color={loadingGrupoTickets ? 'gray' : 'indigo'} onClick={handleLoadTickets} disabled={loadingGrupoTickets}>
                           {loadingGrupoTickets ? <Loader2 size={14} className="spinner-icon" /> : '🔄'} {loaded ? 'Recarregar' : 'Carregar Tickets'}
                         </Button>
                       </Flex>
                     </Flex>
+
+                    {/* Progress bar */}
+                    {(loadingGrupoTickets || loadingStepMsg) && (
+                      <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: 'var(--gray-2)', border: '1px solid var(--gray-4)' }}>
+                        <Flex align="center" gap="2" mb="1">
+                          {loadingGrupoTickets && <Loader2 size={12} className="spinner-icon" />}
+                          <Text size="1" weight="bold" style={{ color: loadingStepMsg.startsWith('Erro') ? 'var(--red-11)' : loadingStepMsg.startsWith('Concluído') ? 'var(--green-11)' : 'var(--accent-11)' }}>
+                            {loadingStepMsg}
+                          </Text>
+                        </Flex>
+                        {loadingProgress.total > 0 && loadingGrupoTickets && (
+                          <div style={{ background: 'var(--gray-4)', borderRadius: 999, height: 6, overflow: 'hidden' }}>
+                            <div style={{
+                              height: '100%',
+                              borderRadius: 999,
+                              background: loadingProgress.step === '1' ? 'var(--indigo-9)' : loadingProgress.step === '2' ? 'var(--amber-9)' : 'var(--orange-9)',
+                              width: `${Math.min(100, Math.round((loadingProgress.current / loadingProgress.total) * 100))}%`,
+                              transition: 'width 0.3s ease',
+                            }} />
+                          </div>
+                        )}
+                        {loadingProgress.total > 0 && loadingGrupoTickets && (
+                          <Text size="1" color="gray" style={{ display: 'block', marginTop: 2 }}>
+                            {loadingProgress.current} / {loadingProgress.total}
+                            {loadingProgress.step === '2' ? ' docs lidos' : ' grupos'}
+                          </Text>
+                        )}
+                      </div>
+                    )}
 
                     {/* Filters */}
                     <Flex gap="2" wrap="wrap" mb="3" align="center">
