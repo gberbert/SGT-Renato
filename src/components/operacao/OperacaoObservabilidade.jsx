@@ -198,25 +198,20 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
       const avgR = slice.reduce((s, x) => s + x.concluidos, 0) / slice.length;
       return { ...d, trendCriados: Math.round(avgC), trendConcluidos: Math.round(avgR) };
     });
-    // ── Running backlog per period (anchor = globalProj.totalOpen at today) ──
-    const anchor = globalProj.totalOpen;
-    const histItems = withTrends.filter(d => !d.projected);
-    const projItems = withTrends.filter(d => d.projected);
-    const histBacklogs = new Array(histItems.length);
-    let rb = anchor;
-    for (let i = histItems.length - 1; i >= 0; i--) {
-      histBacklogs[i] = Math.max(0, rb);
-      rb -= (histItems[i].criados - histItems[i].concluidos - histItems[i].cancelados);
+    // ── Running backlog: forward cumulative (Anteriores → história → projeção) ──
+    // backlog[i] = backlog[i-1] + criados[i] - concluidos[i] - cancelados[i]
+    // This gives: Anteriores=sum_antes, Set=Ant+criadosSet-concSet, ... Dez=totalOpen ✓
+    let runFwd = 0;
+    // Map key → backlog value forward
+    const fwdMap = new Map();
+    // Process in order: pre-bucket first, then hist, then proj
+    const orderedAll = withTrends; // already in order: pre + hist + proj
+    for (const d of orderedAll) {
+      runFwd += (d.criados - d.concluidos - d.cancelados);
+      runFwd = Math.max(0, runFwd);
+      fwdMap.set(d.key, runFwd);
     }
-    // rb is now the backlog BEFORE history window (pre-bucket anchor)
-    const preBacklog = Math.max(0, rb);
-    let pb = anchor;
-    const projBacklogs = projItems.map(d => { pb += (d.criados - d.concluidos - d.cancelados); return Math.max(0, pb); });
-    let hi2 = 0; let pi2 = 0;
-    return withTrends.map(d => ({
-      ...d,
-      backlog: d.isPre ? preBacklog : (!d.projected ? histBacklogs[hi2++] : projBacklogs[pi2++]),
-    }));
+    return withTrends.map(d => ({ ...d, backlog: fwdMap.get(d.key) ?? 0 }));
   }, [tickets, allTickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);
