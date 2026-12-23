@@ -179,12 +179,26 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
     const combined = [...realSorted, ...uniqueFutureData];
     // Compute 3-period moving average for trend lines
     const W = 3;
-    return combined.map((d, i) => {
+    const withTrends = combined.map((d, i) => {
       const slice = combined.slice(Math.max(0, i - W + 1), i + 1);
       const avgC = slice.reduce((s, x) => s + x.criados, 0) / slice.length;
       const avgR = slice.reduce((s, x) => s + x.concluidos, 0) / slice.length;
       return { ...d, trendCriados: Math.round(avgC), trendConcluidos: Math.round(avgR) };
     });
+    // ── Running backlog per period (anchor = globalProj.totalOpen at today) ──
+    const anchor = globalProj.totalOpen;
+    const histItems = withTrends.filter(d => !d.projected);
+    const projItems = withTrends.filter(d => d.projected);
+    const histBacklogs = new Array(histItems.length);
+    let rb = anchor;
+    for (let i = histItems.length - 1; i >= 0; i--) {
+      histBacklogs[i] = Math.max(0, rb);
+      rb -= (histItems[i].criados - histItems[i].concluidos - histItems[i].cancelados);
+    }
+    let pb = anchor;
+    const projBacklogs = projItems.map(d => { pb += (d.criados - d.concluidos - d.cancelados); return Math.max(0, pb); });
+    let hi2 = 0; let pi2 = 0;
+    return withTrends.map(d => ({ ...d, backlog: !d.projected ? histBacklogs[hi2++] : projBacklogs[pi2++] }));
   }, [tickets, allTickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);
@@ -363,6 +377,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', flexShrink: 0 }} /><Text size="1" color="gray">Criados</Text></Flex>
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', flexShrink: 0 }} /><Text size="1" color="gray">Concluídos</Text></Flex>
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#f97316', flexShrink: 0 }} /><Text size="1" color="gray">Cancelados</Text></Flex>
+                <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(251,191,36,0.3)', border: '1px solid rgba(251,191,36,0.6)', flexShrink: 0 }} /><Text size="1" color="gray">Backlog</Text></Flex>
                 <Flex align="center" gap="2"><div style={{ width: 20, height: 2, background: 'rgba(255,255,255,0.4)', flexShrink: 0, borderTop: '1.5px dashed rgba(255,255,255,0.4)' }} /><Text size="1" color="gray">Hoje</Text></Flex>
               </div>
             </Box>
@@ -392,21 +407,32 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                     <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }}
                       angle={totalBuckets > 8 ? -35 : 0} textAnchor={totalBuckets > 8 ? 'end' : 'middle'} interval={0} />
-                    <YAxis tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }} allowDecimals={false} />
+                    <YAxis yAxisId="left" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }} allowDecimals={false} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fill: 'rgba(251,191,36,0.6)', fontSize: 9 }} allowDecimals={false} width={45} />
                     <RTooltip content={<ChartTip />} />
-                    <ReferenceLine
+                    <ReferenceLine yAxisId="left"
                       x={labelBucket(todayBucketKey, groupBy)}
                       stroke="#00f7ff" strokeWidth={2}
                       label={{ value: 'HOJE', position: 'insideTopRight', fontSize: 10, fill: '#00f7ff', fontWeight: 700 }}
                     />
+                    {/* Backlog acumulado — eixo direito */}
+                    <Bar yAxisId="right" dataKey="backlog" name="Backlog acumulado" radius={[2,2,0,0]} maxBarSize={28}
+                      shape={(props) => {
+                        const { x, y, width, height } = props;
+                        const isProj = props.projected;
+                        return <rect x={x} y={y} width={width} height={height} rx={2} ry={2} fill={isProj ? 'rgba(251,191,36,0.15)' : 'rgba(251,191,36,0.25)'} stroke="rgba(251,191,36,0.4)" strokeWidth={1} />;
+                      }}>
+                      <LabelList dataKey="backlog"
+                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={7} fontWeight={600} fill="rgba(251,191,36,0.75)">{fN(value)}</text>; }} />
+                    </Bar>
                     {/* Area trend lines (moving average) */}
-                    <Area type="monotone" dataKey="trendCriados" name="Tendência Criados"
+                    <Area yAxisId="left" type="monotone" dataKey="trendCriados" name="Tendência Criados"
                       stroke="#22d3ee" strokeWidth={1.5} strokeDasharray="4 2" fill="url(#gradTrendC)"
                       dot={false} activeDot={false} legendType="none" />
-                    <Area type="monotone" dataKey="trendConcluidos" name="Tendência Concluídos"
+                    <Area yAxisId="left" type="monotone" dataKey="trendConcluidos" name="Tendência Concluídos"
                       stroke="#4ade80" strokeWidth={1.5} strokeDasharray="4 2" fill="url(#gradTrendR)"
                       dot={false} activeDot={false} legendType="none" />
-                    <Bar dataKey="criados" name="Criados" radius={[3,3,0,0]} maxBarSize={28}
+                    <Bar yAxisId="left" dataKey="criados" name="Criados" radius={[3,3,0,0]} maxBarSize={28}
                       shape={(props) => {
                         const { x, y, width, height } = props;
                         const isProj = props.projected;
@@ -415,7 +441,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                       <LabelList dataKey="criados"
                         content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 3} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#22d3ee'}>{fN(value)}</text>; }} />
                     </Bar>
-                    <Bar dataKey="concluidos" name="Concluídos" radius={[3,3,0,0]} maxBarSize={28}
+                    <Bar yAxisId="left" dataKey="concluidos" name="Concluídos" radius={[3,3,0,0]} maxBarSize={28}
                       shape={(props) => {
                         const { x, y, width, height } = props;
                         const isProj = props.projected;
@@ -424,7 +450,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                       <LabelList dataKey="concluidos"
                         content={(lProps) => { const { x, y, width, value, index } = lProps; if (!value) return null; const isProj = chartData[index]?.projected; return <text x={+x + +width/2} y={+y - 3} textAnchor="middle" fontSize={8} fontWeight={600} fill={isProj ? '#c084fc' : '#4ade80'}>{fN(value)}</text>; }} />
                     </Bar>
-                    <Bar dataKey="cancelados" name="Cancelados" radius={[3,3,0,0]} maxBarSize={28}
+                    <Bar yAxisId="left" dataKey="cancelados" name="Cancelados" radius={[3,3,0,0]} maxBarSize={28}
                       shape={(props) => {
                         const { x, y, width, height } = props;
                         return <rect x={x} y={y} width={width} height={height} rx={3} ry={3} fill="#f97316" opacity={0.8} />;
