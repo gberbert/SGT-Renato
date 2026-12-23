@@ -24,16 +24,8 @@ import {
 const TICKETS_GLOBAL = 'tickets_global';
 
 // Module-level cache: persists across navigation (component unmount/remount)
-// v2: bump version to invalidate stale cache that lacks 'classificacao' field
-const _CACHE_VERSION = 2;
-const _cache = { tickets: null, lastSyncAt: null, totalTickets: null, _v: _CACHE_VERSION };
-// Invalidate cache if it was populated before classificacao was added to mapFirestoreTicketDoc
-if (_cache._v !== _CACHE_VERSION) {
-  _cache.tickets = null;
-  _cache.lastSyncAt = null;
-  _cache.totalTickets = null;
-  _cache._v = _CACHE_VERSION;
-}
+// Always start with null — cache is populated on first successful load
+const _cache = { tickets: null, lastSyncAt: null, totalTickets: null };
 
 const DATE_FIELDS_TO_LOG = new Set([
   'dataFimDesenvolvimento',
@@ -520,7 +512,9 @@ export default function PlanejamentoCiclo() {
   const [ciclos, setCiclos] = useState([]);
   const [squads, setSquads] = useState([]);
   const [systems, setSystems] = useState([]);
-  const [loading, setLoading] = useState(() => !_cache.tickets);
+  const [loading, setLoading] = useState(() => !_cache.tickets || _cache.tickets.length === 0);
+  const [loadError, setLoadError] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [lastSyncAt, setLastSyncAt] = useState(() => _cache.lastSyncAt);
   const [totalTickets, setTotalTickets] = useState(() => _cache.totalTickets);
 
@@ -636,44 +630,52 @@ export default function PlanejamentoCiclo() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      // Only show loading spinner if no cached data
-      if (!_cache.tickets) setLoading(true);
+      setLoading(true);
+      setLoadError(null);
       try {
         const [list, statsSnap] = await Promise.all([
           fetchTicketsForRoadmap({ escopos: ESCOPOS_ALVO }),
           getDoc(doc(db, 'operacao_stats', 'summary')),
         ]);
         if (!cancelled) {
-          setTickets(list);
-          _cache.tickets = list;
-          const statsData = statsSnap.data();
-          const rawTs = statsData?.lastSyncAt;
-          if (rawTs) {
-            let d = null;
-            if (typeof rawTs.toDate === 'function') d = rawTs.toDate();
-            else if (rawTs._seconds) d = new Date(Number(rawTs._seconds) * 1000);
-            else if (rawTs.seconds) d = new Date(Number(rawTs.seconds) * 1000);
-            else d = new Date(rawTs);
-            if (d && !Number.isNaN(d.getTime())) {
-              setLastSyncAt(d);
-              _cache.lastSyncAt = d;
-            }
+          if (!list || list.length === 0) {
+            console.warn('[PlanejamentoCiclo] fetchTicketsForRoadmap retornou lista vazia');
           }
-          const total = statsData?.totalTicketsExact ?? statsData?.totalTickets ?? null;
-          if (total != null) {
-            setTotalTickets(Number(total));
-            _cache.totalTickets = Number(total);
+          setTickets(list || []);
+          _cache.tickets = list || [];
+          const statsData = statsSnap.exists() ? statsSnap.data() : null;
+          if (statsData) {
+            const rawTs = statsData?.lastSyncAt;
+            if (rawTs) {
+              let d = null;
+              if (typeof rawTs.toDate === 'function') d = rawTs.toDate();
+              else if (rawTs._seconds) d = new Date(Number(rawTs._seconds) * 1000);
+              else if (rawTs.seconds) d = new Date(Number(rawTs.seconds) * 1000);
+              else d = new Date(rawTs);
+              if (d && !Number.isNaN(d.getTime())) {
+                setLastSyncAt(d);
+                _cache.lastSyncAt = d;
+              }
+            }
+            const total = statsData?.totalTicketsExact ?? statsData?.totalTickets ?? null;
+            if (total != null) {
+              setTotalTickets(Number(total));
+              _cache.totalTickets = Number(total);
+            }
           }
         }
       } catch (e) {
         console.error('[PlanejamentoCiclo] erro ao carregar tickets:', e);
+        if (!cancelled) setLoadError(String(e?.message || e));
+        // Clear cache so next load retries
+        _cache.tickets = null;
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [retryCount]);
 
   useEffect(() => {
     getDocs(query(collection(db, 'squads'), orderBy('createdAt', 'desc')))
@@ -1771,9 +1773,38 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
         </div>
       )}
 
-      {/* ── Loading ──────────────────────────────────────────────────── */}
+      {/* ── Loading / Error ──────────────────────────────────────────── */}
       {loading && (
-        <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray-10)' }}>Carregando tickets…</div>
+        <div style={{ textAlign: 'center', padding: 40, color: 'var(--gray-10)' }}>
+          <div style={{ marginBottom: 12 }}>Carregando tickets…</div>
+          <div style={{ fontSize: 12, color: 'var(--gray-8)' }}>Buscando {ESCOPOS_ALVO.length} escopos em tickets_global...</div>
+        </div>
+      )}
+      {!loading && loadError && (
+        <div style={{ padding: '16px 20px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', marginBottom: 16 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: '#f87171', marginBottom: 6 }}>Erro ao carregar tickets</div>
+          <div style={{ fontSize: 12, color: '#fca5a5', fontFamily: 'monospace' }}>{loadError}</div>
+          <button
+            onClick={() => { _cache.tickets = null; setLoadError(null); setRetryCount(c => c + 1); }}
+            style={{ marginTop: 10, padding: '6px 14px', borderRadius: 7, border: '1px solid rgba(239,68,68,0.5)', background: 'rgba(239,68,68,0.15)', color: '#f87171', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+          >
+            🔄 Tentar novamente
+          </button>
+        </div>
+      )}
+      {!loading && !loadError && tickets.length === 0 && (
+        <div style={{ padding: '16px 20px', borderRadius: 10, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)', marginBottom: 16 }}>
+          <div style={{ fontSize: 13, color: '#fbbf24', fontWeight: 600 }}>⚠ Nenhum ticket carregado</div>
+          <div style={{ fontSize: 12, color: 'var(--gray-10)', marginTop: 4 }}>
+            A coleção tickets_global pode estar vazia ou os escopos [{ESCOPOS_ALVO.join(', ')}] não possuem documentos.
+          </div>
+          <button
+            onClick={() => { _cache.tickets = null; setTickets([]); setRetryCount(c => c + 1); }}
+            style={{ marginTop: 10, padding: '6px 14px', borderRadius: 7, border: '1px solid rgba(251,191,36,0.4)', background: 'rgba(251,191,36,0.1)', color: '#fbbf24', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+          >
+            🔄 Recarregar
+          </button>
+        </div>
       )}
 
       {/* ── Tab content — all tabs stay mounted, CSS hides inactive ones ── */}
