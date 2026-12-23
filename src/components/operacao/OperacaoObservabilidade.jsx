@@ -169,10 +169,23 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
       cursor.setDate(cursor.getDate() + (groupBy === 'week' ? 7 : groupBy === 'quarter' ? 90 : 30));
     }
 
+    // ── Pre-bucket: sum all tickets created before history window ──────────
+    const preBucket = { key: '__pre__', label: 'Anteriores', criados: 0, concluidos: 0, cancelados: 0, projected: false, isPre: true };
+    for (const t of tickets) {
+      const dc = pd(t.createdAt);
+      if (!dc || isoStr(dc) >= pastStartStr) continue;
+      preBucket.criados++;
+      const fullT = cohortMap.get(t.issueKey) || t;
+      if (isConcluidoTicket(fullT)) preBucket.concluidos++;
+      else if (isCanceladoTicket(fullT)) preBucket.cancelados++;
+    }
+
     // Combine: sort real data, then future (skip future buckets already in real data)
     const realSorted = [...buckets.entries()]
       .sort(([a],[b]) => a.localeCompare(b))
       .map(([k, v]) => ({ key: k, label: labelBucket(k, groupBy), criados: v.criados, concluidos: v.concluidos, cancelados: v.cancelados, projected: false }));
+    // Add pre-bucket at the start if it has data
+    if (preBucket.criados > 0) realSorted.unshift(preBucket);
     // De-duplicate: remove future buckets that already exist in realSorted
     const realKeys = new Set(realSorted.map(r => r.key));
     const uniqueFutureData = futureData.filter(f => !realKeys.has(f.key));
@@ -195,10 +208,15 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
       histBacklogs[i] = Math.max(0, rb);
       rb -= (histItems[i].criados - histItems[i].concluidos - histItems[i].cancelados);
     }
+    // rb is now the backlog BEFORE history window (pre-bucket anchor)
+    const preBacklog = Math.max(0, rb);
     let pb = anchor;
     const projBacklogs = projItems.map(d => { pb += (d.criados - d.concluidos - d.cancelados); return Math.max(0, pb); });
     let hi2 = 0; let pi2 = 0;
-    return withTrends.map(d => ({ ...d, backlog: !d.projected ? histBacklogs[hi2++] : projBacklogs[pi2++] }));
+    return withTrends.map(d => ({
+      ...d,
+      backlog: d.isPre ? preBacklog : (!d.projected ? histBacklogs[hi2++] : projBacklogs[pi2++]),
+    }));
   }, [tickets, allTickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);
@@ -206,34 +224,41 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
   // ── Timeline: all backlog tickets by createdAt granularity ───────────────
   const timelineData = useMemo(() => {
     const counts = new Map();
+    const concludedCounts = new Map();
+    // Build lookup for concluded status
+    const cohortSrc = allTickets && allTickets.length > 0 ? allTickets : tickets;
+    const cohortM2 = new Map();
+    for (const t of cohortSrc) { if (t.issueKey) cohortM2.set(t.issueKey, t); }
+
+    const getKey = (dc) => {
+      if (timelineGran === 'day') return isoStr(dc);
+      if (timelineGran === 'month') return `${dc.getFullYear()}-${String(dc.getMonth()+1).padStart(2,'0')}`;
+      return String(dc.getFullYear());
+    };
+    const getLabel = (key) => {
+      if (timelineGran === 'month') { const [y,m]=key.split('-'); return `${MN[+m-1]}/${y.slice(2)}`; }
+      if (timelineGran === 'day') { const [,m,d]=key.split('-'); return `${d}/${m}`; }
+      return key;
+    };
+    // Count from active tickets (criados bar)
     for (const t of tickets) {
       const dc = pd(t.createdAt);
       if (!dc) continue;
-      let key;
-      if (timelineGran === 'day') {
-        key = isoStr(dc); // YYYY-MM-DD
-      } else if (timelineGran === 'month') {
-        key = `${dc.getFullYear()}-${String(dc.getMonth()+1).padStart(2,'0')}`;
-      } else {
-        key = String(dc.getFullYear());
-      }
+      const key = getKey(dc);
       counts.set(key, (counts.get(key) || 0) + 1);
+      // Check if this ticket is concluded/cancelled in cohort
+      const fullT = cohortM2.get(t.issueKey) || t;
+      if (isConcluidoTicket(fullT) || isCanceladoTicket(fullT)) {
+        concludedCounts.set(key, (concludedCounts.get(key) || 0) + 1);
+      }
     }
     const sorted = [...counts.entries()].sort(([a],[b]) => a.localeCompare(b));
-    // For day view, limit to last 180 days to avoid overload
     const limited = timelineGran === 'day' ? sorted.slice(-180) : sorted;
-    return limited.map(([key, count]) => {
-      let label = key;
-      if (timelineGran === 'month') {
-        const [y, m] = key.split('-');
-        label = `${MN[+m-1]}/${y.slice(2)}`;
-      } else if (timelineGran === 'day') {
-        const [, m, d] = key.split('-');
-        label = `${d}/${m}`;
-      }
-      return { key, label, count };
-    });
-  }, [tickets, timelineGran]);
+    return limited.map(([key, count]) => ({
+      key, label: getLabel(key), count,
+      concluded: concludedCounts.get(key) || 0,
+    }));
+  }, [tickets, allTickets, timelineGran, isConcluidoTicket, isCanceladoTicket]);
 
   // ── Per-escopo stats ──────────────────────────────────────────────────────
   const escopoStats = useMemo(() => ['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'].map(esc => {
@@ -377,7 +402,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', flexShrink: 0 }} /><Text size="1" color="gray">Criados</Text></Flex>
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', flexShrink: 0 }} /><Text size="1" color="gray">Concluídos</Text></Flex>
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#f97316', flexShrink: 0 }} /><Text size="1" color="gray">Cancelados</Text></Flex>
-                <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(251,191,36,0.3)', border: '1px solid rgba(251,191,36,0.6)', flexShrink: 0 }} /><Text size="1" color="gray">Backlog</Text></Flex>
+                <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: 'rgba(234,179,8,0.45)', border: '1px solid #eab308', flexShrink: 0 }} /><Text size="1" color="gray">Backlog</Text></Flex>
                 <Flex align="center" gap="2"><div style={{ width: 20, height: 2, background: 'rgba(255,255,255,0.4)', flexShrink: 0, borderTop: '1.5px dashed rgba(255,255,255,0.4)' }} /><Text size="1" color="gray">Hoje</Text></Flex>
               </div>
             </Box>
@@ -415,15 +440,18 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                       stroke="#00f7ff" strokeWidth={2}
                       label={{ value: 'HOJE', position: 'insideTopRight', fontSize: 10, fill: '#00f7ff', fontWeight: 700 }}
                     />
-                    {/* Backlog acumulado — eixo direito */}
+                    {/* Horizontal reference at current backlog level (right axis) */}
+                    <ReferenceLine yAxisId="right" y={totalOpen} stroke="#eab308" strokeWidth={1.5} strokeDasharray="6 3"
+                      label={{ value: `BL ${fN(totalOpen)}`, position: 'insideTopRight', fontSize: 9, fill: '#eab308', fontWeight: 700 }} />
+                    {/* Backlog acumulado — eixo direito, coral vibrante */}
                     <Bar yAxisId="right" dataKey="backlog" name="Backlog acumulado" radius={[2,2,0,0]} maxBarSize={28}
                       shape={(props) => {
                         const { x, y, width, height } = props;
                         const isProj = props.projected;
-                        return <rect x={x} y={y} width={width} height={height} rx={2} ry={2} fill={isProj ? 'rgba(251,191,36,0.15)' : 'rgba(251,191,36,0.25)'} stroke="rgba(251,191,36,0.4)" strokeWidth={1} />;
+                        return <rect x={x} y={y} width={width} height={height} rx={2} ry={2} fill={isProj ? 'rgba(234,179,8,0.2)' : 'rgba(234,179,8,0.45)'} stroke="#eab308" strokeWidth={1.5} />;
                       }}>
                       <LabelList dataKey="backlog"
-                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={7} fontWeight={600} fill="rgba(251,191,36,0.75)">{fN(value)}</text>; }} />
+                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={7} fontWeight={700} fill="#eab308">{fN(value)}</text>; }} />
                     </Bar>
                     {/* Area trend lines (moving average) */}
                     <Area yAxisId="left" type="monotone" dataKey="trendCriados" name="Tendência Criados"
@@ -507,10 +535,16 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                       const { x, y, width, height } = props;
                       return <rect x={x} y={y} width={width} height={height} rx={2} ry={2} fill="#22d3ee" opacity={0.8} />;
                     }}>
-                    {timelineData.length <= 24 && (
                       <LabelList dataKey="count"
-                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill="#22d3ee">{fN(value)}</text>; }} />
-                    )}
+                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={timelineData.length > 24 ? 7 : 8} fontWeight={600} fill="#22d3ee">{fN(value)}</text>; }} />
+                  </Bar>
+                  <Bar dataKey="concluded" name="Concluídos/Canc." maxBarSize={timelineGran === 'year' ? 60 : timelineGran === 'month' ? 30 : 8}
+                    shape={(props) => {
+                      const { x, y, width, height } = props;
+                      return <rect x={x} y={y} width={width} height={height} rx={2} ry={2} fill="#4ade80" opacity={0.75} />;
+                    }}>
+                      <LabelList dataKey="concluded"
+                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={timelineData.length > 24 ? 7 : 8} fontWeight={600} fill="#4ade80">{fN(value)}</text>; }} />
                   </Bar>
                 </ComposedChart>
               </ResponsiveContainer>
