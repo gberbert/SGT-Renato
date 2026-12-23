@@ -119,6 +119,11 @@ const Settings = ({ userRole = 'admin' }) => {
 
   // ── Parâmetros de Sistemas ────────────────────────────────────────────────
   const [systemsSubTab, setSystemsSubTab] = useState('sistemas');
+  const [systemGrupoSuporteFilter, setSystemGrupoSuporteFilter] = useState('');
+  const [systemsSortField, setSystemsSortField] = useState('name');
+  const [systemsSortDir, setSystemsSortDir] = useState('asc');
+  const [grupoTicketCounts, setGrupoTicketCounts] = useState(new Map());
+  const [loadingGrupoTickets, setLoadingGrupoTickets] = useState(false);
 
   const [equipes, setEquipes] = useState([]);
   const [loadingEquipes, setLoadingEquipes] = useState(true);

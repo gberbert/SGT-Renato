@@ -576,6 +576,7 @@ export const saveWorkflowStatus = async (data) => {
     const payload = {
       nome: data.nome || '',
       responsavel: data.responsavel || '',
+      escopos: Array.isArray(data.escopos) ? data.escopos : [],
       updatedAt: serverTimestamp(),
     };
     if (data.id) {
