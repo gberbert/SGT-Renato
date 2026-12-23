@@ -797,8 +797,9 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
             if (!geralGrupoSuporteFilter.has(gs)) return false;
           }
           if (geralGrupoSolucionadorFilter.size > 0) {
-            const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
-            if (!geralGrupoSolucionadorFilter.has(gs)) return false;
+            const gs1 = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+            const gs2 = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
+            if (!geralGrupoSolucionadorFilter.has(gs1) && !geralGrupoSolucionadorFilter.has(gs2)) return false;
           }
           if (geralSquadFilter.size > 0) {
             const squadNames = resolveTicketSquadNames(t, systems, squads);
@@ -1292,11 +1293,19 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                     }
                     const allGrupoSuporte = [...grupoSuporteCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => ({ id: s, nome: s }));
                     const grupoSolucionadorCounts = new Map();
+                    // Escopos where both grupoSolucionador and grupoSuporte are populated
+                    const ESCOPOS_GRUPO = new Set(['PROBLEMAS', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO']);
                     if (hasTickets) {
                       for (const t of ticketsCache) {
-                        if (!geralKeys.has(String(t.escopo || '').toUpperCase())) continue;
+                        const escUp = String(t.escopo || '').toUpperCase();
+                        if (!geralKeys.has(escUp)) continue;
                         const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
                         if (gs) grupoSolucionadorCounts.set(gs, (grupoSolucionadorCounts.get(gs) || 0) + 1);
+                        // Also count grupoSuporte for applicable escopos (avoids duplicates if same value)
+                        if (ESCOPOS_GRUPO.has(escUp)) {
+                          const gs2 = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
+                          if (gs2 && gs2 !== gs) grupoSolucionadorCounts.set(gs2, (grupoSolucionadorCounts.get(gs2) || 0) + 1);
+                        }
                       }
                     }
                     // Build grupo → contrato map from systems collection
@@ -1354,8 +1363,9 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                         if (!geralGrupoSuporteFilter.has(gs)) return false;
                       }
                       if (geralGrupoSolucionadorFilter.size > 0) {
-                        const gs = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
-                        if (!geralGrupoSolucionadorFilter.has(gs)) return false;
+                        const gs1 = t.grupoSolucionador ? String(t.grupoSolucionador).trim() : '';
+                        const gs2 = t.grupoSuporte ? String(t.grupoSuporte).trim() : '';
+                        if (!geralGrupoSolucionadorFilter.has(gs1) && !geralGrupoSolucionadorFilter.has(gs2)) return false;
                       }
                       if (geralSquadFilter.size > 0) {
                         const squadNames = resolveTicketSquadNames(t, systems, squads);
