@@ -8,7 +8,8 @@ import { fetchTicketsForRoadmap, PRIORIDADE_INTERNA_OPTIONS } from '../services/
 import { subscribeToCiclos, createCiclo, addTicketToCiclo, removeTicketFromCiclo } from '../services/cicloService';
 import { Plus, ChevronDown, ChevronRight, Filter, HelpCircle, Download, Clock, Save, Trash2, FileText } from 'lucide-react';
 import { WorkflowModal } from './WorkflowReferenceModal';
-import { CicloSection, TicketRow, ESCOPOS_ALVO, DATE_FIELD_OPTIONS, MultiSelectFilter, exportTicketsToXlsx, WorkflowTab } from './PlanejamentoCicloHelpers';
+import { CicloSection, TicketRow, ESCOPOS_ALVO, DATE_FIELD_OPTIONS, MultiSelectFilter, GroupedMultiSelectFilter, exportTicketsToXlsx, WorkflowTab } from './PlanejamentoCicloHelpers';
+import { subscribeToWorkflowStatuses } from '../services/settingsService';
 import GestaoReleaseTab from './GestaoReleaseTab';
 import { exportCicloPdf } from './CicloPdfExport';
 import { exportProblemsPdf } from './ProblemsPdfExport';
@@ -523,12 +524,6 @@ export default function PlanejamentoCiclo() {
   const [squadFilter, setSquadFilter] = useState(new Set());
   const [grupoSolucionadorFilter, setGrupoSolucionadorFilter] = useState(new Set());
   const [filaFilter, setFilaFilter] = useState(new Set());
-  // Terminal statuses excluded by default on initial load
-  const STATUS_DEFAULT_EXCLUIDOS = new Set([
-    "Cancelada", "Cancelado", "Canceled",
-    "Concluída", "Congelada", "Fechada", "Fechado",
-    "Horas Aprovadas", "Horas Reprovadas", "Reprovado", "Resolvido",
-  ]);
   const statusFilterInitialized = useRef(false);
   const [statusFilter, setStatusFilter] = useState(new Set());
   const [prioridadeFilter, setPrioridadeFilter] = useState(new Set());
@@ -557,6 +552,7 @@ export default function PlanejamentoCiclo() {
   const [includeCABExport, setIncludeCABExport] = useState(false);
   const [sistemasAlterados, setSistemasAlterados] = useState([]);
   const [ticketClassificacoesCatalog, setTicketClassificacoesCatalog] = useState([]);
+  const [workflowStatuses, setWorkflowStatuses] = useState([]);
 
   const [filtersCollapsed, setFiltersCollapsed] = useState(
     () => localStorage.getItem('ciclo_filtersCollapsed') === 'true'
@@ -584,6 +580,7 @@ export default function PlanejamentoCiclo() {
 
   useEffect(() => { return subscribeToCiclos(setCiclos); }, []);
   useEffect(() => { return subscribeToCicloViews(setSavedViews); }, []);
+  useEffect(() => { return subscribeToWorkflowStatuses(setWorkflowStatuses); }, []);
 
   // Fecha painel de visões ao clicar fora
   useEffect(() => {
@@ -743,23 +740,46 @@ export default function PlanejamentoCiclo() {
     [enrichedTickets]
   );
 
+  // Status grouped by nivel from workflow_statuses registry
+  const statusGroups = useMemo(() => {
+    if (workflowStatuses.length === 0) return [];
+    const nivelMap = new Map();
+    workflowStatuses.forEach(ws => {
+      const nivel = ws.nivel || '(Sem nível)';
+      if (!nivelMap.has(nivel)) nivelMap.set(nivel, []);
+      nivelMap.get(nivel).push(ws.nome);
+    });
+    return [...nivelMap.entries()].map(([label, options]) => ({ label, options: options.sort((a, b) => a.localeCompare(b, 'pt-BR')) }));
+  }, [workflowStatuses]);
+
+  // Flat list of all status names from registry (fallback: derive from tickets)
   const statusOptions = useMemo(() => {
+    if (workflowStatuses.length > 0) {
+      return workflowStatuses.map(ws => ws.nome).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    }
     const s = new Set();
     enrichedTickets.forEach(t => { if (t.status) s.add(t.status); });
     return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [enrichedTickets]);
+  }, [workflowStatuses, enrichedTickets]);
 
-  // Apply default status filter on first load: select all except terminal statuses
+  // Apply default status filter on first load: all statuses except nivel CONCLUIDO
   useEffect(() => {
     if (statusFilterInitialized.current) return;
-    if (statusOptions.length === 0) return;
+    if (workflowStatuses.length === 0) return;
     if (statusFilter.size > 0) { statusFilterInitialized.current = true; return; }
-    const defaultActive = new Set(statusOptions.filter(s => !STATUS_DEFAULT_EXCLUIDOS.has(s)));
+    const concluidoNomes = new Set(
+      workflowStatuses
+        .filter(ws => (ws.nivel || '').toUpperCase() === 'CONCLUIDO')
+        .map(ws => ws.nome)
+    );
+    const defaultActive = new Set(
+      workflowStatuses.map(ws => ws.nome).filter(nome => !concluidoNomes.has(nome))
+    );
     if (defaultActive.size > 0) {
       setStatusFilter(defaultActive);
       statusFilterInitialized.current = true;
     }
-  }, [statusOptions]);
+  }, [workflowStatuses]);
 
   const squadOptions = useMemo(() => {
     return squads.map(s => s.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -836,6 +856,25 @@ export default function PlanejamentoCiclo() {
     return [...s].sort((a, b) => Number(a) - Number(b)).map(v => `${v}%`);
   }, [enrichedTickets]);
 
+  // Classificação grouped by nivel from ticket_classificacoes
+  const classificacaoGroups = useMemo(() => {
+    const nivelMap = new Map();
+    // Group "(Sem classificação)" separately
+    ticketClassificacoesCatalog.forEach(c => {
+      const nivel = c.nivel || '(Sem nível)';
+      const nome = c.classificacao;
+      if (!nome) return;
+      if (!nivelMap.has(nivel)) nivelMap.set(nivel, new Set());
+      nivelMap.get(nivel).add(nome);
+    });
+    const groups = [...nivelMap.entries()].map(([label, optSet]) => ({
+      label,
+      options: [...optSet].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    }));
+    // Prepend "(Sem classificação)" as its own group
+    return [{ label: '(Sem nível)', options: ['(Sem classificação)'] }, ...groups];
+  }, [ticketClassificacoesCatalog]);
+
   const classificacaoOptions = useMemo(() => {
     const vals = [...new Set(ticketClassificacoesCatalog.map(c => c.classificacao).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -859,27 +898,43 @@ export default function PlanejamentoCiclo() {
     return m;
   }, [ciclos]);
 
+  // Dynamic fila→statuses map built from workflow_statuses registry
+  const filaStatusMap = useMemo(() => {
+    const map = {};
+    workflowStatuses.forEach(ws => {
+      const fila = ws.responsavel;
+      if (!fila) return;
+      if (!map[fila]) map[fila] = [];
+      map[fila].push(ws.nome);
+    });
+    return map;
+  }, [workflowStatuses]);
+
+  // Fila options = unique responsavel values from workflow_statuses
+  const filaOptions = useMemo(() => {
+    const s = new Set(workflowStatuses.map(ws => ws.responsavel).filter(Boolean));
+    return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [workflowStatuses]);
+
   const handleFilaFilterChange = useCallback((newFilaSelection) => {
     setFilaFilter(newFilaSelection);
     const newStatusSelection = new Set();
     newFilaSelection.forEach(fila => {
-      const statusesForFila = FILA_STATUS_MAP[fila] || [];
+      const statusesForFila = filaStatusMap[fila] || [];
       statusesForFila.forEach(status => newStatusSelection.add(status));
     });
     setStatusFilter(newStatusSelection);
-  }, []);
+  }, [filaStatusMap]);
 
   const handleStatusFilterChange = useCallback((newStatusSelection) => {
     setStatusFilter(newStatusSelection);
     const filaSet = new Set();
-    Object.entries(FILA_STATUS_MAP).forEach(([fila, statuses]) => {
-      const hasAllStatus = statuses.every(s => newStatusSelection.has(s));
-      if (hasAllStatus) {
-        filaSet.add(fila);
-      }
+    Object.entries(filaStatusMap).forEach(([fila, statuses]) => {
+      const hasAllStatus = statuses.length > 0 && statuses.every(s => newStatusSelection.has(s));
+      if (hasAllStatus) filaSet.add(fila);
     });
     setFilaFilter(filaSet);
-  }, []);
+  }, [filaStatusMap]);
 
   // Expands a filtered list upward: for every ticket in the list, also include
   // its ancestor chain so the hierarchy is always rendered correctly.
@@ -1636,8 +1691,8 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
         {/* Row 2: main dropdowns */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--gray-5)' }}>
           <MultiSelectFilter options={grupoSolucionadorOptions} selected={grupoSolucionadorFilter} onChange={setGrupoSolucionadorFilter} placeholder="Grupo solucionador" maxWidth={190} />
-          <MultiSelectFilter options={Object.keys(FILA_STATUS_MAP)} selected={filaFilter} onChange={handleFilaFilterChange} placeholder="Todas as filas" maxWidth={140} />
-          <MultiSelectFilter options={statusOptions} selected={statusFilter} onChange={handleStatusFilterChange} placeholder="Todos os status" maxWidth={200} />
+          <MultiSelectFilter options={filaOptions} selected={filaFilter} onChange={handleFilaFilterChange} placeholder="Todas as filas" maxWidth={150} />
+          <GroupedMultiSelectFilter groups={statusGroups} selected={statusFilter} onChange={handleStatusFilterChange} placeholder="Todos os status" maxWidth={210} />
           <MultiSelectFilter options={prioridadeOptions} selected={prioridadeFilter} onChange={setPrioridadeFilter} placeholder="Todas as prioridades" maxWidth={180} />
           <MultiSelectFilter options={sistemasOptions} selected={sistemasFilter} onChange={setSistemasFilter} placeholder="Sistemas impactados" maxWidth={190} />
           <MultiSelectFilter options={naturezaIniciativaOptions} selected={naturezaIniciativaFilter} onChange={setNaturezaIniciativaFilter} placeholder="Natureza Iniciativa" maxWidth={180} />
@@ -1645,7 +1700,7 @@ const handleSaveField = useCallback(async (issueKey, field, value) => {
           <MultiSelectFilter options={pctConclusaoOptions} selected={pctConclusaoFilter} onChange={setPctConclusaoFilter} placeholder="% Conclusão" maxWidth={140} />
           <MultiSelectFilter options={pctTesteInternoOptions} selected={pctTesteInternoFilter} onChange={setPctTesteInternoFilter} placeholder="% Conclusão Teste" maxWidth={160} />
           <MultiSelectFilter options={cicloOptions} selected={cicloFilter} onChange={setCicloFilter} placeholder="Ciclo" maxWidth={160} />
-          <MultiSelectFilter options={classificacaoOptions} selected={classificacaoFilter} onChange={setClassificacaoFilter} placeholder="Classificação" maxWidth={180} />
+          <GroupedMultiSelectFilter groups={classificacaoGroups} selected={classificacaoFilter} onChange={setClassificacaoFilter} placeholder="Classificação" maxWidth={180} />
           <MultiSelectFilter options={pacoteOptions} selected={pacoteFilter} onChange={setPacoteFilter} placeholder="Pacote (Release)" maxWidth={180} />
           {/* Data de Criação — range */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>

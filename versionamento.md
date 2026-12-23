@@ -1,3 +1,10 @@
+## v0.1.637
+- Planejamento de Ciclos - corrige erro de memória 128MiB no Firestore: query por escopo agora pagina com PAGE_SIZE=500 via orderBy(documentId())+startAfter
+- Planejamento de Ciclos - filtro STATUS: multi-seleção agrupada por NÍVEL (do cadastro workflow_statuses em Configurações > Workflow); padrão pré-seleciona todos os status exceto nível CONCLUIDO
+- Planejamento de Ciclos - filtro CLASSIFICAÇÃO: multi-seleção agrupada por NÍVEL (do cadastro ticket_classificacoes)
+- Planejamento de Ciclos - filtro FILAS: exibe RESPONSÁVEIS (campo responsavel) do cadastro de status (workflow_statuses), dinâmico
+- Novo componente GroupedMultiSelectFilter com suporte a grupos, checkbox indeterminado por grupo e busca
+
 ## v0.1.618
 **Data:** 21/12/2026
 **Descrição:** Configurações → Sistemas → Gerenciar Sistemas — 3 novos campos por sistema: (1) **Status** (Ativo/Inativo) — select com indicador colorido (🟢/🔴), coluna na tabela com badge verde/vermelho, padrão "Ativo" para sistemas existentes sem o campo; (2) **Tecnologias** — multi-seleção por chips clicáveis (.NET, Visual Basic 6, Visual Basic .NET, Java, Python, Mobile, Acquia, SharePoint), armazenado como array no Firestore, coluna na tabela com badges azuis; (3) **Banco de Dados** — multi-seleção por chips clicáveis (Oracle, Postgresql, SQL Server), armazenado como array no Firestore, coluna na tabela com badges teal.

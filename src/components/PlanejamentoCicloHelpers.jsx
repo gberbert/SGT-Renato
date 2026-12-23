@@ -179,6 +179,184 @@ export function MultiSelectFilter({ options, selected, onChange, placeholder = '
   );
 }
 
+/**
+ * GroupedMultiSelectFilter
+ * props:
+ *   groups: Array<{ label: string, options: string[] }>
+ *   selected: Set<string>  (empty = "all")
+ *   onChange: (Set<string>) => void
+ *   placeholder: string
+ *   maxWidth?: number
+ */
+export function GroupedMultiSelectFilter({ groups = [], selected, onChange, placeholder = 'Selecionar…', maxWidth = 220 }) {
+  const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 });
+  const ref = useRef(null);
+  const triggerRef = useRef(null);
+
+  useEffect(() => {
+    const handler = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  useEffect(() => { if (!open) setSearchQuery(''); }, [open]);
+
+  const handleOpen = () => {
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      setDropdownPos({ top: rect.bottom + window.scrollY + 4, left: rect.left + window.scrollX });
+    }
+    setOpen(v => !v);
+  };
+
+  const allOptions = useMemo(() => groups.flatMap(g => g.options), [groups]);
+
+  const filteredGroups = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return groups;
+    return groups
+      .map(g => ({ ...g, options: g.options.filter(o => o.toLowerCase().includes(q)) }))
+      .filter(g => g.options.length > 0);
+  }, [groups, searchQuery]);
+
+  const allSelected = selected.size === 0;
+
+  const toggle = (val) => {
+    const next = new Set(selected);
+    if (next.has(val)) next.delete(val); else next.add(val);
+    onChange(next);
+  };
+
+  const toggleGroup = (groupOptions) => {
+    const allInGroup = groupOptions.every(o => selected.has(o));
+    const next = new Set(selected);
+    if (allInGroup) groupOptions.forEach(o => next.delete(o));
+    else groupOptions.forEach(o => next.add(o));
+    onChange(next);
+  };
+
+  const clearAll = () => onChange(new Set());
+  const selectAll = () => onChange(new Set(allOptions));
+
+  const label = allSelected
+    ? placeholder
+    : selected.size === 1
+      ? [...selected][0]
+      : `${selected.size} selecionados`;
+
+  const triggerStyle = {
+    fontSize: 12,
+    background: 'var(--gray-2)',
+    border: `1px solid ${allSelected ? 'var(--gray-5)' : 'var(--indigo-8)'}`,
+    borderRadius: 6,
+    padding: '3px 8px',
+    color: allSelected ? 'var(--gray-12)' : 'var(--indigo-11)',
+    maxWidth,
+    cursor: 'pointer',
+    display: 'flex', alignItems: 'center', gap: 5,
+    whiteSpace: 'nowrap', overflow: 'hidden',
+  };
+
+  return (
+    <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
+      <button ref={triggerRef} type="button" style={triggerStyle} onClick={handleOpen}>
+        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+        <ChevronDown size={11} style={{ flexShrink: 0, opacity: 0.6 }} />
+      </button>
+
+      {open && (
+        <div style={{
+          position: 'fixed',
+          top: dropdownPos.top,
+          left: dropdownPos.left,
+          zIndex: 9999,
+          background: 'var(--color-panel-solid)',
+          border: '1px solid var(--gray-5)',
+          borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.35)',
+          minWidth: 240, maxWidth: 340,
+        }}>
+          {/* search */}
+          <div style={{ padding: '8px 10px 6px', borderBottom: '1px solid var(--gray-4)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Search size={12} style={{ color: 'var(--gray-9)', flexShrink: 0 }} />
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Buscar..."
+              style={{ flex: 1, fontSize: 12, background: 'none', border: 'none', outline: 'none', color: 'var(--gray-12)' }}
+            />
+          </div>
+          {/* actions */}
+          <div style={{ padding: '5px 10px', borderBottom: '1px solid var(--gray-4)', display: 'flex', gap: 8 }}>
+            <button onClick={selectAll} style={{ fontSize: 11, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--indigo-10)', padding: 0, fontWeight: 600 }}>
+              Todos
+            </button>
+            {!allSelected && (
+              <>
+                <span style={{ color: 'var(--gray-6)' }}>|</span>
+                <button onClick={clearAll} style={{ fontSize: 11, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gray-9)', padding: 0 }}>
+                  Limpar
+                </button>
+              </>
+            )}
+          </div>
+          {/* grouped options */}
+          <div style={{ maxHeight: 320, overflowY: 'auto', padding: '4px 0' }}>
+            {filteredGroups.length === 0 ? (
+              <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--gray-9)' }}>Nenhum resultado</div>
+            ) : filteredGroups.map(group => {
+              const groupSelected = group.options.filter(o => selected.has(o)).length;
+              const groupAllSel = groupSelected === group.options.length;
+              return (
+                <div key={group.label}>
+                  <div
+                    style={{ padding: '6px 12px 3px', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => toggleGroup(group.options)}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--gray-3)')}
+                    onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <input
+                      type="checkbox"
+                      readOnly
+                      checked={groupAllSel}
+                      ref={el => { if (el) el.indeterminate = groupSelected > 0 && !groupAllSel; }}
+                      style={{ accentColor: 'var(--indigo-9)', width: 13, height: 13, flexShrink: 0 }}
+                    />
+                    <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--gray-10)', textTransform: 'uppercase', letterSpacing: '0.07em', flex: 1 }}>
+                      {group.label}
+                    </span>
+                    <span style={{ fontSize: 10, color: 'var(--gray-8)' }}>
+                      {groupSelected}/{group.options.length}
+                    </span>
+                  </div>
+                  {group.options.map(o => (
+                    <label
+                      key={o}
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px 4px 28px', cursor: 'pointer', fontSize: 13 }}
+                      onMouseEnter={e => (e.currentTarget.style.background = 'var(--gray-3)')}
+                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected.has(o)}
+                        onChange={() => toggle(o)}
+                        style={{ accentColor: 'var(--indigo-9)', width: 13, height: 13, flexShrink: 0 }}
+                      />
+                      <span style={{ color: 'var(--gray-12)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o}</span>
+                    </label>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function getStatusColor(s) {
   if (!s) return '#6b7280';
   const l = String(s).toLowerCase().trim();

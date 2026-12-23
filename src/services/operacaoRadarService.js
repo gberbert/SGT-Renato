@@ -968,14 +968,24 @@ export async function fetchTicketsForDrill({ escopoKey } = {}) {
 export async function fetchTicketsForRoadmap({ escopos = [], onProgress } = {}) {
   if (escopos.length > 0) {
     const allTickets = [];
-    // Busca cada escopo individualmente para não exceder o limite de memória do Firestore
-    // (uma query 'in' com 6 escopos × ~3k docs cada = ~18k docs pode ultrapassar 128MB)
+    // Pagina por escopo com PAGE_SIZE para evitar exceder 128 MiB no Firestore.
+    // Usar orderBy(documentId()) + startAfter é o cursor mais eficiente sem índice composto.
     for (const escopo of escopos) {
-      const snap = await getDocs(
-        query(collection(db, TICKETS_GLOBAL), where('escopo', '==', escopo), limit(10000))
-      );
-      snap.docs.forEach((d) => allTickets.push(mapFirestoreTicketDoc(d)));
-      onProgress?.(allTickets.length);
+      let lastDoc = null;
+      while (true) {
+        const constraints = [
+          where('escopo', '==', escopo),
+          orderBy(documentId()),
+          limit(PAGE_SIZE),
+        ];
+        if (lastDoc) constraints.push(startAfter(lastDoc));
+        const snap = await getDocs(query(collection(db, TICKETS_GLOBAL), ...constraints));
+        if (snap.empty) break;
+        snap.docs.forEach((d) => allTickets.push(mapFirestoreTicketDoc(d)));
+        onProgress?.(allTickets.length);
+        lastDoc = snap.docs[snap.docs.length - 1];
+        if (snap.size < PAGE_SIZE) break;
+      }
     }
     return allTickets;
   }
