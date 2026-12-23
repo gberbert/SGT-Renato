@@ -76,7 +76,8 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
   // ── Concluded/Cancelled status sets from workflowStatuses ────────────────
   const concluidoNomes = useMemo(() => {
     if (!workflowStatuses.length) return null; // null = use isConcluido fallback
-    return new Set(workflowStatuses.filter(ws => (ws.nivel || '').toUpperCase() === 'CONCLUIDO').map(ws => ws.nome));
+    const s = new Set(workflowStatuses.filter(ws => (ws.nivel || '').toUpperCase() === 'CONCLUIDO').map(ws => ws.nome));
+    return s.size > 0 ? s : null; // null triggers text-matching fallback
   }, [workflowStatuses]);
 
   const canceladoNomes = useMemo(() => {
@@ -87,8 +88,10 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
   }, [workflowStatuses]);
 
   const isConcluidoTicket = useCallback((t) => {
-    if (concluidoNomes) return concluidoNomes.has(t.status || '');
-    return isConcluido(t);
+    if (concluidoNomes) return concluidoNomes.has(String(t.status || '').trim());
+    // text-matching fallback: match concluída/concluído/fechada/resolvido/etc
+    const s = normSt(t.status);
+    return s.startsWith('conclu') || s.includes('fechad') || s === 'done' || s === 'closed' || s.includes('resolvid') || s.includes('aprovad');
   }, [concluidoNomes]);
 
   const isCanceladoTicket = useCallback((t) => {
@@ -152,13 +155,14 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
       cursor.setDate(cursor.getDate() + (groupBy === 'week' ? 7 : groupBy === 'quarter' ? 90 : 30));
     }
 
-    // Combine: sort real data, append today separator key, then future
-    const todayKey = mkBucketKey(today, groupBy);
+    // Combine: sort real data, then future (skip future buckets already in real data)
     const realSorted = [...buckets.entries()]
       .sort(([a],[b]) => a.localeCompare(b))
       .map(([k, v]) => ({ key: k, label: labelBucket(k, groupBy), criados: v.criados, concluidos: v.concluidos, cancelados: v.cancelados, projected: false }));
-
-    return [...realSorted, ...futureData];
+    // De-duplicate: remove future buckets that already exist in realSorted
+    const realKeys = new Set(realSorted.map(r => r.key));
+    const uniqueFutureData = futureData.filter(f => !realKeys.has(f.key));
+    return [...realSorted, ...uniqueFutureData];
   }, [tickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);

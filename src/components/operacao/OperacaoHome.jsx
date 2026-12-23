@@ -1751,10 +1751,9 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                           );
                                           const barPct = (total / maxAge) * 100;
                                           return (
-                                            <Box key={label}>
-                                              <Flex align="center" gap="2">
+                                              <Flex key={label} align="center" gap="2">
                                                 <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', minWidth: 52, flexShrink: 0 }}>{label}</span>
-                                                <Box style={{ flex: 1, height: 14, borderRadius: 3, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex' }}>
+                                                <Box style={{ flex: 1, height: 10, borderRadius: 3, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex' }}>
                                                   {RESP_ORDER.map(resp => {
                                                     const c2 = ageByResp[i][resp] || 0;
                                                     if (!c2) return null;
@@ -1763,9 +1762,6 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                                   })}
                                                 </Box>
                                                 <span style={{ fontSize: 10, fontWeight: 700, color: color, minWidth: 24, textAlign: 'right', flexShrink: 0 }}>{total}</span>
-                                              </Flex>
-                                              {/* Responsavel sub-totals */}
-                                              <Flex gap="2" mt="1" style={{ paddingLeft: 54 }}>
                                                 {RESP_ORDER.filter(r => ageByResp[i][r] > 0).map(resp => (
                                                   <Flex key={resp} align="center" gap="1">
                                                     <span style={{ width: 6, height: 6, borderRadius: 1, background: RESP_COLORS[resp], display: 'inline-block', flexShrink: 0 }} />
@@ -1773,7 +1769,6 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                                   </Flex>
                                                 ))}
                                               </Flex>
-                                            </Box>
                                           );
                                         })}
                                       </Box>
