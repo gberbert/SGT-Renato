@@ -443,16 +443,6 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                     {/* Horizontal reference at current backlog level (right axis) */}
                     <ReferenceLine yAxisId="right" y={totalOpen} stroke="#eab308" strokeWidth={1.5} strokeDasharray="6 3"
                       label={{ value: `BL ${fN(totalOpen)}`, position: 'insideTopRight', fontSize: 9, fill: '#eab308', fontWeight: 700 }} />
-                    {/* Backlog acumulado — eixo direito, coral vibrante */}
-                    <Bar yAxisId="right" dataKey="backlog" name="Backlog acumulado" radius={[2,2,0,0]} maxBarSize={28}
-                      shape={(props) => {
-                        const { x, y, width, height } = props;
-                        const isProj = props.projected;
-                        return <rect x={x} y={y} width={width} height={height} rx={2} ry={2} fill={isProj ? 'rgba(234,179,8,0.2)' : 'rgba(234,179,8,0.45)'} stroke="#eab308" strokeWidth={1.5} />;
-                      }}>
-                      <LabelList dataKey="backlog"
-                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={7} fontWeight={700} fill="#eab308">{fN(value)}</text>; }} />
-                    </Bar>
                     {/* Area trend lines (moving average) */}
                     <Area yAxisId="left" type="monotone" dataKey="trendCriados" name="Tendência Criados"
                       stroke="#22d3ee" strokeWidth={1.5} strokeDasharray="4 2" fill="url(#gradTrendC)"
@@ -485,6 +475,16 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                       }}>
                       <LabelList dataKey="cancelados"
                         content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 3} textAnchor="middle" fontSize={8} fontWeight={600} fill="#f97316">{fN(value)}</text>; }} />
+                    </Bar>
+                    {/* Backlog acumulado — ÚLTIMO no grupo (eixo direito, âmbar) */}
+                    <Bar yAxisId="right" dataKey="backlog" name="Backlog acumulado" radius={[2,2,0,0]} maxBarSize={28}
+                      shape={(props) => {
+                        const { x, y, width, height } = props;
+                        const isProj = props.projected;
+                        return <rect x={x} y={y} width={width} height={height} rx={2} ry={2} fill={isProj ? 'rgba(234,179,8,0.2)' : 'rgba(234,179,8,0.5)'} stroke="#eab308" strokeWidth={1.5} />;
+                      }}>
+                      <LabelList dataKey="backlog"
+                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={7} fontWeight={700} fill="#eab308">{fN(value)}</text>; }} />
                     </Bar>
                   </ComposedChart>
                 </ResponsiveContainer>
@@ -550,11 +550,22 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
               </ResponsiveContainer>
             )}
             {/* Summary row */}
-            <Flex gap="4" mt="2" wrap="wrap">
-              <Text size="1" color="gray">Total: <Text as="span" weight="bold" style={{ color: '#22d3ee' }}>{fN(timelineData.reduce((s,d)=>s+d.count,0))}</Text></Text>
-              {timelineData.length > 0 && <Text size="1" color="gray">Pico: <Text as="span" weight="bold" style={{ color: '#f97316' }}>{fN(Math.max(...timelineData.map(d=>d.count)))}</Text> ({timelineData.reduce((mx,d)=>d.count>mx.count?d:mx,timelineData[0]).label})</Text>}
-              {timelineData.length > 0 && <Text size="1" color="gray">Média: <Text as="span" weight="bold" style={{ color: '#a3e635' }}>{fD(timelineData.reduce((s,d)=>s+d.count,0)/timelineData.length)}</Text>/{timelineGran === 'day' ? 'dia' : timelineGran === 'month' ? 'mês' : 'ano'}</Text>}
-            </Flex>
+            {(() => {
+              const totalCriados = timelineData.reduce((s,d)=>s+d.count,0);
+              const totalConcluidos = timelineData.reduce((s,d)=>s+d.concluded,0);
+              const n = timelineData.length || 1;
+              const unit = timelineGran === 'day' ? 'dia' : timelineGran === 'month' ? 'mês' : 'ano';
+              const peakItem = timelineData.length > 0 ? timelineData.reduce((mx,d)=>d.count>mx.count?d:mx,timelineData[0]) : null;
+              return (
+                <Flex gap="3" mt="2" wrap="wrap">
+                  <Text size="1" color="gray">Total criados: <Text as="span" weight="bold" style={{ color: '#22d3ee' }}>{fN(totalCriados)}</Text></Text>
+                  <Text size="1" color="gray">Total concluídos: <Text as="span" weight="bold" style={{ color: '#4ade80' }}>{fN(totalConcluidos)}</Text></Text>
+                  {peakItem && <Text size="1" color="gray">Pico: <Text as="span" weight="bold" style={{ color: '#f97316' }}>{fN(peakItem.count)}</Text> ({peakItem.label})</Text>}
+                  <Text size="1" color="gray">Média criação: <Text as="span" weight="bold" style={{ color: '#22d3ee' }}>{fD(totalCriados / n)}</Text>/{unit}</Text>
+                  <Text size="1" color="gray">Média conclusão: <Text as="span" weight="bold" style={{ color: '#4ade80' }}>{fD(totalConcluidos / n)}</Text>/{unit}</Text>
+                </Flex>
+              );
+            })()}
           </Box>
         )}
       </Box>
