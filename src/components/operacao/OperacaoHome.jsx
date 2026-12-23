@@ -513,7 +513,7 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   const [progressHistoryMap, setProgressHistoryMap] = useState(null);
   const [progressHistoryLoading, setProgressHistoryLoading] = useState(false);
   // GERAL tab: expand/collapse for chart sections
-  const [geralChartCollapsed, setGeralChartCollapsed] = useState({ donut: false, escopo: false, status: false });
+  const [geralChartCollapsed, setGeralChartCollapsed] = useState({ donut: false, escopo: false, classif: false, status: false });
   const toggleGeralChart = (key) => setGeralChartCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
   // GERAL tab: active escopo card selection (filters all charts below)
   const [geralActiveEscopo, setGeralActiveEscopo] = useState(new Set());
@@ -1792,6 +1792,65 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                                     </button>
                                   );
                                 })}
+                              </Box>
+                              </Box>}
+                            </Box>
+                          );
+                        })()}
+
+                        {/* Chart: Por Classificação */}
+                        {(() => {
+                          // Build: for each classificacao → count
+                          const classifCounts = {};
+                          for (const t of filteredTickets) {
+                            const c = t.classificacao || t.classificacaoNome || '';
+                            const label = typeof c === 'object' ? (c.classificacao || c.nome || '') : String(c || '');
+                            if (!label || label === 'undefined' || label === 'null' || label === '') continue;
+                            classifCounts[label] = (classifCounts[label] || 0) + 1;
+                          }
+                          const classifEntries = Object.entries(classifCounts).sort((a, b) => b[1] - a[1]);
+                          if (classifEntries.length === 0) return null;
+                          const maxClassif = classifEntries[0][1] || 1;
+                          const totalClassif = classifEntries.reduce((s, [, c]) => s + c, 0);
+                          return (
+                            <Box mt="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, overflow: 'hidden' }}>
+                              <Flex align="center" justify="between" style={{ padding: '14px 20px', cursor: 'pointer', borderBottom: geralChartCollapsed.classif ? 'none' : '1px solid rgba(255,255,255,0.06)' }} onClick={() => toggleGeralChart('classif')}>
+                                <div>
+                                  <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)', display: 'block' }}>Por Classificação</Text>
+                                  <Text size="1" color="gray">{totalClassif} tickets classificados em {classifEntries.length} categoria(s)</Text>
+                                </div>
+                                <span style={{ fontSize: 18, color: 'var(--gray-9)', marginLeft: 12 }}>{geralChartCollapsed.classif ? '▶' : '▼'}</span>
+                              </Flex>
+                              {!geralChartCollapsed.classif && <Box style={{ padding: 20 }}>
+                              <Box style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                {classifEntries.slice(0, 20).map(([label, count]) => {
+                                  const barW = (count / maxClassif) * 100;
+                                  const pct = ((count / (totalClassif || 1)) * 100).toFixed(1);
+                                  return (
+                                    <button key={label} type="button" disabled={drillLoading}
+                                      onClick={() => openDrillDirect(
+                                        filteredTickets.filter(t => {
+                                          const c = t.classificacao || t.classificacaoNome || '';
+                                          const l = typeof c === 'object' ? (c.classificacao || c.nome || '') : String(c || '');
+                                          return l === label;
+                                        }),
+                                        `Classificação: ${label}`
+                                      )}
+                                      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+                                      <Flex align="center" gap="3">
+                                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-12)', minWidth: 44, textAlign: 'right', flexShrink: 0 }}>{count}</span>
+                                        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', minWidth: 240, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={label}>{label}</span>
+                                        <Box style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
+                                          <Box style={{ height: '100%', width: `${barW}%`, background: 'linear-gradient(90deg, #a78bfa, #818cf8)', borderRadius: 99, transition: 'width 0.5s ease', opacity: 0.85 }} />
+                                        </Box>
+                                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', minWidth: 38, textAlign: 'right', flexShrink: 0 }}>{pct}%</span>
+                                      </Flex>
+                                    </button>
+                                  );
+                                })}
+                                {classifEntries.length > 20 && (
+                                  <Text size="1" color="gray" style={{ marginTop: 4 }}>+{classifEntries.length - 20} outras classificações</Text>
+                                )}
                               </Box>
                               </Box>}
                             </Box>

@@ -104,7 +104,7 @@ const Settings = ({ userRole = 'admin' }) => {
   const [workflowStatuses, setWorkflowStatuses] = useState([]);
   const [loadingWorkflowStatuses, setLoadingWorkflowStatuses] = useState(true);
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
-  const [statusData, setStatusData] = useState({ id: '', nome: '', responsavel: '', escopos: [] });
+  const [statusData, setStatusData] = useState({ id: '', nome: '', responsavel: '', escopos: [], nivel: '' });
   const [savingStatus, setSavingStatus] = useState(false);
   const [workflowSubTab, setWorkflowSubTab] = useState('workflows');
 
@@ -112,7 +112,7 @@ const Settings = ({ userRole = 'admin' }) => {
   const [ticketClassificacoes, setTicketClassificacoes] = useState([]);
   const [loadingClassificacoes, setLoadingClassificacoes] = useState(true);
   const [isClassifModalOpen, setIsClassifModalOpen] = useState(false);
-  const [classifData, setClassifData] = useState({ id: '', escopoRelacionado: '', tipo: '', classificacao: '' });
+  const [classifData, setClassifData] = useState({ id: '', escopoRelacionado: '', tipo: '', classificacao: '', responsavel: '', nivel: '' });
   const [savingClassif, setSavingClassif] = useState(false);
   const [classifEscopoFilter, setClassifEscopoFilter] = useState('');
   const [classifTipoFilter, setClassifTipoFilter] = useState('');
@@ -2458,7 +2458,7 @@ const Settings = ({ userRole = 'admin' }) => {
                         <Text as="h2" size="4" weight="bold">🏷️ Status</Text>
                         <Text color="gray" as="p" size="2">Cadastre os status disponíveis para os workflows com o responsável de cada fila.</Text>
                       </Box>
-                      <Button size="2" onClick={() => { setStatusData({ id: '', nome: '', responsavel: '', escopos: [] }); setIsStatusModalOpen(true); }}>
+                      <Button size="2" onClick={() => { setStatusData({ id: '', nome: '', responsavel: '', escopos: [], nivel: '' }); setIsStatusModalOpen(true); }}>
                         <Plus size={16} /> Novo Status
                       </Button>
                     </Flex>
@@ -2470,7 +2470,8 @@ const Settings = ({ userRole = 'admin' }) => {
                         <Table.Header>
                           <Table.Row>
                             <Table.ColumnHeaderCell>NOME DO STATUS</Table.ColumnHeaderCell>
-                            <Table.ColumnHeaderCell style={{ width: 160 }}>RESPONSÁVEL</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 140 }}>RESPONSÁVEL</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 115 }}>NÍVEL</Table.ColumnHeaderCell>
                             <Table.ColumnHeaderCell>ESCOPOS</Table.ColumnHeaderCell>
                             <Table.ColumnHeaderCell align="right" style={{ width: 110 }}>AÇÕES</Table.ColumnHeaderCell>
                           </Table.Row>
@@ -2487,6 +2488,11 @@ const Settings = ({ userRole = 'admin' }) => {
                                   </Badge>
                                 </Table.Cell>
                                 <Table.Cell>
+                                  {item.nivel ? (
+                                    <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 10, background: item.nivel === 'Em Andamento' ? 'rgba(59,130,246,0.15)' : item.nivel === 'Concluído' ? 'rgba(34,197,94,0.15)' : 'rgba(156,163,175,0.15)', color: item.nivel === 'Em Andamento' ? '#3b82f6' : item.nivel === 'Concluído' ? '#22c55e' : '#9ca3af', border: `1px solid ${item.nivel === 'Em Andamento' ? 'rgba(59,130,246,0.4)' : item.nivel === 'Concluído' ? 'rgba(34,197,94,0.4)' : 'rgba(156,163,175,0.4)'}`, whiteSpace: 'nowrap' }}>{item.nivel}</span>
+                                  ) : <Text size="1" color="gray">—</Text>}
+                                </Table.Cell>
+                                <Table.Cell>
                                   <Flex gap="1" wrap="wrap">
                                     {(item.escopos || []).length > 0
                                       ? (item.escopos || []).map(esc => (
@@ -2498,7 +2504,7 @@ const Settings = ({ userRole = 'admin' }) => {
                                 </Table.Cell>
                                 <Table.Cell justify="end">
                                   <Flex gap="1" justify="end">
-                                    <IconButton size="1" variant="ghost" onClick={() => { setStatusData({ id: item.id, nome: item.nome || '', responsavel: item.responsavel || '', escopos: item.escopos || [] }); setIsStatusModalOpen(true); }} title="Editar">
+                                    <IconButton size="1" variant="ghost" onClick={() => { setStatusData({ id: item.id, nome: item.nome || '', responsavel: item.responsavel || '', escopos: item.escopos || [], nivel: item.nivel || '' }); setIsStatusModalOpen(true); }} title="Editar">
                                       <Edit2 size={14} />
                                     </IconButton>
                                     <IconButton size="1" variant="ghost" color="red" onClick={async () => { if (confirm('Deseja realmente excluir este status?')) { try { await deleteWorkflowStatus(item.id); } catch { alert('Erro ao excluir.'); } } }} title="Excluir">
@@ -2548,6 +2554,23 @@ const Settings = ({ userRole = 'admin' }) => {
                               </Select.Root>
                               <Text size="1" color="gray" mt="1">NTT Data = fila interna · Cliente = aguardando ação do cliente</Text>
                             </label>
+                            <div>
+                              <Text as="div" size="2" mb="1" weight="bold">Nível</Text>
+                              <Flex gap="2" wrap="wrap">
+                                {[
+                                  { value: 'Pendente', color: '#9ca3af', border: 'rgba(156,163,175,0.5)' },
+                                  { value: 'Em Andamento', color: '#3b82f6', border: 'rgba(59,130,246,0.5)' },
+                                  { value: 'Concluído', color: '#22c55e', border: 'rgba(34,197,94,0.5)' },
+                                ].map(({ value, color, border }) => {
+                                  const sel = statusData.nivel === value;
+                                  return (
+                                    <button key={value} type="button" onClick={() => setStatusData(d => ({ ...d, nivel: sel ? '' : value }))} style={{ padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: sel ? `1.5px solid ${border}` : '1.5px solid var(--gray-6)', background: sel ? color + '22' : 'var(--gray-2)', color: sel ? color : 'var(--gray-11)', transition: 'all 0.15s' }}>
+                                      {value}
+                                    </button>
+                                  );
+                                })}
+                              </Flex>
+                            </div>
                             <div>
                               <Text as="div" size="2" mb="2" weight="bold">Escopos <Text size="1" color="gray">(vazio = todos)</Text></Text>
                               <Flex gap="2" wrap="wrap">
@@ -2791,7 +2814,7 @@ const Settings = ({ userRole = 'admin' }) => {
                         <Text as="h2" size="4" weight="bold">🏷️ Classificações de Tickets</Text>
                         <Text color="gray" as="p" size="2">Cadastre classificações para os escopos dos tickets (Impedimento, Funcional, etc).</Text>
                       </Box>
-                      <Button size="2" onClick={() => { setClassifData({ id: '', escopoRelacionado: '', tipo: '', classificacao: '' }); setIsClassifModalOpen(true); }}>
+                      <Button size="2" onClick={() => { setClassifData({ id: '', escopoRelacionado: '', tipo: '', classificacao: '', responsavel: '', nivel: '' }); setIsClassifModalOpen(true); }}>
                         <Plus size={16} /> Nova Classificação
                       </Button>
                     </Flex>
@@ -2829,10 +2852,12 @@ const Settings = ({ userRole = 'admin' }) => {
                       <Table.Root variant="surface">
                         <Table.Header>
                           <Table.Row>
-                            <Table.ColumnHeaderCell style={{ width: 160 }}>ESCOPO RELACIONADO</Table.ColumnHeaderCell>
-                            <Table.ColumnHeaderCell style={{ width: 130 }}>TIPO</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 150 }}>ESCOPO RELACIONADO</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 115 }}>TIPO</Table.ColumnHeaderCell>
                             <Table.ColumnHeaderCell>CLASSIFICAÇÃO</Table.ColumnHeaderCell>
-                            <Table.ColumnHeaderCell align="right" style={{ width: 110 }}>AÇÕES</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 130 }}>RESPONSÁVEL</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 115 }}>NÍVEL</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell align="right" style={{ width: 90 }}>AÇÕES</Table.ColumnHeaderCell>
                           </Table.Row>
                         </Table.Header>
                         <Table.Body>
@@ -2851,9 +2876,19 @@ const Settings = ({ userRole = 'admin' }) => {
                               <Table.Cell>
                                 <Text weight="bold" size="2">{item.classificacao || '—'}</Text>
                               </Table.Cell>
+                              <Table.Cell>
+                                {item.responsavel ? (
+                                  <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 10, background: item.responsavel === 'NTT Data' ? 'rgba(59,130,246,0.15)' : 'rgba(249,115,22,0.15)', color: item.responsavel === 'NTT Data' ? '#3b82f6' : '#f97316', border: `1px solid ${item.responsavel === 'NTT Data' ? 'rgba(59,130,246,0.4)' : 'rgba(249,115,22,0.4)'}`, whiteSpace: 'nowrap' }}>{item.responsavel}</span>
+                                ) : <Text size="1" color="gray">—</Text>}
+                              </Table.Cell>
+                              <Table.Cell>
+                                {item.nivel ? (
+                                  <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 10, background: item.nivel === 'Em Andamento' ? 'rgba(59,130,246,0.15)' : item.nivel === 'Concluído' ? 'rgba(34,197,94,0.15)' : 'rgba(156,163,175,0.15)', color: item.nivel === 'Em Andamento' ? '#3b82f6' : item.nivel === 'Concluído' ? '#22c55e' : '#9ca3af', border: `1px solid ${item.nivel === 'Em Andamento' ? 'rgba(59,130,246,0.4)' : item.nivel === 'Concluído' ? 'rgba(34,197,94,0.4)' : 'rgba(156,163,175,0.4)'}`, whiteSpace: 'nowrap' }}>{item.nivel}</span>
+                                ) : <Text size="1" color="gray">—</Text>}
+                              </Table.Cell>
                               <Table.Cell justify="end">
                                 <Flex gap="1" justify="end">
-                                  <IconButton size="1" variant="ghost" onClick={() => { setClassifData({ id: item.id, escopoRelacionado: item.escopoRelacionado || '', tipo: item.tipo || '', classificacao: item.classificacao || '' }); setIsClassifModalOpen(true); }} title="Editar">
+                                  <IconButton size="1" variant="ghost" onClick={() => { setClassifData({ id: item.id, escopoRelacionado: item.escopoRelacionado || '', tipo: item.tipo || '', classificacao: item.classificacao || '', responsavel: item.responsavel || '', nivel: item.nivel || '' }); setIsClassifModalOpen(true); }} title="Editar">
                                     <Edit2 size={14} />
                                   </IconButton>
                                   <IconButton size="1" variant="ghost" color="red" onClick={async () => { if (confirm('Deseja realmente excluir esta classificação?')) { try { await deleteTicketClassificacao(item.id); } catch { alert('Erro ao excluir.'); } } }} title="Excluir">
@@ -2865,7 +2900,7 @@ const Settings = ({ userRole = 'admin' }) => {
                           ))}
                           {filtered.length === 0 && (
                             <Table.Row>
-                              <Table.Cell colSpan={4}>
+                              <Table.Cell colSpan={6}>
                                 <Text color="gray" size="2">Nenhuma classificação encontrada. Clique em "Nova Classificação" para adicionar.</Text>
                               </Table.Cell>
                             </Table.Row>
@@ -3615,6 +3650,34 @@ const Settings = ({ userRole = 'admin' }) => {
                   placeholder="Ex: Falta de ambiente, Regra de negócio não mapeada..."
                 />
               </label>
+              <label>
+                <Text as="div" size="2" mb="1" weight="bold">Responsável</Text>
+                <Select.Root value={classifData.responsavel || ''} onValueChange={(val) => setClassifData(d => ({ ...d, responsavel: val }))}>
+                  <Select.Trigger placeholder="Selecione o responsável..." style={{ width: '100%' }} />
+                  <Select.Content>
+                    {['NTT Data', ...[...new Set(projects.map(p => p.cliente).filter(Boolean))].sort()].map(opt => (
+                      <Select.Item key={opt} value={opt}>{opt}</Select.Item>
+                    ))}
+                  </Select.Content>
+                </Select.Root>
+              </label>
+              <div>
+                <Text as="div" size="2" mb="1" weight="bold">Nível</Text>
+                <Flex gap="2" wrap="wrap">
+                  {[
+                    { value: 'Pendente', color: '#9ca3af', border: 'rgba(156,163,175,0.5)' },
+                    { value: 'Em Andamento', color: '#3b82f6', border: 'rgba(59,130,246,0.5)' },
+                    { value: 'Concluído', color: '#22c55e', border: 'rgba(34,197,94,0.5)' },
+                  ].map(({ value, color, border }) => {
+                    const sel = classifData.nivel === value;
+                    return (
+                      <button key={value} type="button" onClick={() => setClassifData(d => ({ ...d, nivel: sel ? '' : value }))} style={{ padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: sel ? `1.5px solid ${border}` : '1.5px solid var(--gray-6)', background: sel ? color + '22' : 'var(--gray-2)', color: sel ? color : 'var(--gray-11)', transition: 'all 0.15s' }}>
+                        {value}
+                      </button>
+                    );
+                  })}
+                </Flex>
+              </div>
             </Flex>
             <Flex gap="3" mt="4" justify="end">
               <Dialog.Close>
