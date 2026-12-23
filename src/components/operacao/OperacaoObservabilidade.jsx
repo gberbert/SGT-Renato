@@ -63,9 +63,11 @@ function SButton({ label, active, color, onClick }) {
 export default function OperacaoObservabilidade({ tickets = [], allTickets = null, onDrillTickets, systems = [], squads = [], workflowStatuses = [] }) {
   const [healthExpanded, setHealthExpanded] = useState(true);
   const [squadExpanded, setSquadExpanded] = useState(true);
+  const [timelineExpanded, setTimelineExpanded] = useState(true);
   const [groupBy, setGroupBy] = useState('month');
   const [histMonths, setHistMonths] = useState(3);
   const projMonths = 3; // always project 3 months forward
+  const [timelineGran, setTimelineGran] = useState('month'); // 'day' | 'month' | 'year'
 
   const today = useMemo(() => new Date(), []);
   const todayStr = useMemo(() => isoStr(today), [today]);
@@ -186,6 +188,38 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
   }, [tickets, allTickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);
+
+  // ── Timeline: all backlog tickets by createdAt granularity ───────────────
+  const timelineData = useMemo(() => {
+    const counts = new Map();
+    for (const t of tickets) {
+      const dc = pd(t.createdAt);
+      if (!dc) continue;
+      let key;
+      if (timelineGran === 'day') {
+        key = isoStr(dc); // YYYY-MM-DD
+      } else if (timelineGran === 'month') {
+        key = `${dc.getFullYear()}-${String(dc.getMonth()+1).padStart(2,'0')}`;
+      } else {
+        key = String(dc.getFullYear());
+      }
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const sorted = [...counts.entries()].sort(([a],[b]) => a.localeCompare(b));
+    // For day view, limit to last 180 days to avoid overload
+    const limited = timelineGran === 'day' ? sorted.slice(-180) : sorted;
+    return limited.map(([key, count]) => {
+      let label = key;
+      if (timelineGran === 'month') {
+        const [y, m] = key.split('-');
+        label = `${MN[+m-1]}/${y.slice(2)}`;
+      } else if (timelineGran === 'day') {
+        const [, m, d] = key.split('-');
+        label = `${d}/${m}`;
+      }
+      return { key, label, count };
+    });
+  }, [tickets, timelineGran]);
 
   // ── Per-escopo stats ──────────────────────────────────────────────────────
   const escopoStats = useMemo(() => ['PROBLEMAS', 'DEMANDA FAST', 'DEMANDA', 'INCIDENTE', 'SOLICITACAO'].map(esc => {
@@ -412,6 +446,58 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
         <Flex align="center" gap="1"><div style={{ width: 20, height: 2, background: '#4ade80', borderTop: '1.5px dashed #4ade80' }} /><Text size="1" color="gray">Tendência resolvidos</Text></Flex>
         <Text size="1" color="gray" style={{ opacity: 0.5 }}>Média móvel 3 períodos</Text>
       </Flex>
+
+      {/* ── Linha do Tempo: distribuição de criação ── */}
+      <Box mb="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, overflow: 'hidden' }}>
+        <Flex align="center" justify="between" style={{ padding: '14px 20px', cursor: 'pointer', borderBottom: timelineExpanded ? '1px solid rgba(255,255,255,0.06)' : 'none' }} onClick={() => setTimelineExpanded(!timelineExpanded)}>
+          <div>
+            <Text style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-12)', display: 'block' }}>Linha do Tempo — Distribuição de Criação</Text>
+            <Text size="1" color="gray">{fN(tickets.length)} tickets do backlog filtrado · {fN(timelineData.length)} períodos</Text>
+          </div>
+          <span style={{ fontSize: 18, color: 'var(--gray-9)' }}>{timelineExpanded ? '▼' : '▶'}</span>
+        </Flex>
+        {timelineExpanded && (
+          <Box style={{ padding: 16 }}>
+            <Flex gap="2" mb="3">
+              {[{v:'day',l:'Dia'},{v:'month',l:'Mês'},{v:'year',l:'Ano'}].map(g => (
+                <button key={g.v} type="button" onClick={() => setTimelineGran(g.v)} style={{ padding: '5px 14px', borderRadius: 7, cursor: 'pointer', fontSize: 12, border: timelineGran===g.v ? '1px solid #22d3ee' : '1px solid rgba(255,255,255,0.15)', background: timelineGran===g.v ? 'rgba(34,211,238,0.12)' : 'rgba(255,255,255,0.05)', color: timelineGran===g.v ? '#22d3ee' : 'rgba(255,255,255,0.55)', fontWeight: timelineGran===g.v ? 700 : 400 }}>
+                  {g.l}
+                </button>
+              ))}
+              {timelineGran === 'day' && <Text size="1" color="gray" style={{ alignSelf: 'center', opacity: 0.5 }}>Últimos 180 dias</Text>}
+            </Flex>
+            {timelineData.length === 0 ? (
+              <Text size="2" color="gray">Sem dados de criação.</Text>
+            ) : (
+              <ResponsiveContainer width="100%" height={200}>
+                <ComposedChart data={timelineData} margin={{ top: 10, right: 8, left: 0, bottom: timelineData.length > 20 ? 36 : 16 }} barCategoryGap="10%">
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+                  <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 9 }}
+                    angle={timelineData.length > 15 ? -35 : 0} textAnchor={timelineData.length > 15 ? 'end' : 'middle'} interval={timelineGran === 'day' ? Math.floor(timelineData.length / 20) : 0} />
+                  <YAxis tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }} allowDecimals={false} />
+                  <RTooltip content={<ChartTip />} />
+                  <Bar dataKey="count" name="Criados" maxBarSize={timelineGran === 'year' ? 60 : timelineGran === 'month' ? 30 : 8}
+                    shape={(props) => {
+                      const { x, y, width, height } = props;
+                      return <rect x={x} y={y} width={width} height={height} rx={2} ry={2} fill="#22d3ee" opacity={0.8} />;
+                    }}>
+                    {timelineData.length <= 24 && (
+                      <LabelList dataKey="count"
+                        content={(lProps) => { const { x, y, width, value } = lProps; if (!value) return null; return <text x={+x + +width/2} y={+y - 2} textAnchor="middle" fontSize={8} fontWeight={600} fill="#22d3ee">{fN(value)}</text>; }} />
+                    )}
+                  </Bar>
+                </ComposedChart>
+              </ResponsiveContainer>
+            )}
+            {/* Summary row */}
+            <Flex gap="4" mt="2" wrap="wrap">
+              <Text size="1" color="gray">Total: <Text as="span" weight="bold" style={{ color: '#22d3ee' }}>{fN(timelineData.reduce((s,d)=>s+d.count,0))}</Text></Text>
+              {timelineData.length > 0 && <Text size="1" color="gray">Pico: <Text as="span" weight="bold" style={{ color: '#f97316' }}>{fN(Math.max(...timelineData.map(d=>d.count)))}</Text> ({timelineData.reduce((mx,d)=>d.count>mx.count?d:mx,timelineData[0]).label})</Text>}
+              {timelineData.length > 0 && <Text size="1" color="gray">Média: <Text as="span" weight="bold" style={{ color: '#a3e635' }}>{fD(timelineData.reduce((s,d)=>s+d.count,0)/timelineData.length)}</Text>/{timelineGran === 'day' ? 'dia' : timelineGran === 'month' ? 'mês' : 'ano'}</Text>}
+            </Flex>
+          </Box>
+        )}
+      </Box>
 
       {/* ── Cadência por Escopo ── */}
       <Box mb="4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 16 }}>
