@@ -65,7 +65,7 @@ import AuditDashboard from './AuditDashboard';
 import FinanceiroSettings from './FinanceiroSettings';
 import { db, auth, createAuthUser } from '../firebase';
 import { sendPasswordResetEmail } from 'firebase/auth';
-import { writeBatch, doc, collection, getDocs, query, orderBy, updateDoc, getCountFromServer, where } from 'firebase/firestore';
+import { writeBatch, doc, collection, getDocs, query, orderBy, updateDoc, getCountFromServer, where, limit } from 'firebase/firestore';
 import { subscribeToProjects, updateProjectMembers } from '../services/projectService';
 import { subscribeToProjectSquads } from '../services/squadService';
 
@@ -1595,24 +1595,31 @@ const Settings = ({ userRole = 'admin' }) => {
                       result.set(g, { total, escopos: escopoCounts, isOrphan: false });
                     }));
                     // Step 2: discover groups in tickets_global NOT in systems catalog
-                    const systemGrupoNames = new Set(Object.keys(grupoMap));
-                    const ticketSnap = await getDocs(query(collection(db, 'tickets_global'), orderBy('grupoSolucionador'), where('grupoSolucionador', '!=', '')));
-                    const orphanNames = new Set();
-                    ticketSnap.docs.forEach(d => {
-                      const g = d.data().grupoSolucionador || '';
-                      if (g && !systemGrupoNames.has(g)) orphanNames.add(g);
-                    });
-                    // Step 3: count per orphan grupo
-                    await Promise.all([...orphanNames].map(async (g) => {
-                      const totalSnap = await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g)));
-                      const total = totalSnap.data().count;
-                      const escopoCounts = {};
-                      await Promise.all(ESCOPOS_COLS.map(async (esc) => {
-                        try { escopoCounts[esc] = (await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g), where('escopo', '==', esc)))).data().count; }
-                        catch { escopoCounts[esc] = 0; }
+                    // Use a limited sample scan to discover unique grupoSolucionador values (avoids full collection read)
+                    try {
+                      const systemGrupoNames = new Set(Object.keys(grupoMap));
+                      const orphanNames = new Set();
+                      // Sample up to 3000 docs to discover new group names
+                      const ticketSnap = await getDocs(query(collection(db, 'tickets_global'), limit(3000)));
+                      ticketSnap.docs.forEach(d => {
+                        const g = d.data().grupoSolucionador || '';
+                        if (g && !systemGrupoNames.has(g)) orphanNames.add(g);
+                      });
+                      // Step 3: count per orphan grupo (using getCountFromServer - server-side, no large reads)
+                      await Promise.all([...orphanNames].map(async (g) => {
+                        const totalSnap = await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g)));
+                        const total = totalSnap.data().count;
+                        const escopoCounts = {};
+                        await Promise.all(ESCOPOS_COLS.map(async (esc) => {
+                          try { escopoCounts[esc] = (await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g), where('escopo', '==', esc)))).data().count; }
+                          catch { escopoCounts[esc] = 0; }
+                        }));
+                        result.set(g, { total, escopos: escopoCounts, isOrphan: true });
                       }));
-                      result.set(g, { total, escopos: escopoCounts, isOrphan: true });
-                    }));
+                    } catch (orphanErr) {
+                      console.warn('Não foi possível carregar grupos órfãos:', orphanErr);
+                      // Continue without orphan groups - catalog groups already loaded
+                    }
                     setGrupoTicketCounts(result);
                   } catch (e) {
                     console.error('Erro ao carregar tickets:', e);
