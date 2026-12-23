@@ -65,7 +65,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
   const [squadExpanded, setSquadExpanded] = useState(true);
   const [groupBy, setGroupBy] = useState('month');
   const [histMonths, setHistMonths] = useState(3);
-  const [projMonths, setProjMonths] = useState(3);
+  const projMonths = 3; // always project 3 months forward
 
   const today = useMemo(() => new Date(), []);
   const todayStr = useMemo(() => isoStr(today), [today]);
@@ -249,20 +249,59 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
 
       {/* ── KPI Cards ── */}
       <Box mb="4" style={{ background: tbg, border: `1px solid ${tbd}`, borderRadius: 12, padding: '14px 16px' }}>
-        <Flex gap="3" wrap="wrap" mb="3">
-          {[
-            { label: 'Abertos Hoje', value: fN(totalOpen), sub: 'tickets em aberto (filtrados)', color: tc },
-            { label: 'Criados/dia', value: fD(gIn), sub: `${fN(gC30)} em 30d`, color: '#f97316' },
-            { label: 'Concluídos/dia', value: fD(gOut), sub: `${fN(gCo30)} em 30d`, color: '#22c55e' },
-            { label: 'Fluxo Líquido', value: (gNet >= 0 ? '+' : '') + fD(gNet) + '/dia', sub: isImproving ? '📉 reduzindo' : '📈 crescendo', color: tc },
-          ].map(({ label, value, sub, color }) => (
-            <Box key={label} style={{ flex: '1 1 110px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '10px 12px' }}>
-              <Text size="1" color="gray" style={{ display: 'block', marginBottom: 2 }}>{label}</Text>
-              <Text size="5" weight="bold" style={{ color, lineHeight: 1, display: 'block' }}>{value}</Text>
-              <Text size="1" color="gray" style={{ marginTop: 2, fontSize: 10 }}>{sub}</Text>
-            </Box>
-          ))}
-        </Flex>
+        {(() => {
+          const histBuckets = chartData.filter(d => !d.projected);
+          const projBuckets = chartData.filter(d => d.projected);
+          const histTotalCriados = histBuckets.reduce((s, d) => s + d.criados, 0);
+          const histTotalConcluidos = histBuckets.reduce((s, d) => s + d.concluidos, 0);
+          const projTotalCriados = projBuckets.reduce((s, d) => s + d.criados, 0);
+          const projTotalConcluidos = projBuckets.reduce((s, d) => s + d.concluidos, 0);
+          const projNetChange = projTotalCriados - projTotalConcluidos;
+          const projBacklog = totalOpen + projNetChange;
+          const histDays = histMonths * 30;
+          return (
+            <Flex gap="3" mb="3" wrap="wrap" align="stretch">
+              {/* LEFT: Histórico */}
+              <Box style={{ flex: '1 1 160px', background: 'rgba(249,115,22,0.07)', border: '1px solid rgba(249,115,22,0.2)', borderRadius: 10, padding: '12px 14px' }}>
+                <Text size="1" weight="bold" style={{ color: '#f97316', display: 'block', marginBottom: 8, letterSpacing: '0.07em', fontSize: 10, textTransform: 'uppercase' }}>Histórico {histMonths}m</Text>
+                <Flex direction="column" gap="2">
+                  <div>
+                    <Text size="4" weight="bold" style={{ color: '#22d3ee', display: 'block', lineHeight: 1 }}>{fN(histTotalCriados)}</Text>
+                    <Text size="1" color="gray">criados · {fD(histTotalCriados / histDays)}/dia</Text>
+                  </div>
+                  <div>
+                    <Text size="4" weight="bold" style={{ color: '#4ade80', display: 'block', lineHeight: 1 }}>{fN(histTotalConcluidos)}</Text>
+                    <Text size="1" color="gray">concluídos · {fD(histTotalConcluidos / histDays)}/dia</Text>
+                  </div>
+                </Flex>
+              </Box>
+              {/* CENTER: Hoje */}
+              <Box style={{ flex: '1 1 140px', background: tbg, border: `1px solid ${tbd}`, borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                <Text size="1" weight="bold" style={{ color: tc, display: 'block', marginBottom: 6, letterSpacing: '0.07em', fontSize: 10, textTransform: 'uppercase' }}>Backlog Hoje</Text>
+                <Text size="8" weight="bold" style={{ color: tc, lineHeight: 1, display: 'block', textAlign: 'center' }}>{fN(totalOpen)}</Text>
+                <Text size="1" color="gray" style={{ textAlign: 'center', marginTop: 4 }}>{isImproving ? '📉 reduzindo' : '📈 crescendo'} · {(gNet >= 0 ? '+' : '') + fD(gNet)}/dia</Text>
+              </Box>
+              {/* RIGHT: Projeção 3m */}
+              <Box style={{ flex: '1 1 160px', background: 'rgba(129,140,248,0.07)', border: '1px solid rgba(129,140,248,0.2)', borderRadius: 10, padding: '12px 14px' }}>
+                <Text size="1" weight="bold" style={{ color: '#818cf8', display: 'block', marginBottom: 8, letterSpacing: '0.07em', fontSize: 10, textTransform: 'uppercase' }}>Projeção 3m</Text>
+                <Flex direction="column" gap="2">
+                  <div>
+                    <Text size="4" weight="bold" style={{ color: '#a855f7', display: 'block', lineHeight: 1 }}>{fN(projTotalCriados)}</Text>
+                    <Text size="1" color="gray">novos esperados</Text>
+                  </div>
+                  <div>
+                    <Text size="4" weight="bold" style={{ color: '#c084fc', display: 'block', lineHeight: 1 }}>{fN(projTotalConcluidos)}</Text>
+                    <Text size="1" color="gray">conclusões previstas</Text>
+                  </div>
+                  <div style={{ borderTop: '1px solid rgba(129,140,248,0.2)', paddingTop: 6, marginTop: 2 }}>
+                    <Text size="3" weight="bold" style={{ color: projNetChange > 0 ? '#f87171' : '#4ade80', display: 'block', lineHeight: 1 }}>{fN(projBacklog)}</Text>
+                    <Text size="1" color="gray">backlog previsto final</Text>
+                  </div>
+                </Flex>
+              </Box>
+            </Flex>
+          );
+        })()}
 
         {/* Chart with sidebar - same layout as reference */}
         <Box style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, background: 'rgba(8,8,14,0.95)', overflow: 'hidden' }}>
@@ -286,14 +325,6 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                 </div>
               </div>
               <div>
-                <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 6 }}>Projeção</Text>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {[{v:1,l:'1 mês'},{v:3,l:'3 meses'},{v:6,l:'6 meses'}].map(p => (
-                    <SButton key={p.v} label={p.l} active={projMonths===p.v} color="#818cf8" onClick={() => setProjMonths(p.v)} />
-                  ))}
-                </div>
-              </div>
-              <div>
                 <Text size="1" weight="bold" color="gray" style={{ textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: 6 }}>Legenda</Text>
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#22d3ee', flexShrink: 0 }} /><Text size="1" color="gray">Criados</Text></Flex>
                 <Flex align="center" gap="2" mb="1"><div style={{ width: 10, height: 10, borderRadius: 2, background: '#4ade80', flexShrink: 0 }} /><Text size="1" color="gray">Concluídos</Text></Flex>
@@ -312,7 +343,7 @@ export default function OperacaoObservabilidade({ tickets = [], allTickets = nul
                   <Text size="2" color="gray">Sem dados no período</Text>
                 </Flex>
               ) : (
-                <ResponsiveContainer width="100%" height={280}>
+                <ResponsiveContainer width="100%" height={360}>
                   <ComposedChart data={chartData} margin={{ top: 20, right: 12, left: 0, bottom: totalBuckets > 10 ? 36 : 20 }} barCategoryGap="20%">
                     <defs>
                       <linearGradient id="gradTrendC" x1="0" y1="0" x2="0" y2="1">
