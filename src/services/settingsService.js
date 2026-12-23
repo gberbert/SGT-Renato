@@ -563,6 +563,34 @@ export const deleteTicketClassificacao = async (id) => {
   catch (e) { console.error('Erro ao excluir classificação de ticket:', e); throw e; }
 };
 
+// ── Workflow Statuses ────────────────────────────────────────────────────────
+export const subscribeToWorkflowStatuses = (callback) => {
+  const q = query(collection(db, 'workflow_statuses'), orderBy('nome', 'asc'));
+  return onSnapshot(q, (snapshot) => {
+    callback(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+  });
+};
+
+export const saveWorkflowStatus = async (data) => {
+  try {
+    const payload = {
+      nome: data.nome || '',
+      responsavel: data.responsavel || '',
+      updatedAt: serverTimestamp(),
+    };
+    if (data.id) {
+      await updateDoc(doc(db, 'workflow_statuses', data.id), payload);
+    } else {
+      await addDoc(collection(db, 'workflow_statuses'), { ...payload, createdAt: serverTimestamp() });
+    }
+  } catch (e) { console.error('Erro ao salvar status de workflow:', e); throw e; }
+};
+
+export const deleteWorkflowStatus = async (id) => {
+  try { await deleteDoc(doc(db, 'workflow_statuses', id)); }
+  catch (e) { console.error('Erro ao excluir status de workflow:', e); throw e; }
+};
+
 // Seed Squad Roles from Cloud Function
 export const seedSquadRoles = async () => {
   try {

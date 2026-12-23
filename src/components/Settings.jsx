@@ -48,6 +48,9 @@ import {
   subscribeToTicketClassificacoes,
   saveTicketClassificacao,
   deleteTicketClassificacao,
+  subscribeToWorkflowStatuses,
+  saveWorkflowStatus,
+  deleteWorkflowStatus,
 } from '../services/settingsService';
 import { Loader2, Trash2, Settings2, Database, Edit2, Zap, Shield, Key, Search, ShieldCheck, Download } from 'lucide-react';
 import { Users, LayoutGrid, CheckSquare, Layers, Plus, Briefcase, Bot, Brain } from 'lucide-react';
@@ -96,6 +99,14 @@ const Settings = ({ userRole = 'admin' }) => {
   const [gruposAtendimento, setGruposAtendimento] = useState([]);
   const [loadingGrupos, setLoadingGrupos] = useState(true);
   const [grupoNameFilter, setGrupoNameFilter] = useState('');
+
+  // ── Workflow Statuses ─────────────────────────────────────────────────────
+  const [workflowStatuses, setWorkflowStatuses] = useState([]);
+  const [loadingWorkflowStatuses, setLoadingWorkflowStatuses] = useState(true);
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+  const [statusData, setStatusData] = useState({ id: '', nome: '', responsavel: '' });
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [workflowSubTab, setWorkflowSubTab] = useState('workflows');
 
   // ── Ticket Classificações ─────────────────────────────────────────────────
   const [ticketClassificacoes, setTicketClassificacoes] = useState([]);
@@ -279,6 +290,10 @@ const Settings = ({ userRole = 'admin' }) => {
       setSquadRoles(data);
       setLoadingSquadRoles(false);
     });
+    const unsubscribeWorkflowStatuses = subscribeToWorkflowStatuses((data) => {
+      setWorkflowStatuses(data);
+      setLoadingWorkflowStatuses(false);
+    });
 
     async function loadPermissionProfilesOnce() {
       setLoadingPermissionProfiles(true);
@@ -321,6 +336,7 @@ const Settings = ({ userRole = 'admin' }) => {
       unsubscribeProjects();
       unsubscribeAI();
       unsubscribeSquadRoles();
+      unsubscribeWorkflowStatuses();
     };
   }, []);
 
@@ -1876,6 +1892,23 @@ const Settings = ({ userRole = 'admin' }) => {
 
             {/* WORKFLOWS TAB */}
             <Tabs.Content value="workflows">
+              {/* Sub-navigation: Workflows / Status */}
+              <Flex gap="2" wrap="wrap" mb="5" style={{ borderBottom: '1px solid var(--gray-4)', paddingBottom: '12px' }}>
+                {[
+                  { key: 'workflows', label: '🔀 Workflows de Projetos' },
+                  { key: 'status', label: '🏷️ Status' },
+                ].map(({ key, label }) => {
+                  const isActive = workflowSubTab === key;
+                  return (
+                    <button key={key} type="button" onClick={() => setWorkflowSubTab(key)} style={{ padding: '7px 18px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', border: isActive ? '2px solid var(--accent-9)' : '1.5px solid var(--gray-6)', background: isActive ? 'var(--accent-2)' : 'var(--gray-2)', color: isActive ? 'var(--accent-11)' : 'var(--gray-11)', transition: 'all 0.15s' }}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </Flex>
+
+              {/* ── Workflows sub-tab ── */}
+              {workflowSubTab === 'workflows' && (<>
               <Flex justify="between" align="center" mb="4">
                 <Text as="h2" size="4" weight="bold">Workflows de Projetos</Text>
                 <Dialog.Root open={isNewWorkflowModalOpen} onOpenChange={setIsNewWorkflowModalOpen}>
@@ -1951,8 +1984,128 @@ const Settings = ({ userRole = 'admin' }) => {
                       </Table.Row>
                     ))}
                   </Table.Body>
-                </Table.Root>
+                  </Table.Root>
               )}
+              </>)}
+
+              {/* ── Status sub-tab ── */}
+              {workflowSubTab === 'status' && (() => {
+                // Collect unique client names from projects
+                const clientNames = [...new Set(projects.map(p => p.cliente).filter(Boolean))].sort();
+                const responsavelOptions = ['NTT Data', ...clientNames];
+
+                const handleSaveStatus = async (e) => {
+                  e.preventDefault();
+                  if (!statusData.nome.trim() || !statusData.responsavel) return;
+                  setSavingStatus(true);
+                  try {
+                    await saveWorkflowStatus(statusData);
+                    setIsStatusModalOpen(false);
+                  } catch { alert('Erro ao salvar status.'); }
+                  finally { setSavingStatus(false); }
+                };
+
+                return (
+                  <>
+                    <Flex justify="between" align="center" mb="4">
+                      <Box>
+                        <Text as="h2" size="4" weight="bold">🏷️ Status</Text>
+                        <Text color="gray" as="p" size="2">Cadastre os status disponíveis para os workflows com o responsável de cada fila.</Text>
+                      </Box>
+                      <Button size="2" onClick={() => { setStatusData({ id: '', nome: '', responsavel: '' }); setIsStatusModalOpen(true); }}>
+                        <Plus size={16} /> Novo Status
+                      </Button>
+                    </Flex>
+
+                    {loadingWorkflowStatuses ? (
+                      <Flex justify="center" p="6"><Loader2 className="spinner-icon" /></Flex>
+                    ) : (
+                      <Table.Root variant="surface">
+                        <Table.Header>
+                          <Table.Row>
+                            <Table.ColumnHeaderCell>NOME DO STATUS</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell style={{ width: 200 }}>RESPONSÁVEL</Table.ColumnHeaderCell>
+                            <Table.ColumnHeaderCell align="right" style={{ width: 110 }}>AÇÕES</Table.ColumnHeaderCell>
+                          </Table.Row>
+                        </Table.Header>
+                        <Table.Body>
+                          {workflowStatuses.map(item => {
+                            const isNTT = item.responsavel === 'NTT Data';
+                            return (
+                              <Table.Row key={item.id} align="center">
+                                <Table.Cell><Text weight="bold">{item.nome}</Text></Table.Cell>
+                                <Table.Cell>
+                                  <Badge color={isNTT ? 'blue' : 'orange'} variant="soft">
+                                    {item.responsavel || '—'}
+                                  </Badge>
+                                </Table.Cell>
+                                <Table.Cell justify="end">
+                                  <Flex gap="1" justify="end">
+                                    <IconButton size="1" variant="ghost" onClick={() => { setStatusData({ id: item.id, nome: item.nome || '', responsavel: item.responsavel || '' }); setIsStatusModalOpen(true); }} title="Editar">
+                                      <Edit2 size={14} />
+                                    </IconButton>
+                                    <IconButton size="1" variant="ghost" color="red" onClick={async () => { if (confirm('Deseja realmente excluir este status?')) { try { await deleteWorkflowStatus(item.id); } catch { alert('Erro ao excluir.'); } } }} title="Excluir">
+                                      <Trash2 size={14} />
+                                    </IconButton>
+                                  </Flex>
+                                </Table.Cell>
+                              </Table.Row>
+                            );
+                          })}
+                          {workflowStatuses.length === 0 && (
+                            <Table.Row>
+                              <Table.Cell colSpan={3}>
+                                <Text color="gray" size="2">Nenhum status cadastrado. Clique em "Novo Status" para adicionar.</Text>
+                              </Table.Cell>
+                            </Table.Row>
+                          )}
+                        </Table.Body>
+                      </Table.Root>
+                    )}
+
+                    {/* Status Modal */}
+                    <Dialog.Root open={isStatusModalOpen} onOpenChange={setIsStatusModalOpen}>
+                      <Dialog.Content maxWidth="420px" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
+                        <Dialog.Title>{statusData.id ? 'Editar Status' : 'Novo Status'}</Dialog.Title>
+                        <form onSubmit={handleSaveStatus}>
+                          <Flex direction="column" gap="3">
+                            <label>
+                              <Text as="div" size="2" mb="1" weight="bold">Nome do Status <span style={{ color: 'red' }}>*</span></Text>
+                              <TextField.Root
+                                required
+                                autoFocus
+                                value={statusData.nome}
+                                onChange={(e) => setStatusData(d => ({ ...d, nome: e.target.value }))}
+                                placeholder="Ex: Em Execução, Aguardando Aprovação..."
+                              />
+                            </label>
+                            <label>
+                              <Text as="div" size="2" mb="1" weight="bold">Responsável <span style={{ color: 'red' }}>*</span></Text>
+                              <Select.Root value={statusData.responsavel} onValueChange={(val) => setStatusData(d => ({ ...d, responsavel: val }))}>
+                                <Select.Trigger placeholder="Selecione o responsável..." style={{ width: '100%' }} />
+                                <Select.Content>
+                                  {responsavelOptions.map(opt => (
+                                    <Select.Item key={opt} value={opt}>{opt}</Select.Item>
+                                  ))}
+                                </Select.Content>
+                              </Select.Root>
+                              <Text size="1" color="gray" mt="1">NTT Data = fila interna · Cliente = aguardando ação do cliente</Text>
+                            </label>
+                          </Flex>
+                          <Flex gap="3" mt="4" justify="end">
+                            <Dialog.Close>
+                              <Button variant="soft" color="gray" type="button">Cancelar</Button>
+                            </Dialog.Close>
+                            <Button type="submit" disabled={savingStatus || !statusData.nome.trim() || !statusData.responsavel}>
+                              {savingStatus ? <Loader2 size={14} className="spinner-icon" /> : 'Salvar'}
+                            </Button>
+                          </Flex>
+                        </form>
+                      </Dialog.Content>
+                    </Dialog.Root>
+                  </>
+                );
+              })()}
             </Tabs.Content>
 
             {/* AUTOMATIONS TAB */}
