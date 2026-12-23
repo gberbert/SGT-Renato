@@ -735,6 +735,11 @@ function mapSlimTicketDoc(d) {
     iaDeployQa: data.iaDeployQa || null,
     iaDeployPrd: data.iaDeployPrd || null,
     iaEsforcoComIA: data.iaEsforcoComIA ?? null,
+    // Extra fields needed for drill-table display in Radar Operação
+    estimativaMacroJira: data.estimativaMacroJira ?? data.estimativaMacro ?? null,
+    estimativaTotal: data.estimativaTotal ?? null,
+    motivoImpedimento: data.motivoImpedimento || '',
+    observacaoAdicional: data.observacaoAdicional || '',
     // Linked work items (for badge)
     linkedWorkItems: Array.isArray(data.linkedWorkItems) ? data.linkedWorkItems : [],
     // Slim flag so the detail modal knows it needs to enrich

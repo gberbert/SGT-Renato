@@ -1,3 +1,10 @@
+## v0.1.639
+- Radar Operação - mesmas otimizações arquiteturais aplicadas ao Planejamento de Ciclos:
+  - `loadTicketsData` agora usa `fetchTicketsForRoadmap` com carregamento PARALELO (Promise.all) em vez de `fetchTicketsGlobalForRadar` (scan sequencial paginado)
+  - Mapa SLIM (~40 campos vs 60+) para todos os escopos — `estimativaMacroJira`, `estimativaTotal`, `motivoImpedimento`, `observacaoAdicional` incluídos para manter drill-table funcional
+  - Renderização PROGRESSIVA: `ticketsCache` e `loadedEscopos` atualizados via `onBatch` assim que cada escopo termina — gráficos começam a renderizar antes de todos os 6 escopos terminarem
+  - Cache sessionStorage persistido por escopo (mantém compatibilidade com restauração na sessão)
+
 ## v0.1.638
 - Planejamento de Ciclos - otimização arquitetural de carregamento de tickets:
   - Carregamento PARALELO de todos os 6 escopos (Promise.all) em vez de sequencial — reduz latência total ao tempo do escopo mais lento

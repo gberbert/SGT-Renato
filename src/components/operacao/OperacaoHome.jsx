@@ -28,8 +28,7 @@ import { PermissionFunctionKeys } from '../../services/permissionKeys';
 import {
   createRadarFilterState,
   fetchTicketById,
-  fetchTicketsForDrill,
-  fetchTicketsGlobalForRadar,
+  fetchTicketsForRoadmap,
   filterTickets,
   flattenDrillHierarchy,
   getEscopoRadarMeta,
@@ -912,9 +911,14 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
   }, [activeEscopoTab, loadedEscopos.size, drillEscopo]);
 
   /**
-   * Carrega tickets do Firestore sob demanda (chamado pelo botão em cada aba).
-   * @param {string|null} escopoKey - chave do escopo (ex: 'DEMANDA'). null = carregar todos via fetchTicketsGlobalForRadar.
+   * Carrega tickets do Firestore sob demanda usando fetchTicketsForRoadmap otimizado:
+   * - Carregamento PARALELO de todos os escopos (Promise.all)
+   * - Mapa SLIM (~40 campos vs 60+) para reduzir payload
+   * - Renderização PROGRESSIVA: ticketsCache atualizado após cada escopo terminar
+   * @param {string|null} escopoKey - escopo específico ou null para todos
    */
+  const ALL_RADAR_ESCOPOS = ['PROBLEMAS', 'DEMANDA', 'DEMANDA FAST', 'INCIDENTE', 'SOLICITACAO', 'CATALOGO', 'PRECIFICACAO DEMANDAS'];
+
   const loadTicketsData = useCallback(async (escopoKey) => {
     if (ticketsCacheLoading) return;
     if (escopoKey && loadedEscopos.has(escopoKey)) return;
@@ -924,51 +928,39 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
 
     setTicketsCacheLoading(true);
     try {
-      let loaded;
-      if (escopoKey) {
-        loaded = await fetchTicketsForDrill({ escopoKey });
-      } else {
-        loaded = await fetchTicketsGlobalForRadar();
-      }
+      const escoposToLoad = escopoKey ? [escopoKey] : ALL_RADAR_ESCOPOS;
 
-      setTicketsCache((prev) => {
-        const existing = Array.isArray(prev) ? prev : [];
-        // Remove stale tickets for this escopo, then append fresh ones
-        const filtered = escopoKey
-          ? existing.filter(
-              (t) => String(t.escopo || '').toUpperCase() !== String(escopoKey).toUpperCase()
-            )
-          : [];
-        return [...filtered, ...loaded];
-      });
-
-      setLoadedEscopos((prev) => {
-        const next = new Set(prev);
-        if (escopoKey) {
-          next.add(escopoKey);
-        } else {
-          // Mark all known escopos as loaded when using global fetch
-          for (const t of loaded) {
-            const k = String(t.escopo || '').toUpperCase();
-            if (k) next.add(k);
-          }
-        }
-        return next;
-      });
-
-      // Persist per-escopo to sessionStorage
-      if (statsFingerprint) {
-        try {
-          if (escopoKey) {
-            sessionStorage.setItem(
-              `operacao_radar_tickets_v5_${statsFingerprint}_${escopoKey}`,
-              JSON.stringify(loaded)
+      await fetchTicketsForRoadmap({
+        escopos: escoposToLoad,
+        onBatch: (batch, batchEscopo) => {
+          // Progressive cache update: remove stale for this escopo, append fresh
+          setTicketsCache((prev) => {
+            const existing = Array.isArray(prev) ? prev : [];
+            const filtered = existing.filter(
+              (t) => String(t.escopo || '').toUpperCase() !== batchEscopo
             );
+            return [...filtered, ...batch];
+          });
+
+          setLoadedEscopos((prev) => {
+            const next = new Set(prev);
+            next.add(batchEscopo);
+            return next;
+          });
+
+          // Persist per-escopo to sessionStorage
+          if (statsFingerprint) {
+            try {
+              sessionStorage.setItem(
+                `operacao_radar_tickets_v5_${statsFingerprint}_${batchEscopo}`,
+                JSON.stringify(batch)
+              );
+            } catch {
+              // ignore
+            }
           }
-        } catch {
-          // ignore
-        }
-      }
+        },
+      });
     } finally {
       setTicketsCacheLoading(false);
     }
