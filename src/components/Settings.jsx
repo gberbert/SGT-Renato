@@ -1581,24 +1581,37 @@ const Settings = ({ userRole = 'admin' }) => {
                 const handleLoadTickets = async () => {
                   setLoadingGrupoTickets(true);
                   try {
-                    const allRows = Object.values(grupoMap);
                     const result = new Map();
-                    await Promise.all(allRows.map(async (row) => {
+                    // Step 1: count per grupo from systems catalog
+                    await Promise.all(Object.values(grupoMap).map(async (row) => {
                       const g = row.nome;
-                      const totalSnap = await getCountFromServer(
-                        query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g))
-                      );
+                      const totalSnap = await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g)));
                       const total = totalSnap.data().count;
                       const escopoCounts = {};
                       await Promise.all(ESCOPOS_COLS.map(async (esc) => {
-                        try {
-                          const snap = await getCountFromServer(
-                            query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g), where('escopo', '==', esc))
-                          );
-                          escopoCounts[esc] = snap.data().count;
-                        } catch { escopoCounts[esc] = 0; }
+                        try { escopoCounts[esc] = (await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g), where('escopo', '==', esc)))).data().count; }
+                        catch { escopoCounts[esc] = 0; }
                       }));
-                      result.set(g, { total, escopos: escopoCounts });
+                      result.set(g, { total, escopos: escopoCounts, isOrphan: false });
+                    }));
+                    // Step 2: discover groups in tickets_global NOT in systems catalog
+                    const systemGrupoNames = new Set(Object.keys(grupoMap));
+                    const ticketSnap = await getDocs(query(collection(db, 'tickets_global'), orderBy('grupoSolucionador'), where('grupoSolucionador', '!=', '')));
+                    const orphanNames = new Set();
+                    ticketSnap.docs.forEach(d => {
+                      const g = d.data().grupoSolucionador || '';
+                      if (g && !systemGrupoNames.has(g)) orphanNames.add(g);
+                    });
+                    // Step 3: count per orphan grupo
+                    await Promise.all([...orphanNames].map(async (g) => {
+                      const totalSnap = await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g)));
+                      const total = totalSnap.data().count;
+                      const escopoCounts = {};
+                      await Promise.all(ESCOPOS_COLS.map(async (esc) => {
+                        try { escopoCounts[esc] = (await getCountFromServer(query(collection(db, 'tickets_global'), where('grupoSolucionador', '==', g), where('escopo', '==', esc)))).data().count; }
+                        catch { escopoCounts[esc] = 0; }
+                      }));
+                      result.set(g, { total, escopos: escopoCounts, isOrphan: true });
                     }));
                     setGrupoTicketCounts(result);
                   } catch (e) {
@@ -1614,6 +1627,24 @@ const Settings = ({ userRole = 'admin' }) => {
                 const totalTicketsAll = loaded ? [...grupoTicketCounts.values()].reduce((s, v) => s + (v.total || 0), 0) : 0;
                 const totalEscoposAll = {};
                 if (loaded) ESCOPOS_COLS.forEach(esc => { totalEscoposAll[esc] = [...grupoTicketCounts.values()].reduce((s, v) => s + (v.escopos?.[esc] || 0), 0); });
+
+                // Build combined rows: catalog + orphan (from tickets but not in systems)
+                const orphanRows = loaded
+                  ? [...grupoTicketCounts.entries()]
+                      .filter(([g, v]) => v.isOrphan)
+                      .map(([g, v]) => ({ nome: g, totalSistemas: 0, squadIds: new Set(), isOrphan: true }))
+                  : [];
+                const allRows = [
+                  ...filteredGrupoRows.map(r => ({ ...r, isOrphan: false })),
+                  ...orphanRows.filter(r => !gruposViewFilter || r.nome.toLowerCase().includes(gruposViewFilter.toLowerCase())),
+                ];
+                // Sort combined
+                const sortedGrupoRowsAll = [...allRows].sort((a, b) => {
+                  const va = getSortVal(a, gruposViewSortField);
+                  const vb = getSortVal(b, gruposViewSortField);
+                  const cmp = typeof va === 'string' ? va.localeCompare(vb) : (va - vb);
+                  return gruposViewSortDir === 'asc' ? cmp : -cmp;
+                });
 
                 // Export to XLSX
                 const handleExportGrupos = () => {
@@ -1662,7 +1693,7 @@ const Settings = ({ userRole = 'admin' }) => {
                       </TextField.Root>
                       <OperacaoMultiCombobox label="Squad" options={squadOptions} selected={gruposViewSquadFilter} onChange={setGruposViewSquadFilter} formatOption={o => o.nome} />
                       {anyFilter && <Button size="1" variant="ghost" color="gray" onClick={() => { setGruposViewFilter(''); setGruposViewSquadFilter(new Set()); }}>✕ Limpar</Button>}
-                      <Text size="1" color="gray">{sortedGrupoRows.length} de {Object.keys(grupoMap).length} grupo(s){loaded && ` · ${totalTicketsAll} tickets`}</Text>
+                      <Text size="1" color="gray">{sortedGrupoRowsAll.length} grupo(s) ({filteredGrupoRows.length} cadastrado{filteredGrupoRows.length !== 1 ? 's' : ''}{loaded && orphanRows.length > 0 ? ` + ${orphanRows.length} não cadastrado${orphanRows.length !== 1 ? 's' : ''}` : ''}){loaded && ` · ${totalTicketsAll} tickets`}</Text>
                     </Flex>
 
                     <div style={{ overflowX: 'auto' }}>
@@ -1686,12 +1717,18 @@ const Settings = ({ userRole = 'admin' }) => {
                         </Table.Row>
                       </Table.Header>
                       <Table.Body>
-                        {sortedGrupoRows.map(row => {
+                        {sortedGrupoRowsAll.map((row, idx) => {
                           const data = loaded ? grupoTicketCounts.get(row.nome) : null;
                           const rowSquads = [...(row.squadIds || [])].map(sid => squads.find(s => s.id === sid)?.name).filter(Boolean);
+                          const isOrphan = row.isOrphan === true;
                           return (
-                            <Table.Row key={row.nome} align="center">
-                              <Table.Cell><Text weight="bold" size="2">{row.nome}</Text></Table.Cell>
+                            <Table.Row key={row.nome} align="center" style={isOrphan ? { background: 'var(--orange-1)', borderLeft: '3px solid var(--orange-7)' } : idx % 2 === 0 ? {} : { background: 'var(--gray-1)' }}>
+                              <Table.Cell>
+                                <Flex align="center" gap="2">
+                                  <Text weight="bold" size="2">{row.nome}</Text>
+                                  {isOrphan && <span title="Grupo encontrado em tickets mas não cadastrado em sistemas" style={{ fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 6, background: 'var(--orange-4)', color: 'var(--orange-11)', border: '1px solid var(--orange-6)', whiteSpace: 'nowrap' }}>⚠ não cadastrado</span>}
+                                </Flex>
+                              </Table.Cell>
                               <Table.Cell>
                                 <Flex gap="1" wrap="wrap">
                                   {rowSquads.length > 0
@@ -1699,10 +1736,16 @@ const Settings = ({ userRole = 'admin' }) => {
                                     : <Text size="1" color="gray">—</Text>}
                                 </Flex>
                               </Table.Cell>
-                              <Table.Cell><Badge color="gray" variant="soft">{row.totalSistemas}</Badge></Table.Cell>
+                              <Table.Cell>
+                                {row.totalSistemas > 0
+                                  ? <Text size="2" weight="bold" style={{ color: 'var(--indigo-11)' }}>{row.totalSistemas}</Text>
+                                  : <Text size="1" color="gray">—</Text>}
+                              </Table.Cell>
                               <Table.Cell>
                                 {data != null
-                                  ? <Badge color={data.total > 0 ? 'green' : 'gray'} variant="soft">{data.total}</Badge>
+                                  ? data.total > 0
+                                    ? <Text size="2" weight="bold" style={{ color: 'var(--green-11)' }}>{data.total}</Text>
+                                    : <Text size="1" color="gray">0</Text>
                                   : <Text size="1" color="gray">—</Text>}
                               </Table.Cell>
                               {ESCOPOS_COLS.map(esc => {
@@ -1710,7 +1753,7 @@ const Settings = ({ userRole = 'admin' }) => {
                                 return (
                                   <Table.Cell key={esc}>
                                     {data != null
-                                      ? c > 0 ? <span style={{ fontSize: 11, fontWeight: 700, padding: '1px 7px', borderRadius: 10, background: ESCOPO_COLORS_MAP[esc] + '22', color: ESCOPO_COLORS_MAP[esc], border: `1px solid ${ESCOPO_COLORS_MAP[esc]}55` }}>{c}</span>
+                                      ? c > 0 ? <Text size="2" weight="bold" style={{ color: ESCOPO_COLORS_MAP[esc] }}>{c}</Text>
                                               : <Text size="1" color="gray">—</Text>
                                       : <Text size="1" color="gray">—</Text>}
                                   </Table.Cell>
@@ -1720,22 +1763,22 @@ const Settings = ({ userRole = 'admin' }) => {
                           );
                         })}
                         {/* Totals row */}
-                        {loaded && sortedGrupoRows.length > 0 && (
-                          <Table.Row style={{ background: 'var(--gray-2)' }}>
-                            <Table.Cell><Text weight="bold" size="2">TOTAL</Text></Table.Cell>
+                        {loaded && sortedGrupoRowsAll.length > 0 && (
+                          <Table.Row style={{ background: 'var(--gray-3)', borderTop: '2px solid var(--gray-6)' }}>
+                            <Table.Cell><Text weight="bold" size="2" style={{ color: 'var(--gray-12)' }}>TOTAL</Text></Table.Cell>
                             <Table.Cell />
-                            <Table.Cell><Badge color="indigo" variant="solid">{totalSistemasAll}</Badge></Table.Cell>
-                            <Table.Cell><Badge color="green" variant="solid">{totalTicketsAll}</Badge></Table.Cell>
+                            <Table.Cell><Text size="2" weight="bold" style={{ color: 'var(--indigo-11)' }}>{totalSistemasAll}</Text></Table.Cell>
+                            <Table.Cell><Text size="2" weight="bold" style={{ color: 'var(--green-11)' }}>{totalTicketsAll}</Text></Table.Cell>
                             {ESCOPOS_COLS.map(esc => (
                               <Table.Cell key={esc}>
                                 {totalEscoposAll[esc] > 0
-                                  ? <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 10, background: ESCOPO_COLORS_MAP[esc], color: '#fff' }}>{totalEscoposAll[esc]}</span>
+                                  ? <Text size="2" weight="bold" style={{ color: ESCOPO_COLORS_MAP[esc] }}>{totalEscoposAll[esc]}</Text>
                                   : <Text size="1" color="gray">—</Text>}
                               </Table.Cell>
                             ))}
                           </Table.Row>
                         )}
-                        {sortedGrupoRows.length === 0 && (
+                        {sortedGrupoRowsAll.length === 0 && (
                           <Table.Row>
                             <Table.Cell colSpan={4 + ESCOPOS_COLS.length}>
                               <Text color="gray" size="2">Nenhum grupo encontrado com os filtros aplicados.</Text>
