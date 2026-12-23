@@ -60,7 +60,7 @@ function SButton({ label, active, color, onClick }) {
   );
 }
 
-export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, systems = [], squads = [], workflowStatuses = [] }) {
+export default function OperacaoObservabilidade({ tickets = [], allTickets = null, onDrillTickets, systems = [], squads = [], workflowStatuses = [] }) {
   const [healthExpanded, setHealthExpanded] = useState(true);
   const [squadExpanded, setSquadExpanded] = useState(true);
   const [groupBy, setGroupBy] = useState('month');
@@ -115,8 +115,18 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
     pastStart.setMonth(pastStart.getMonth() - histMonths);
     const pastStartStr = isoStr(pastStart);
 
-    // Build real buckets: bucket = createdAt period
-    // For each ticket in that cohort: count total, concluded, cancelled
+    // Use allTickets (no status filter) for cohort concluded/cancelled counts
+    // Use tickets (active/backlog) for the criados bar count
+    // This ensures "criados" matches GERAL total while concluídos/cancelados come from full dataset
+    const cohortSource = allTickets && allTickets.length > 0 ? allTickets : tickets;
+
+    // Build lookup maps: issueKey → ticket from cohortSource (for concluded/cancelled checks)
+    const cohortMap = new Map();
+    for (const t of cohortSource) {
+      if (t.issueKey) cohortMap.set(t.issueKey, t);
+    }
+
+    // Build real buckets: bucket = createdAt period from ACTIVE tickets (matches GERAL)
     const buckets = new Map();
     for (const t of tickets) {
       const dc = pd(t.createdAt);
@@ -125,8 +135,10 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
       if (!buckets.has(k)) buckets.set(k, { criados: 0, concluidos: 0, cancelados: 0, projected: false });
       const b = buckets.get(k);
       b.criados++;
-      if (isConcluidoTicket(t)) b.concluidos++;
-      else if (isCanceladoTicket(t)) b.cancelados++;
+      // Check in cohortSource whether this ticket is concluded/cancelled
+      const fullT = cohortMap.get(t.issueKey) || t;
+      if (isConcluidoTicket(fullT)) b.concluidos++;
+      else if (isCanceladoTicket(fullT)) b.cancelados++;
     }
 
     // Days per bucket for projections
@@ -163,7 +175,7 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
     const realKeys = new Set(realSorted.map(r => r.key));
     const uniqueFutureData = futureData.filter(f => !realKeys.has(f.key));
     return [...realSorted, ...uniqueFutureData];
-  }, [tickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
+  }, [tickets, allTickets, today, todayStr, histMonths, projMonths, groupBy, globalProj, isConcluidoTicket, isCanceladoTicket]);
 
   const todayBucketKey = mkBucketKey(today, groupBy);
 
@@ -285,7 +297,7 @@ export default function OperacaoObservabilidade({ tickets = [], onDrillTickets, 
             {/* Chart area */}
             <Box style={{ flex: 1, padding: '12px 8px', minWidth: 0 }}>
               <Text size="1" color="gray" style={{ display: 'block', marginBottom: 6 }}>
-                {totalBuckets} período(s) · {fN(tickets.length)} tickets filtrados
+                {totalBuckets} período(s) · {fN(tickets.length)} tickets em backlog
               </Text>
               {chartData.length === 0 ? (
                 <Flex align="center" justify="center" style={{ height: 200 }}>

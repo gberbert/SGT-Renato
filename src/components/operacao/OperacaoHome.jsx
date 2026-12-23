@@ -2129,9 +2129,8 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                       />
                     );
                   }
-                  // For Observabilidade: apply escopo/fila/squad filters but NOT status filter
-                  // so concluded tickets are visible for the timeline chart
-                  const obsTickets = Array.isArray(ticketsCache) ? ticketsCache.filter(t => {
+                  // obsActiveTickets: same full filter as GERAL (with status+date) → consistent "Abertos Hoje"
+                  const _obsBase = (t) => {
                     const esc = String(t.escopo || '').toUpperCase();
                     if (!geralEscopoFilter.has(esc)) return false;
                     if (geralGrupoSolucionadorFilter.size > 0 && esc !== 'DEMANDA') {
@@ -2145,10 +2144,25 @@ const OperacaoHome = ({ userRole, tabParam: tabParamProp }) => {
                       if (!matchSq) return false;
                     }
                     return true;
+                  };
+                  // Active (backlog) tickets = same filters as GERAL (status+date included)
+                  const obsActiveTickets = Array.isArray(ticketsCache) ? ticketsCache.filter(t => {
+                    if (!_obsBase(t)) return false;
+                    const created = t.createdAt ? String(t.createdAt).slice(0, 10) : null;
+                    if (!created) return false;
+                    if (geralDateFrom && created < geralDateFrom) return false;
+                    if (geralDateTo && created > geralDateTo) return false;
+                    if (geralStatusFilter.size > 0) {
+                      if (!geralStatusFilter.has(String(t.status || '').trim())) return false;
+                    }
+                    return true;
                   }) : [];
+                  // All tickets (escopo+squad+grupo, no status/date filter) = for concluded/cancelled cohort bars
+                  const obsAllTickets = Array.isArray(ticketsCache) ? ticketsCache.filter(_obsBase) : [];
                   return (
                     <OperacaoObservabilidade
-                      tickets={obsTickets}
+                      tickets={obsActiveTickets}
+                      allTickets={obsAllTickets}
                       onDrillTickets={openDrillDirect}
                       systems={systems}
                       squads={squads}
